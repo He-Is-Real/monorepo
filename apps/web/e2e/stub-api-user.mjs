@@ -1251,6 +1251,7 @@ const LIST_STATES = [
   'hidden',
   'rejected',
   'draft',
+  'all',
 ];
 const DRAFT_STARTED = modHour(-60);
 
@@ -1298,14 +1299,17 @@ function sendList(req, res, url, token) {
   if (state === 'draft' && !admin)
     return problem(res, 403, 'Forbidden', 'role_required');
   const stories = [...moderationFor(token).values()];
+  const stateOf = (s) =>
+    s.statusLog.length === 0
+      ? 'draft'
+      : s.status === 'pending' && s.id in LIST_WAIT
+        ? 'processing'
+        : s.status;
+  // `all`: every state's but the published ones, and an Admin's drafts only.
   const inState = (s, st) =>
-    st === 'draft'
-      ? s.statusLog.length === 0
-      : st === 'processing'
-        ? s.status === 'pending' && s.id in LIST_WAIT
-        : s.statusLog.length > 0 &&
-          s.status === st &&
-          !(st === 'pending' && s.id in LIST_WAIT);
+    st === 'all'
+      ? stateOf(s) !== 'approved' && (admin || stateOf(s) !== 'draft')
+      : stateOf(s) === st;
   const searched = stories
     .filter((s) => inState(s, state))
     .filter((s) => themes.every((id) => s.themes.some((x) => x.id === id)))
@@ -1318,7 +1322,7 @@ function sendList(req, res, url, token) {
       const since = moved?.at ?? DRAFT_STARTED;
       return {
         id: s.id,
-        state,
+        state: stateOf(s),
         action: moved?.action ?? null,
         title: s.title,
         primaryFormat: s.primaryFormat,
@@ -1331,7 +1335,7 @@ function sendList(req, res, url, token) {
           : /no-transcript/.test(token) && s.id === 'mod_video'
             ? 'transcript_unavailable'
             : null,
-        approvalWait: state === 'processing' ? LIST_WAIT[s.id] : null,
+        approvalWait: stateOf(s) === 'processing' ? LIST_WAIT[s.id] : null,
       };
     })
     .sort((a, b) => {
@@ -1370,6 +1374,7 @@ function sendList(req, res, url, token) {
         hidden: count('hidden'),
         rejected: count('rejected'),
         ...(admin ? { draft: count('draft') } : {}),
+        all: count('all'),
       },
       formats: Object.fromEntries(
         FORMATS.map((f) => [

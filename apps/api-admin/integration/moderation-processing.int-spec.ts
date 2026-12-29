@@ -266,6 +266,22 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     }
   });
 
+  it('the list of every state gives each waiting story its own state, with the same reason or mark as on that state’s list (REQ-MOD-160, REQ-MOD-172, REQ-MOD-174)', async () => {
+    for (const role of ROLES) {
+      const { data, counts } = await list('state=all&limit=50', role);
+      const waiting = [
+        ...(await list('state=pending&limit=50', role)).data,
+        ...(await list('state=processing&limit=50', role)).data,
+      ];
+      expect(waiting).toHaveLength(12);
+      for (const row of waiting)
+        expect(data.filter((s: { id: string }) => s.id === row.id)).toEqual([
+          row,
+        ]);
+      expect(counts.states.all).toBe(data.length);
+    }
+  });
+
   it('a story a person must act on stays under Waiting for review, even while its upload link is live (REQ-MOD-171)', async () => {
     const marked = (await list('state=pending')).data.flatMap(
       (s: { id: string; mediaProblem: string | null }) =>
@@ -564,6 +580,7 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     // Before the page's stories are read, and before the format counts are.
     ['processing', 'LET $ths', 'sleep(3s); LET $ths'],
     ['pending', 'IF $drafts', 'IF (sleep(3s) ?? false) OR $drafts'],
+    ['all', 'IF $drafts', 'IF (sleep(3s) ?? false) OR $drafts'],
   ])(
     'another Moderator’s decision while the %s list is being read leaves its stories and counts agreeing (REQ-MOD-027, REQ-MOD-041)',
     async (state, at, pause) => {
@@ -594,7 +611,8 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
       expect(answer.counts.states[state]).toBe(answer.data.length);
       expect(formats.reduce((a, b) => a + b)).toBe(answer.data.length);
       // The next load has the decision.
-      expect(await ids(`state=${state}&limit=50`)).not.toContain(id);
+      if (state !== 'all')
+        expect(await ids(`state=${state}&limit=50`)).not.toContain(id);
       expect(await ids('state=rejected&limit=50')).toContain(id);
     },
   );

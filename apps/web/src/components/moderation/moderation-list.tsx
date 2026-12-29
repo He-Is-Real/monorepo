@@ -256,7 +256,7 @@ function FormatIcon({ format }: { format: Format }) {
   );
 }
 
-/** Orange after 2 days and red after 7, on Waiting for review only (AA as text, both themes). */
+/** Orange after 2 days and red after 7, on stories waiting for review only (AA as text, both themes). */
 const ALERT = {
   late: textVariants({ size: 'inherit', tone: 'warning', weight: 'bold' }),
   // Danger words: in dark, the red lightened 25% (4.8:1 or more on every surface a row sits on).
@@ -309,6 +309,7 @@ function List({
       </Card>
     );
   }
+  const mixed = filters.state === 'all';
   const waiting = filters.state === 'pending' ? 'Waiting' : 'In this state';
   // break-word: a column is never narrower than its heading's longest word (web-ui's Tag).
   const head = cn(
@@ -378,13 +379,13 @@ function List({
                 </td>
                 <td
                   // On a card, only a media problem or what it waits for shows here (the tab names
-                  // the state).
-                  className={`${s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  // the state, but on All).
+                  className={`${mixed || s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
                     tone={stateTone(s.state, s.action)}
-                    className="hidden xl:inline-flex"
+                    className={mixed ? undefined : 'hidden xl:inline-flex'}
                   >
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>

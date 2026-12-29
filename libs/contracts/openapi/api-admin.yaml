@@ -84,8 +84,8 @@ paths:
       summary: The moderators' list of stories that aren't public
       description: |
         Joel, 2026-11-14: one list for Moderators and Admins, replacing the old
-        queue, of every story that is not on the site, one state at a time (`state`, default
-        `pending`). Each row opens `GET /v1/moderation/stories/{id}`.
+        queue, of every story that is not on the site, one state at a time or all together (`state`,
+        default `pending`). Each row opens `GET /v1/moderation/stories/{id}`.
         - `pending`: waiting for review: a Moderator can approve it, or a person must act on it
           (`mediaProblem`).
         - `processing`: waiting for review, but a Moderator can't approve it yet, by the approval's
@@ -99,6 +99,9 @@ paths:
         - `rejected`.
         - `draft`: never sent. Admin only ("visibility of users who might be preparing spam
           or other malicious activities"); a Moderator gets `403` `role_required`.
+        - `all`: every story the other states hold, each once, with its own state in its row
+          (Joel, 2026-12-29). An Admin's has the drafts never sent; a Moderator's has none, in the
+          rows or the counts.
 
         Joel, 2026-11-17 and 2026-11-19: the list narrows by a
         title search (`q`), by one format (`format`) and by themes (`theme`, repeated, at most 10:
@@ -106,7 +109,7 @@ paths:
         public browse list takes them (`browseStories`); together they narrow it further (a story
         must pass each). `sort` orders it: `oldest` (the default) by when the
         story entered its state, oldest first (for `pending` and `processing`: when it was sent, or, if a
-        moderator put it back in the queue since (`returnedToQueue`), when they did); `newest` the same, newest first; `changed` by when the story last changed, newest
+        moderator put it back in the queue since (`returnedToQueue`), when they did; for `draft`: when it was started); `newest` the same, newest first; `changed` by when the story last changed, newest
         first. Each breaks ties by the row's id, and a cursor pages only the sort it came from.
         Every page carries `counts`: how many stories each state holds whatever the filters (a
         Moderator never gets the drafts' count), and how many of this state's stories are in each
@@ -122,7 +125,7 @@ paths:
           description: Which stories (default `pending`). `draft` is Admin only.
           schema:
             type: string
-            enum: [pending, processing, editing, hidden, rejected, draft]
+            enum: [pending, processing, editing, hidden, rejected, draft, all]
             default: pending
         - name: q
           in: query

@@ -426,12 +426,15 @@ export class ModerationController {
     const page = rows.slice(0, take);
     const last = page.at(-1);
     const { draft, ...logged } = states;
+    // A Moderator never sees how many drafts there are, in `all` neither.
+    const seen = drafts ? { ...logged, draft: draft ?? 0 } : logged;
+    const all = Object.values(seen).reduce<number>((n, s) => n + (s ?? 0), 0);
     return conditional(
       res,
       {
         data: page.map((r) => ({
           id: recordKey(r.id),
-          state,
+          state: r.standing.state,
           action: or(r.action),
           title: r.title,
           primaryFormat: r.primaryFormat,
@@ -443,17 +446,16 @@ export class ModerationController {
           updatedAt: iso(r.updatedAt),
           // Part 1a: "a problem on our side"; TC22 B: the transcript couldn't be made.
           mediaProblem:
-            r.mediaProblem === 'ours' ||
-            r.mediaProblem === 'transcript_unavailable'
-              ? r.mediaProblem
+            r.standing.mediaProblem === 'ours' ||
+            r.standing.mediaProblem === 'transcript_unavailable'
+              ? r.standing.mediaProblem
               : null,
-          approvalWait: r.wait ? waitOf(r.wait) : null,
+          approvalWait: r.standing.wait ? waitOf(r.standing.wait) : null,
         })),
         nextCursor:
           rows.length > take && last ? encodeCursor(sort, last) : null,
-        // A Moderator never sees how many drafts there are.
         counts: {
-          states: drafts ? { ...logged, draft: draft ?? 0 } : logged,
+          states: { ...seen, all },
           formats: Object.fromEntries(
             STORY_FORMATS.map((f) => [
               f,
