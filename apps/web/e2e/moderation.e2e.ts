@@ -68,7 +68,7 @@ async function filters(page: Page) {
   return page.getByRole('region', { name: 'Filters and sort' });
 }
 
-test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)', async ({
+test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043, REQ-MOD-188)', async ({
   page,
 }) => {
   await useSession(page, 'moderator-fit');
@@ -124,6 +124,8 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
     'mod_written',
     'mod_long_title',
     'mod_taken_down',
+    'mod_cooldown',
+    'mod_encoding',
   ]) {
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation/${id}`);
     await expect(page.locator('[data-history-entry]').first()).toBeVisible();
@@ -1077,10 +1079,10 @@ test.describe('moderation', () => {
       for (const wait of await waits.all()) await expect(wait).toBeVisible();
       await expectNoHorizontalOverflow(page);
 
-      // Still being processed: today's note instead of the player.
+      // Still being processed: the page says so instead of playing it.
       await titles(page).filter({ hasText: 'Still arriving' }).click();
       await expect(page.getByRole('main')).toContainText(
-        'still being processed',
+        'Its video is being processed.',
       );
       await expect(page.locator('[data-player] iframe')).toHaveCount(0);
       await expect(page.getByRole('list', { name: 'Themes' })).toContainText(
@@ -1115,6 +1117,123 @@ test.describe('moderation', () => {
       await expect(own).toHaveText('Processing / cooldown(2)');
     });
   }
+
+  const reviewWait = (page: Page) => page.locator('[data-review-wait]');
+  const reviewStatus = (page: Page) => page.locator('[data-review-status]');
+
+  for (const role of ['moderator', 'admin'])
+    test(`the page of a story that can’t be approved yet says so before the story, with the list’s reason, once: ${role} (REQ-MOD-051, REQ-MOD-173, REQ-MOD-188, REQ-MOD-189)`, async ({
+      page,
+    }) => {
+      await useSession(page, fresh(`${role}-wait`));
+      for (const [id, words] of [
+        ['mod_cooldown', 'It can be approved from 1 November 2026 at 14:06.'],
+        [
+          'mod_encoding',
+          'Its video is being processed. Reload the page in a few minutes to watch it.',
+        ],
+        ['mod_transcribing', 'Its transcript is being made.'],
+      ]) {
+        await page.goto(`${WEB_SIGNED_IN_URL}/moderation/${id}`);
+        await expect(reviewWait(page)).toHaveText(
+          `This story can’t be approved yet. ${words}`,
+        );
+        await expect(reviewStatus(page)).toHaveText('Processing / cooldown');
+        await expect(page.locator('[data-media-note]')).toHaveCount(0);
+        const [warning, title] = await Promise.all([
+          reviewWait(page).boundingBox(),
+          page.getByRole('heading', { level: 1 }).boundingBox(),
+        ]);
+        expect(warning?.y).toBeLessThan(title?.y ?? 0);
+        // The decisions stay as on any waiting story.
+        for (const name of ['Approve', 'Send back', 'Reject'])
+          await expect(
+            decisions(page).getByRole('button', { name, exact: true }),
+          ).toBeEnabled();
+      }
+      // Any other story has no warning.
+      for (const [id, label] of [
+        ['mod_video', 'Waiting for review'],
+        ['mod_processing', 'Waiting for review'],
+        ['mod_published', 'Published'],
+      ]) {
+        await page.goto(`${WEB_SIGNED_IN_URL}/moderation/${id}`);
+        await expect(reviewStatus(page)).toHaveText(label);
+        await expect(reviewWait(page)).toHaveCount(0);
+      }
+    });
+
+  /** The story's next answers, changed by `change`. */
+  const answersChange = (
+    page: Page,
+    id: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    change: (body: any) => void,
+  ) =>
+    page.route(`**/v1/moderation/stories/${id}`, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch({
+        headers: { ...route.request().headers(), 'if-none-match': '' },
+      });
+      const body = await response.json();
+      change(body);
+      return route.fulfill({ response, json: body });
+    });
+  const backInView = (page: Page) =>
+    page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+  test('the warning goes by itself once the wait ends, and leaves a note being typed and the decisions alone (REQ-MOD-052, REQ-MOD-190)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-wait-ends'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
+    await expect(reviewWait(page)).toBeVisible();
+    await decisions(page).getByRole('button', { name: 'Send back' }).click();
+    const note = page.getByLabel('Your note to the person');
+    await note.fill('Could you say a little');
+    await answersChange(page, 'mod_cooldown', (body) => {
+      body.approvalWait = null;
+    });
+    await backInView(page);
+    await expect(reviewWait(page)).toHaveCount(0);
+    await expect(reviewStatus(page)).toHaveText('Waiting for review');
+    await expect(page.locator('[data-review-stale]')).toHaveCount(0);
+    await expect(note).toBeFocused();
+    await expect(note).toHaveValue('Could you say a little');
+    await expect(
+      decisions(page).getByRole('button', { name: 'Send back' }),
+    ).toBeEnabled();
+  });
+
+  test('a video processed while its page is open is no longer called one being processed: the page offers a reload to watch it (REQ-MOD-051, REQ-MOD-190)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-processed'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_encoding`);
+    await expect(reviewWait(page)).toBeVisible();
+    await answersChange(page, 'mod_encoding', (body) => {
+      body.approvalWait = null;
+      body.media[0].processing = 'ready';
+    });
+    await backInView(page);
+    await expect(reviewWait(page)).toHaveCount(0);
+    await expect(page.locator('[data-media-note]')).toHaveText(
+      'This video has been processed. Reload the page to watch it.',
+    );
+  });
+
+  test('an answer without the wait, from an api-admin older than the page, shows no warning and no error (REQ-MOD-188)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-old-api'));
+    await answersChange(page, 'mod_cooldown', (body) => {
+      delete body.approvalWait;
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
+    await expect(reviewStatus(page)).toHaveText('Waiting for review');
+    await expect(reviewWait(page)).toHaveCount(0);
+    await expect(page.locator('[data-moderation-error]')).toHaveCount(0);
+  });
 
   test('a story decided between two pages of “All” is listed once, as last read (REQ-MOD-174)', async ({
     page,

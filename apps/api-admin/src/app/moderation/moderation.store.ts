@@ -87,8 +87,10 @@ const MEDIA_PROBLEM = (
  * stays in `pending`, as waiting longer doesn't help it. A story with no file has nothing to wait
  * for, so it is never judged. Worked out once per request, from each story's content read once:
  * through its link, the rules read it again for every field.
+ * `entries`: the status entries to judge, every one for the list, one story's current one for its
+ * review page, so the two never disagree.
  */
-const HELD_LET = `
+const heldLet = (entries: string) => `
   LET $now = time::now();
   LET $judged = (SELECT * FROM (SELECT id, {
       LET $s = story.*;
@@ -96,10 +98,11 @@ const HELD_LET = `
       LET $refusal = IF $wait != NONE { $wait } ELSE { fn::story::approval_problem($s) };
       IF $refusal != NONE { { wait: $refusal, problem: ${MEDIA_PROBLEM('$s')} } }
     } AS why
-    FROM storyStatusLog WITH INDEX storyStatusLog_queue
+    FROM ${entries}
     WHERE status = 'pending' AND story.currentStatus = id
       AND (story.mediaFile != NONE OR story.image != NONE)) WHERE why != NONE);
   LET $heldIds = (SELECT VALUE id FROM $judged WHERE why.problem = NONE);`;
+const HELD_LET = heldLet('storyStatusLog WITH INDEX storyStatusLog_queue');
 
 /**
  * The rows of a logged state (`all`: of every one): the status entries the stories point at
@@ -245,10 +248,13 @@ function formatCountsSql({ state, drafts }: ListQuery): string {
  * One story under review (task 3.2): what the public would see, its files' processing state, the
  * transcript of the file it uses now (never the captions, REQ-TRN-021), and its status log with moderators' notes and, on a moderator's entry, the staff member's email
  * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
- * only what an Admin gets: the email and IP address it was sent with (block list).
+ * only what an Admin gets: the email and IP address it was sent with (block list). Last, why it
+ * can't be approved yet, when the list has it under `processing` (HELD_LET). One transaction, so
+ * its state and that wait are of one moment.
  */
-const STORY_SQL = `
+const STORY_SQL = `BEGIN TRANSACTION;
   LET $s = type::record('story', $id);
+  ${heldLet('(SELECT VALUE currentStatus FROM $s WHERE currentStatus != NONE)')}
   SELECT record::id(id) AS id, version, fn::story::status_of($this) AS status, title,
     body, bylineName, primaryFormat,
     IF currentStatus != NONE { record::id(currentStatus) } AS entry,
@@ -268,7 +274,9 @@ const STORY_SQL = `
   SELECT id, action, status, actor, comment, unusableReason, staffEmail, at,
     IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
   FROM storyStatusLog WITH INDEX storyStatusLog_story
-    WHERE story = $s ORDER BY at ASC, id ASC;`;
+    WHERE story = $s ORDER BY at ASC, id ASC;
+  SELECT VALUE why.wait FROM $judged WHERE id INSIDE $heldIds;
+  COMMIT TRANSACTION;`;
 
 /** Whether the sender's email and IP address are on the block list (Admins only). */
 const BLOCKED_SQL = `RETURN {
@@ -474,13 +482,20 @@ export class ModerationStore {
     return { rows, states, formats };
   }
 
-  /** The story and its status log (see STORY_SQL); undefined when there is no such story. */
+  /**
+   * The story, its status log and, as a `processing` row's, its `wait` (see STORY_SQL); undefined
+   * when there is no such story.
+   */
   async story(
     id: string,
-  ): Promise<{ story: StoryRow; log: EntryRow[] } | undefined> {
+  ): Promise<{ story: StoryRow; log: EntryRow[]; wait?: string } | undefined> {
     const results = await runQuery(this.db, STORY_SQL, { id });
-    const [rows, log] = results.slice(-2) as [StoryRow[], EntryRow[]];
-    return rows[0] ? { story: rows[0], log } : undefined;
+    const [rows, log, waits] = results.slice(-4, -1) as [
+      StoryRow[],
+      EntryRow[],
+      string[],
+    ];
+    return rows[0] ? { story: rows[0], log, wait: waits[0] } : undefined;
   }
 
   /** Whether the sender's email and IP address are on the block list; neither given: false. */

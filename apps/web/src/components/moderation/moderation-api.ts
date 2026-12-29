@@ -55,15 +55,18 @@ export interface ListItem {
    * `transcript_unavailable` when it waits for review and its file's transcript couldn't be made.
    */
   mediaProblem?: 'ours' | 'transcript_unavailable' | null;
-  /** On a `processing` story: why it can't be approved yet, and from when, if that is known. */
-  approvalWait: {
-    code:
-      | 'media_recently_uploaded'
-      | 'media_not_ready'
-      | 'media_still_processing'
-      | 'transcript_not_ready';
-    availableAt: string | null;
-  } | null;
+  /** On a `processing` story: why it can't be approved yet. */
+  approvalWait: ApprovalWait | null;
+}
+
+/** api-admin's `ApprovalWait`: why a story can't be approved yet, and from when, if that is known. */
+export interface ApprovalWait {
+  code:
+    | 'media_recently_uploaded'
+    | 'media_not_ready'
+    | 'media_still_processing'
+    | 'transcript_not_ready';
+  availableAt: string | null;
 }
 
 /**
@@ -260,6 +263,11 @@ export interface ModerationStory {
   themes: { id: string; name: string }[];
   /** When it was last sent; null for a draft never sent. */
   submittedAt: string | null;
+  /**
+   * Why it can't be approved yet, as its row in the list says; null unless the list has it under
+   * `processing`. Missing from an api-admin older than this page (during a deploy).
+   */
+  approvalWait?: ApprovalWait | null;
   /** The IP address it was last sent from: Admins only, for 30 days (block list); else null. */
   senderIp: string | null;
   /** Whether `senderIp` is on the block list; null when `senderIp` is. */
@@ -369,16 +377,29 @@ const fileOf = (story: Pick<ModerationStory, 'primaryFormat'>) =>
       ? 'audio file'
       : 'picture';
 
-/** What a story on "Processing / cooldown" waits for, as its line says it. */
-export function waitLine(
+/** Whether the story waits for its files to be processed (not for a time, or its transcript). */
+export const waitsForFile = (wait: ApprovalWait) =>
+  !wait.availableAt && wait.code !== 'transcript_not_ready';
+
+/**
+ * What a story on "Processing / cooldown" waits for: as its `line` in the list says it, and as the
+ * review page's `sentence`.
+ */
+export function waitWords(
   story: Pick<ListItem, 'primaryFormat'>,
-  wait: NonNullable<ListItem['approvalWait']>,
-): string {
-  if (wait.availableAt)
-    return `Can be approved from ${fromTime(wait.availableAt)}`;
-  if (wait.code === 'transcript_not_ready') return 'Transcript being made';
-  const file = fileOf(story);
-  return `${file[0].toUpperCase()}${file.slice(1)} being processed`;
+  wait: ApprovalWait,
+): { line: string; sentence: string } {
+  if (wait.availableAt) {
+    const from = `be approved from ${fromTime(wait.availableAt)}`;
+    return { line: `Can ${from}`, sentence: `It can ${from}.` };
+  }
+  const [what, doing] = waitsForFile(wait)
+    ? [fileOf(story), 'being processed']
+    : ['transcript', 'being made'];
+  return {
+    line: `${what[0].toUpperCase()}${what.slice(1)} ${doing}`,
+    sentence: `Its ${what} is ${doing}.`,
+  };
 }
 
 /**

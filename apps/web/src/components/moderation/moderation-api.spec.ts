@@ -1,6 +1,6 @@
 import { pageSentAt } from '@/lib/server-clock';
 import { ApiUserProblem } from '@/lib/api-user';
-import { decisionRefusal } from './moderation-api';
+import { decisionRefusal, waitWords } from './moderation-api';
 
 // The "from" time never names a minute before the database's deadline, today or another day
 // (Codex #221 rounds 1 and 2).
@@ -69,5 +69,26 @@ describe('decisionRefusal: the upload cooldown offers Approve anyway', () => {
       anyway: true,
       anywayNote: 'The audio file could still be replaced until 14:06.',
     });
+  });
+});
+
+describe('waitWords: what a story waits for, in the list and on its page', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('names the time alone today, and the day too on another day (REQ-MOD-172, REQ-MOD-189)', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-01T13:30:00Z'));
+    pageSentAt(Date.parse('2026-11-01T13:30:00Z'));
+    const words = (availableAt: string) =>
+      waitWords(
+        { primaryFormat: 'video' },
+        { code: 'media_recently_uploaded', availableAt },
+      );
+    expect(words('2026-11-01T14:20:00Z')).toEqual({
+      line: 'Can be approved from 14:20',
+      sentence: 'It can be approved from 14:20.',
+    });
+    expect(words('2026-11-02T00:05:59Z').sentence).toBe(
+      'It can be approved from 2 November 2026 at 00:06.',
+    );
   });
 });

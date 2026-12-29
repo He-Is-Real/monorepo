@@ -751,6 +751,9 @@ const LIST_WAIT = {
   mod_encoding: { code: 'media_still_processing', availableAt: null },
   mod_transcribing: { code: 'transcript_not_ready', availableAt: null },
 };
+/** Why a story can't be approved yet, the same on the list and on its page; else null. */
+const waitFor = (s) =>
+  (s.status === 'pending' && s.statusLog.length > 0 && LIST_WAIT[s.id]) || null;
 /** The waiting stories, oldest sent first, as api-admin's StoryModeration. */
 const MODERATION = [
   {
@@ -1099,6 +1102,7 @@ function moderated(token, id) {
       ...m,
       playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
     })),
+    approvalWait: waitFor(story),
     reviewTag: tagOf(story),
   };
 }
@@ -1300,11 +1304,7 @@ function sendList(req, res, url, token) {
     return problem(res, 403, 'Forbidden', 'role_required');
   const stories = [...moderationFor(token).values()];
   const stateOf = (s) =>
-    s.statusLog.length === 0
-      ? 'draft'
-      : s.status === 'pending' && s.id in LIST_WAIT
-        ? 'processing'
-        : s.status;
+    s.statusLog.length === 0 ? 'draft' : waitFor(s) ? 'processing' : s.status;
   // `all`: every state's but the published ones, and an Admin's drafts only.
   const inState = (s, st) =>
     st === 'all'
@@ -1335,7 +1335,7 @@ function sendList(req, res, url, token) {
           : /no-transcript/.test(token) && s.id === 'mod_video'
             ? 'transcript_unavailable'
             : null,
-        approvalWait: stateOf(s) === 'processing' ? LIST_WAIT[s.id] : null,
+        approvalWait: waitFor(s),
       };
     })
     .sort((a, b) => {

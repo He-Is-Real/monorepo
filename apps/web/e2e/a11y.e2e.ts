@@ -382,6 +382,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
   ],
   [
     'moderator-',
+    '/moderation/mod_cooldown',
+    'Just uploaded',
+    (p) => p.locator('[data-review-wait]'),
+  ],
+  [
+    'moderator-',
     '/moderation/mod_published',
     'Found on a Tuesday',
     historyLoaded,

@@ -20,6 +20,8 @@ import {
   sentBackWords,
   stateLabel,
   type StatusEntry,
+  waitsForFile,
+  waitWords,
 } from './moderation-api';
 import { Decisions, type ReviewNotice } from './review-decisions';
 import { Sender } from './review-sender';
@@ -28,7 +30,12 @@ type Loaded =
   | { status: 'loading' }
   | { status: 'gone' }
   | { status: 'failed'; message: ReactNode }
-  | { status: 'ready'; story: ModerationStory };
+  | {
+      status: 'ready';
+      story: ModerationStory;
+      /** The newest answer for the same `story`: only its wait and its file's processing are used. */
+      latest: ModerationStory;
+    };
 
 /**
  * How often an open review page checks whether the story changed (Part 1a: it can be sent back
@@ -82,7 +89,8 @@ const currentAction = (story: ModerationStory): string | null =>
     ?.action ?? null;
 
 /** What the page says the story is now, from its newest entry that moved it (the moderation list's labels). */
-function statusLabel(story: ModerationStory): string {
+function statusLabel(story: ModerationStory, waits: boolean): string {
+  if (waits) return stateLabel('processing', null);
   if (story.status === 'editing' && !story.submittedAt) {
     return stateLabel('draft', null);
   }
@@ -133,7 +141,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           if (load.current !== mine) return;
           setLoaded(
             data
-              ? { status: 'ready', story: data }
+              ? { status: 'ready', story: data, latest: data }
               : {
                   status: 'failed',
                   message: moderationProblem(
@@ -162,7 +170,8 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   // Part 1a: while the page is open, check now and then (and whenever the tab is back in view)
   // whether the story changed; if it was sent back automatically or changed meanwhile, the page
   // says so and its decisions are disabled until the moderator reloads it. It never replaces
-  // itself, so a note being typed stays in its box.
+  // itself, so a note being typed stays in its box. Only what it says of the story's wait and its
+  // file's processing follows each check: neither changes the story.
   useEffect(() => {
     if (loaded.status !== 'ready' || stale) return;
     const shown = loaded.story;
@@ -177,8 +186,8 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           ({ data }) => {
             if (stopped || !data) return;
             if (data.version === shown.version && data.status === shown.status)
-              return;
-            setStale(true);
+              setLoaded({ status: 'ready', story: shown, latest: data });
+            else setStale(true);
           },
           (err: unknown) => {
             if (!stopped && err instanceof ApiUserProblem && err.status === 404)
@@ -259,7 +268,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
       </>
     );
   }
-  const { story } = loaded;
+  const { story, latest } = loaded;
   return (
     <>
       {noticeLine}
@@ -292,14 +301,15 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
         className="mx-auto mb-8 max-w-measure"
         data-review-status={story.status}
       >
-        {statusLabel(story)}
+        {statusLabel(story, !!latest.approvalWait)}
       </Heading>
       <Sender
         key={`${story.id} ${story.senderEmailBlocked} ${story.senderIpBlocked}`}
         story={story}
         client={client}
       />
-      <MediaNote story={story} />
+      <WaitNote story={story} latest={latest} />
+      <MediaNote story={story} latest={latest} />
       <StoryArticle
         story={story}
         speedMenu
@@ -333,21 +343,69 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   );
 }
 
-/** Why there is no player yet: the file is still being processed, or couldn't be. */
-function MediaNote({ story }: { story: ModerationStory }) {
-  const media = story.media[0];
-  if (!media || media.processing === 'ready') return null;
-  const what = media.format === 'audio' ? 'audio file' : 'video';
+/**
+ * Whether the story waits for the very file the page has no player for: its one notice then says
+ * both.
+ */
+const waitsForPlayer = (story: ModerationStory, latest: ModerationStory) =>
+  !!latest.approvalWait &&
+  waitsForFile(latest.approvalWait) &&
+  story.media.length > 0 &&
+  !['ready', 'failed'].includes(story.media[0].processing ?? 'processing');
+
+/** That the story can't be approved yet, with the list's own reason. */
+function WaitNote({
+  story,
+  latest,
+}: {
+  story: ModerationStory;
+  latest: ModerationStory;
+}) {
+  const wait = latest.approvalWait;
+  if (!wait) return null;
+  // MediaNote says that file couldn't be processed.
+  const failed = waitsForFile(wait) && story.media[0]?.processing === 'failed';
   return (
     <Notice
-      kind={media.processing === 'failed' ? 'danger' : 'info'}
+      kind="warning"
       as="p"
       className="mx-auto mb-6 max-w-measure"
-      data-media-note={media.processing ?? 'processing'}
+      data-review-wait={wait.code}
     >
-      {media.processing === 'failed'
-        ? `This ${what} couldn’t be processed, so it can’t be played.`
-        : `This ${what} is still being processed. Reload the page in a few minutes to watch it.`}
+      <strong>This story can’t be approved yet.</strong>
+      {!failed && ` ${waitWords(story, wait).sentence}`}
+      {waitsForPlayer(story, latest) &&
+        ` Reload the page in a few minutes to ${story.media[0].format === 'audio' ? 'listen to' : 'watch'} it.`}
+    </Notice>
+  );
+}
+
+/** Why there is no player yet: the file is still being processed, or couldn't be. */
+function MediaNote({
+  story,
+  latest,
+}: {
+  story: ModerationStory;
+  latest: ModerationStory;
+}) {
+  const media = story.media[0];
+  if (!media || media.processing === 'ready' || waitsForPlayer(story, latest))
+    return null;
+  const what = media.format === 'audio' ? 'audio file' : 'video';
+  // Processed since the page opened: the player comes with a reload.
+  const readyNow = latest.media[0]?.processing === 'ready';
+  return (
+    <Notice
+      kind={media.processing === 'failed' && !readyNow ? 'danger' : 'info'}
+      as="p"
+      className="mx-auto mb-6 max-w-measure"
+      data-media-note={readyNow ? 'ready' : (media.processing ?? 'processing')}
+    >
+      {readyNow
+        ? `This ${what} has been processed. Reload the page to ${media.format === 'audio' ? 'listen to' : 'watch'} it.`
+        : media.processing === 'failed'
+          ? `This ${what} couldn’t be processed, so it can’t be played.`
+          : `This ${what} is still being processed. Reload the page in a few minutes to watch it.`}
     </Notice>
   );
 }
