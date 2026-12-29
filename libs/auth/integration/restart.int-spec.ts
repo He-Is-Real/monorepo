@@ -86,7 +86,7 @@ describe('sign-in while the database restarts', () => {
       auth.authenticate(
         request(
           clerk.token('user_expired', {
-            exp: Math.floor(Date.now() / 1000) - 60,
+            exp: Math.floor(Date.now() / 1000) - 150,
           }),
         ),
       ),

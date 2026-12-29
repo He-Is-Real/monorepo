@@ -98,6 +98,14 @@ describe('verifyClerkToken', () => {
   });
 
   describe('time claims (5 s clock skew)', () => {
+    // The clock stands still, so signing and checking read the same time.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('refuses an expired token', () => {
       expect(refused(clerk.token('user_ann', { exp: now() - 6 }))).toBe(
         'expired',
@@ -126,8 +134,9 @@ describe('verifyClerkToken', () => {
     });
 
     it('accepts the stand-in’s own token on a clock two minutes ahead or behind, as a developer machine’s can jump', () => {
+      const signed = now();
       const token = clerk.token('user_ann');
-      for (const seconds of [now() + 120, now() - 120]) {
+      for (const seconds of [signed + 120, signed - 120]) {
         expect(verifyClerkToken(token, config, seconds).clerkUserId).toBe(
           'user_ann',
         );

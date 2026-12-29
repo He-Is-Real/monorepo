@@ -14,7 +14,9 @@ jest.mock('next/navigation', () => ({
 const EXPIRES = 2_000_000_000; // seconds, as Bunny's links say it
 let host: HTMLDivElement;
 let root: Root;
+const { ResizeObserver } = globalThis;
 beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue((EXPIRES - 3600) * 1000);
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,6 +44,9 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   jest.restoreAllMocks();
+  globalThis.ResizeObserver = ResizeObserver;
+  delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+    .IS_REACT_ACT_ENVIRONMENT;
 });
 
 const MODES = [

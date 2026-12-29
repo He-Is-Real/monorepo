@@ -71,7 +71,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
     });
 
     it.each<[string, () => string]>([
-      ['an expired token', () => t.token('user_ann', { expiresIn: -10 })],
+      ['an expired token', () => t.token('user_ann', { expiresIn: -150 })],
       [
         'a token signed with another key',
         () => signRs256(claims('user_ann'), newSigningKeys().privateKey),
@@ -248,7 +248,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       });
       expect(created['currentStatus']).toBeUndefined(); // a draft
       expect(Date.parse(String(created['createdAt']))).toBeGreaterThan(
-        Date.now() - 60_000,
+        Date.now() - 180_000, // longer than a clock jump (support/jwt.ts)
       );
     });
 
@@ -349,7 +349,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
         storyVersion: 1,
       });
       expect(Date.parse(String(entry['at']))).toBeGreaterThan(
-        Date.now() - 60_000,
+        Date.now() - 180_000, // longer than a clock jump (support/jwt.ts)
       );
       expect(
         await truth(

@@ -39,7 +39,9 @@ import {
  *
  * No timing: a pass that "runs out midway" is one api-user checks at a moment of its life (its
  * Clerk config's clock) but which had expired before the request was sent, so the database
- * refuses it for any work at all. Only a fresh pass can get the work done.
+ * refuses it for any work at all. Only a fresh pass can get the work done. This process's clock
+ * stands still during each test. The database keeps its own, and a developer machine's clock can
+ * jump about two minutes ahead and back, so live passes are valid for longer either side of now.
  */
 class FakeStream implements BunnyStream {
   readonly videos = new Map<string, StreamVideo>();
@@ -112,10 +114,11 @@ class FakeClerkApi {
     }
     const now = Math.floor(Date.now() / 1000);
     // Like Clerk's: the session's claims, no `azp` (no browser asked), the lifetime asked for.
+    // Its `nbf` is earlier than Clerk's, for the database's clock (above).
     const jwt = this.clerk().token(sub, {
       sid: sessionId,
       iat: now,
-      nbf: now - 5,
+      nbf: now - 185,
       exp: now + seconds,
       azp: undefined,
     });
@@ -295,9 +298,13 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     );
   });
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     bunny.whileAsked = undefined;
     clerkApi.asked.length = 0;
     clerkApi.down = false;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
   afterAll(async () => {
     await app?.close();
@@ -374,8 +381,12 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
 
   it('quick requests on a pass with time left never call Clerk; slow ones always take one fresh pass', async () => {
     const id = await readyVideo('dan');
-    // Just issued: Clerk's last 60 s.
-    const issuedNow = { exp: Math.floor(Date.now() / 1000) + 60 };
+    // Just issued by api-user's clock, set two minutes ahead: Clerk's last 60 s. By the database's
+    // clock it has three minutes left, so a jump there doesn't end it.
+    const now = Date.now();
+    const iat = Math.floor(now / 1000) + 120;
+    vi.setSystemTime(iat * 1000);
+    const issuedNow = { iat, nbf: iat - 300, exp: iat + 60 };
     const account = await call(
       'GET',
       '/v1/account',
@@ -383,8 +394,10 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     );
     expect(account.status).toBe(200);
     expect(clerkApi.asked).toEqual([]);
+    vi.setSystemTime(now);
 
-    const live = pass('dan');
+    // An hour left, more than any work needs: slow work still doesn't use it.
+    const live = pass('dan', { exp: Math.floor(now / 1000) + 3600 });
     expect((await submit(id, live.token)).status).toBe(200);
     expect(clerkApi.asked).toEqual([
       { sessionId: live.sessionId, seconds: 360 },

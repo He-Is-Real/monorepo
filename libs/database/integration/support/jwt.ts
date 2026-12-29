@@ -51,7 +51,8 @@ export interface ClerkTokenOptions {
   namespace: string;
   database: string;
   /**
-   * Seconds from now; negative for an expired token. Clerk session tokens live 60 s. The default,
+   * Seconds from now; negative for an expired token (by over two minutes, to stay expired through
+   * the clock jump below). Clerk session tokens live 60 s. The default,
    * 300, and the earlier `iat` and `nbf` outlast a developer machine's clock jumping about two
    * minutes ahead and back, between signing a token and checking it.
    */
