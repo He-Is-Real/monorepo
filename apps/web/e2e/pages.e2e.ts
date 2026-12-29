@@ -851,7 +851,12 @@ test.describe('story pages and failures the stub can stage', () => {
     page,
     context,
     baseURL,
+    browserName,
   }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Firefox has no clipboard permission to grant',
+    );
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/stories/video-story?utm_source=x');
     const share = page.getByRole('button', { name: 'Share' });

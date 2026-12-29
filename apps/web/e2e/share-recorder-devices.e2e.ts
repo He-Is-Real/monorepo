@@ -69,9 +69,12 @@ async function pick(
 }
 
 test.describe('behaviour', () => {
-  // eslint-disable-next-line no-empty-pattern
-  test.beforeEach(({}, info) => {
+  test.beforeEach(({ browserName }, info) => {
     test.skip(info.project.name !== 'desktop-1280', 'a computer');
+    test.skip(
+      browserName !== 'chromium',
+      'two cameras and microphones: Firefox has one fake device of each',
+    );
   });
 
   test('on a computer the Camera and Microphone lists switch the preview before recording, calling getUserMedia first from the pick, hide while recording and are kept for the visit (REQ-SHR-158, REQ-SHR-159, REQ-SHR-160, REQ-SHR-165)', async ({
