@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-184
+Next id: REQ-SHR-185
 
 ## Contents
 
@@ -111,7 +111,7 @@ Next id: REQ-SHR-184
 ## Uploading files
 
 - **REQ-SHR-048** Files go straight from the person's browser to the outside services that store them; our servers never handle the files. [D80]
-- **REQ-SHR-178** When a chosen video or audio file is surely incomplete (empty, unreadable, or an MP4, MOV or M4A that ends too soon), the page refuses it at once: "This file looks incomplete. If it's stored in the cloud, download it to your device first, or choose another file." [J-2026-12-29d]
+- **REQ-SHR-184** When a chosen video or audio file is surely incomplete (empty, unreadable, or an MP4, MOV or M4A that ends too soon), the page refuses it at once: "This file looks incomplete. If it's stored in the cloud, download it to your device first, or choose another file." [J-2026-12-29d]
   Not: refusing on doubt, such as a slow read or a file type the check doesn't know.
 - **REQ-SHR-180** When the browser can't tell a chosen file's length, the page takes it from an MP4, MOV or M4A file's header, and refuses a file longer than the limit before any upload. [TL1]
 - **REQ-SHR-049** Video and audio uploads show progress, can pause and resume, and carry on after a reload. [RQ-85]

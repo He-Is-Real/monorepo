@@ -1233,7 +1233,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].media).toHaveLength(1);
   });
 
-  test('a file that isn’t all there is refused before anything is asked for (REQ-SHR-178)', async ({
+  test('a file that isn’t all there is refused before anything is asked for (REQ-SHR-184)', async ({
     page,
     request,
   }) => {
@@ -1270,7 +1270,7 @@ test.describe('behaviour', () => {
     expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
   });
 
-  test('a whole file uploads, wherever its index is and in fragments, and so does one there is doubt about (REQ-SHR-178)', async ({
+  test('a whole file uploads, wherever its index is and in fragments, and so does one there is doubt about (REQ-SHR-184)', async ({
     page,
     request,
   }) => {
@@ -1302,7 +1302,7 @@ test.describe('behaviour', () => {
     expect((await me.uploads()).requests).toBe(files.length);
   });
 
-  test('a file the browser is slow to read goes on without the check (REQ-SHR-178)', async ({
+  test('a file the browser is slow to read goes on without the check (REQ-SHR-184)', async ({
     page,
     request,
   }) => {
