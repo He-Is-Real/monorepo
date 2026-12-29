@@ -1618,18 +1618,16 @@ DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
 -- When the person may next start an upload of `$format` ('video', 'audio' or 'image'): NONE if
 -- now, else when the hourly count (every file) or, for a video or audio file, the weekly count
 -- (video and audio files only) frees a place (the later of the two). Counted from uploadLog: their
--- own session reads their own entries. $uploaderIsAdmin: as
--- fn::limits::effective's.
-DEFINE FUNCTION OVERWRITE fn::upload::next_allowed_at($user: option<record<user>>, $format: string,
-    $uploaderIsAdmin: any) {
+-- own session reads their own entries. An Admin's limits aren't known here: api-user doesn't ask
+-- for one.
+DEFINE FUNCTION OVERWRITE fn::upload::next_allowed_at($user: option<record<user>>, $format: string) {
   IF $user = NONE { RETURN NONE };
-  LET $l = fn::limits::effective($user, $uploaderIsAdmin);
+  LET $l = fn::limits::effective($user);
   LET $files = (SELECT at, format FROM uploadLog
     WHERE person = $user AND at > time::now() - 7d ORDER BY at ASC);
   LET $hour = $files.filter(|$g| $g.at > time::now() - 1h).map(|$g| $g.at);
   LET $week = $files.filter(|$g| $g.format != 'image').map(|$g| $g.at);
-  LET $byHour = IF $l.uploadRequestsPerHour = NONE
-    OR array::len($hour) < $l.uploadRequestsPerHour { NONE }
+  LET $byHour = IF array::len($hour) < $l.uploadRequestsPerHour { NONE }
     ELSE { $hour[array::len($hour) - $l.uploadRequestsPerHour] + 1h };
   LET $byWeek = IF $format = 'image' OR $l.uploadsPer7Days = NONE
     OR array::len($week) < $l.uploadsPer7Days { NONE }

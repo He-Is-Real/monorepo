@@ -4,11 +4,10 @@ import type { RecordId, SurrealQueryable } from 'surrealdb';
 import type { UploadRequest } from './upload-request';
 
 /**
- * How often a person may upload. An Admin has no hourly or weekly upload limit, and the database
- * takes that only from api-user's own login (fn::limits::effective), so these are read on it, for
- * the person whose session is open, never in that session. The database is told only of an Admin:
- * for anyone else the functions are called as before, so a release that starts the servers before
- * it updates the database (He-Is-Real/project#360) leaves everyone else's uploads working.
+ * How often a person may upload. The database doesn't know who is an Admin, so what it answers here
+ * is everyone's limits, and an Admin's two (none per hour or 7 days) are taken off by their verified
+ * sign-in. It refuses an upload over them itself (storyFile_attach), told of an Admin by the grant
+ * (uploads.store.ts). Read on api-user's own login, for the person whose session is open.
  */
 
 /** Whose uploads these are, and whether their verified sign-in says they are an Admin. */
@@ -40,10 +39,11 @@ export async function effectiveLimits(
 ): Promise<EffectiveLimits> {
   const [limits] = (await runQuery(
     service,
-    `RETURN fn::limits::effective($person${isAdmin ? ', true' : ''})`,
+    'RETURN fn::limits::effective($person)',
     { person: user },
   )) as [EffectiveLimits];
-  return limits;
+  if (!isAdmin) return limits;
+  return { ...limits, uploadRequestsPerHour: null, uploadsPer7Days: null };
 }
 
 /**
@@ -55,9 +55,10 @@ export async function nextUploadAt(
   { user, isAdmin }: Uploader,
   format: UploadRequest['format'],
 ): Promise<string | undefined> {
+  if (isAdmin) return undefined;
   const [at] = (await runQuery(
     service,
-    `RETURN fn::upload::next_allowed_at($person, $format${isAdmin ? ', true' : ''})`,
+    'RETURN fn::upload::next_allowed_at($person, $format)',
     { person: user, format },
   )) as [string | null | undefined];
   return at ? new Date(at).toISOString() : undefined;

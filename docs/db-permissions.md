@@ -480,9 +480,9 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   so it says who); only api-user deletes (erasure). `devSeed` rows are refused outside dev.
   `fn::limits::effective($user, $uploaderIsAdmin)` is the one definition of what applies. An Admin
   has no hourly or weekly upload limit. The database holds no roles, so api-user passes
-  `$uploaderIsAdmin` from the verified sign-in: with an upload as a query parameter, which
-  `storyFile_attach` hands on, and as the argument when it reads the limits or
-  `fn::upload::next_allowed_at`. It counts only from api-user's login and only when exactly `true`;
+  `$uploaderIsAdmin` from the verified sign-in: with an upload, as a query parameter, which
+  `storyFile_attach` hands on. When it reads the limits it leaves those two out for an Admin itself.
+  The parameter counts only from api-user's login and only when exactly `true`;
   otherwise the limits apply, so a person's session can't lift its own.
 - **`submissionLog`**: one row per first submission, written and pruned to 7 days by
   `story_limits` only, no story link (deleting a story doesn't free the week). The person reads
