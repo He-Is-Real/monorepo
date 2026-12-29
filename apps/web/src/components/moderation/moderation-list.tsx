@@ -63,6 +63,15 @@ type Loaded =
     };
 
 /**
+ * The rows shown, with the next page's after them. A story decided since the first page was read can
+ * come again further on: it is shown once, as last read (REQ-MOD-174).
+ */
+function added(shown: ListItem[], next: ListItem[]): ListItem[] {
+  const again = new Set(next.map((s) => s.id));
+  return [...shown.filter((s) => !again.has(s.id)), ...next];
+}
+
+/**
  * /moderation (Joel 2026-11-14, Joel 2026-11-17): the
  * moderators' list of every story that isn't public, the same page for Moderators and Admins
  * (Admins also get drafts never sent). The states are tabs across the top, each with its count;
@@ -183,7 +192,7 @@ function Filtered({
         if (load.current === mine)
           setLoaded({
             ...before,
-            items: [...before.items, ...p.data],
+            items: added(before.items, p.data),
             next: p.nextCursor,
             more: undefined,
           });
@@ -256,7 +265,7 @@ function FormatIcon({ format }: { format: Format }) {
   );
 }
 
-/** Orange after 2 days and red after 7, on Waiting for review only (AA as text, both themes). */
+/** Orange after 2 days and red after 7, on stories waiting for review only (AA as text, both themes). */
 const ALERT = {
   late: textVariants({ size: 'inherit', tone: 'warning', weight: 'bold' }),
   // Danger words: in dark, the red lightened 25% (4.8:1 or more on every surface a row sits on).
@@ -309,6 +318,7 @@ function List({
       </Card>
     );
   }
+  const mixed = filters.state === 'all';
   const waiting = filters.state === 'pending' ? 'Waiting' : 'In this state';
   // break-word: a column is never narrower than its heading's longest word (web-ui's Tag).
   const head = cn(
@@ -378,13 +388,13 @@ function List({
                 </td>
                 <td
                   // On a card, only a media problem or what it waits for shows here (the tab names
-                  // the state).
-                  className={`${s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  // the state, but on All).
+                  className={`${mixed || s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
                     tone={stateTone(s.state, s.action)}
-                    className="hidden xl:inline-flex"
+                    className={mixed ? undefined : 'hidden xl:inline-flex'}
                   >
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>

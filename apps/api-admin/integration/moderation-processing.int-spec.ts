@@ -266,6 +266,22 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     }
   });
 
+  it('the list of every state gives each waiting story its own state, with the same reason or mark as on that state’s list (REQ-MOD-160, REQ-MOD-172, REQ-MOD-174)', async () => {
+    for (const role of ROLES) {
+      const { data, counts } = await list('state=all&limit=50', role);
+      const waiting = [
+        ...(await list('state=pending&limit=50', role)).data,
+        ...(await list('state=processing&limit=50', role)).data,
+      ];
+      expect(waiting).toHaveLength(12);
+      for (const row of waiting)
+        expect(data.filter((s: { id: string }) => s.id === row.id)).toEqual([
+          row,
+        ]);
+      expect(counts.states.all).toBe(data.length);
+    }
+  });
+
   it('a story a person must act on stays under Waiting for review, even while its upload link is live (REQ-MOD-171)', async () => {
     const marked = (await list('state=pending')).data.flatMap(
       (s: { id: string; mediaProblem: string | null }) =>
