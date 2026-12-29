@@ -7,8 +7,10 @@ import { Contract } from '@heisreal/contracts/testing';
 import { SURREAL } from '@heisreal/database';
 import { StringRecordId } from 'surrealdb';
 import {
+  answered,
   approve,
   loadApproval,
+  MADE_UP_TRANSCRIPT,
   buildWorld,
   draft,
   edit,
@@ -804,6 +806,95 @@ describe('moderation, the read side (api-admin)', () => {
     );
     expect(Object.keys(await problem('hidden'))).toContain('bob_hidden');
     expect(await ours('hidden')).toEqual([['ann_video', 'ours']]);
+  });
+
+  // TC22 B (Joel, 2026-12-29): no automatic retry of a transcript that couldn't be made, but the
+  // list says so, with the approval's own test (fn::story::transcript_wait).
+  it('the list marks a waiting story whose transcript couldn’t be made: our side gave up or there was no speech, never while it is being made, gone once it is made, never on a written story, and "a problem on our side" wins (REQ-MOD-160)', async () => {
+    const workflow = await t.service('workflow');
+    const problem = async () =>
+      Object.fromEntries(
+        (
+          await get('/v1/moderation/stories?state=pending&limit=50')
+        ).body.data.map((s: { id: string; mediaProblem: string | null }) => [
+          s.id,
+          s.mediaProblem,
+        ]),
+      );
+    /**
+     * A waiting video story, processed and its check answered, its transcribe job open (a
+     * transcript being made).
+     */
+    const waiting = async (id: string, video: string) => {
+      await draft(ann, id, { primaryFormat: 'video', body: undefined });
+      await run(
+        migrator,
+        `CREATE type::record('storyFile', $video) CONTENT {
+           story: type::record('story', $id), person: user:ann, format: 'video',
+           contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d,
+           thumbnailPath: $video + '/thumbnail.jpg' };
+         UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $video);`,
+        { id, video },
+      );
+      await processed(workflow, id, { transcribed: false });
+      await submit(ann, id);
+      await answered(workflow, id);
+      await run(
+        workflow,
+        `RETURN fn::media::queue_job(type::record('storyFile', $video), 'transcribe', 'submitted')`,
+        { video },
+      );
+    };
+    /** The worker's transcribe job ends without a transcript, as the result writer ends it. */
+    const gaveUp = (video: string, lastError: string) =>
+      run(
+        workflow,
+        `UPDATE mediaJob SET outcome = 'gave_up', doneAt = time::now(),
+           errorType = 'worker_error', failures = 3, lastError = $lastError
+           WHERE file = type::record('storyFile', $video) AND kind = 'transcribe'
+             AND doneAt = NONE RETURN NONE`,
+        { video, lastError },
+      );
+    const FAILED = '2b2b2b2b-4b5a-4978-8796-000000000001';
+    const SILENT = '2b2b2b2b-4b5a-4978-8796-000000000002';
+    await waiting('ann_tr_failed', FAILED);
+    await waiting('ann_tr_silent', SILENT);
+
+    // Still being made: nothing; a written story never.
+    expect(await problem()).toMatchObject({
+      ann_tr_failed: null,
+      ann_tr_silent: null,
+      ann_pending: null,
+    });
+
+    // Our side gave up; there was no speech.
+    await gaveUp(FAILED, 'worker_error');
+    await gaveUp(SILENT, 'no_speech');
+    expect(await problem()).toMatchObject({
+      ann_tr_failed: 'transcript_unavailable',
+      ann_tr_silent: 'transcript_unavailable',
+      ann_pending: null,
+    });
+
+    // Made later: the mark goes.
+    await run(
+      workflow,
+      `UPDATE type::record('storyFile', $video) SET transcript = $transcript RETURN NONE`,
+      { video: FAILED, transcript: MADE_UP_TRANSCRIPT },
+    );
+    expect((await problem()).ann_tr_failed).toBeNull();
+
+    // Its file's check also keeps giving up on our side: only that shows.
+    for (let n = 0; n <= 3; n++) {
+      await run(
+        migrator,
+        `CREATE mediaJob CONTENT { file: type::record('storyFile', $video), kind: 'check',
+           reasons: ['resent'], outcome: 'gave_up', doneAt: time::now(),
+           errorType: 'worker_error' }`,
+        { video: SILENT },
+      );
+    }
+    expect((await problem()).ann_tr_silent).toBe('ours');
   });
 
   // M3 plan concern C2: the role check is the only thing between a User and these routes.

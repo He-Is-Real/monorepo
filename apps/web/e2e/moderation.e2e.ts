@@ -474,6 +474,29 @@ test.describe('moderation', () => {
     ).toHaveCount(0);
   });
 
+  // TC22 B (Joel, 2026-12-29): a transcript that couldn't be made shows on the list; "a problem
+  // on our side" stays as it was.
+  test('the list says when a waiting story’s transcript couldn’t be made (REQ-MOD-160)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-no-transcript'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+    const mark = page.locator(
+      '[data-list-item="mod_video"] [data-list-problem]',
+    );
+    await expect(mark).toHaveText(
+      'The transcript couldn’t be made: an Admin can approve',
+    );
+    await expect(mark).toBeVisible();
+    await expect(
+      page.locator('[data-list-item="mod_written"] [data-list-problem]'),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-list-item="mod_processing"] [data-list-problem]'),
+    ).toHaveText('Can’t be reviewed yet: a problem on our side');
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('a story sent back automatically shows it in its history, and an open page says when it changes (REQ-MOD-052, REQ-MOD-053, REQ-MOD-054)', async ({
     page,
   }) => {

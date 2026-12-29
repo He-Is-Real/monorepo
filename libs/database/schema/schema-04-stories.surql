@@ -367,7 +367,9 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
 -- while its transcribe job is open and the worker may still answer it; `transcript_unavailable`
 -- when no transcript is coming (the job gave up, e.g. no speech, or was never answered, or there is
 -- none), so only an Admin's approval gets past it. NONE while fn::story::approval_problem refuses
--- the files: no one can approve those, so its reason is the one to give.
+-- the files: no one can approve those, so its reason is the one to give. The moderators' list
+-- marks a waiting story with `transcript_unavailable` by this same test (TC22 B, api-admin
+-- moderation.store.ts), so the two never disagree.
 DEFINE FUNCTION OVERWRITE fn::story::transcript_wait($s: any) {
   IF $s.mediaFile = NONE OR (SELECT VALUE transcript FROM ONLY $s.mediaFile) != NONE
     OR fn::story::approval_problem($s) != NONE { RETURN NONE };
@@ -1964,7 +1966,7 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- and the retries never start again. With the caller's permissions: housekeeping and api-admin
 -- read the jobs. `$opening`: a job being opened now, left out (mediaJob_rules judges the file as
 -- it was before it). Transcribe jobs don't count: the nightly retry opens checks only, and a
--- Moderator reads about a missing transcript when they approve (fn::story::transcript_wait).
+-- missing transcript shows on the list and at approval through fn::story::transcript_wait (TC22 B).
 -- The retries rule (Joel, 2026-11-27, the 18:00 resend stops after three evenings): a job
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is

@@ -372,8 +372,8 @@ function List({
                   </span>
                 </td>
                 <td
-                  // On a card, only "a problem on our side" shows here (the tab names the state).
-                  className={`${s.mediaProblem === 'ours' ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  // On a card, only a media problem shows here (the tab names the state).
+                  className={`${s.mediaProblem ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
@@ -382,6 +382,19 @@ function List({
                   >
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>
+                  {s.mediaProblem === 'transcript_unavailable' && (
+                    // TC22 B: an Admin can still approve it (REQ-MOD-160).
+                    <Text
+                      as="span"
+                      size="small"
+                      tone="quiet"
+                      weight="bold"
+                      className="block xl:mt-1"
+                      data-list-problem="transcript_unavailable"
+                    >
+                      The transcript couldn’t be made: an Admin can approve
+                    </Text>
+                  )}
                   {s.mediaProblem === 'ours' && (
                     // Part 1a: our own give-ups, never the person's file.
                     <Text
