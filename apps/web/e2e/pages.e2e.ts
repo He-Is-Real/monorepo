@@ -257,7 +257,7 @@ test.describe('behaviour', () => {
   // Themes plan v3 (mockup 3): each category's highlighted themes first, under its name; the
   // others (only those a published story uses) unfold in place under "More themes", in their own
   // category (Joel, 2026-11-01: no second list), with a plain search.
-  test('browse by theme: highlighted themes first, More themes unfolds each category in place with a search', async ({
+  test('browse by theme: highlighted themes first, More themes unfolds each category in place with a search; no title but the categories’ (REQ-BRW-093)', async ({
     page,
   }) => {
     await page.goto('/stories');
@@ -265,8 +265,9 @@ test.describe('behaviour', () => {
     const themes = (await browseFilters(page)).getByRole('navigation', {
       name: 'Themes',
     });
-    const headings = themes.getByRole('heading', { level: 3 });
+    const headings = themes.getByRole('heading', { level: 2 });
     await expect(headings).toHaveText(['Feelings', 'Topics']);
+    await expect(page.getByRole('heading', { name: 'Themes' })).toHaveCount(0);
     await expect(themes.getByRole('link', { name: 'Gratitude' })).toBeVisible();
     // Not highlighted, so not shown first; Waiting no story here uses, so never.
     await expect(themes.getByRole('link', { name: 'Grief' })).toHaveCount(0);

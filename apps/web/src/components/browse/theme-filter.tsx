@@ -92,6 +92,7 @@ export function ThemeLinks({
   return (
     <nav aria-label="Themes" className={className}>
       <ThemePicker
+        headingLevel={2}
         categories={categories}
         chosen={chosen}
         renderTheme={(t) => {

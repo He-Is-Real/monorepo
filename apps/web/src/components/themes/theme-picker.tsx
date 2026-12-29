@@ -21,9 +21,12 @@ export function ThemePicker({
   categories,
   chosen,
   renderTheme,
+  headingLevel = 3,
 }: {
   categories: ThemeCategory[];
   chosen: readonly string[];
+  /** The category names' level: 2 where the picker has no title of its own (browse). */
+  headingLevel?: 2 | 3;
   renderTheme: (theme: Theme) => ReactNode;
 }) {
   const id = useId();
@@ -56,7 +59,12 @@ export function ThemePicker({
     <div>
       <div id={`${id}-themes`}>
         {rows.map((c) => (
-          <Group key={c.id} category={c} renderTheme={renderTheme} />
+          <Group
+            key={c.id}
+            category={c}
+            renderTheme={renderTheme}
+            headingLevel={headingLevel}
+          />
         ))}
         {open &&
           needle &&
@@ -114,14 +122,16 @@ export function ThemePicker({
 function Group({
   category,
   renderTheme,
+  headingLevel,
 }: {
   category: ThemeCategory;
+  headingLevel: 2 | 3;
   renderTheme: (theme: Theme) => ReactNode;
 }) {
   const id = useId();
   return (
     <div className="mb-3">
-      <Heading level={3} size="small" id={id} className="mb-2">
+      <Heading level={headingLevel} size="small" id={id} className="mb-2">
         {category.name}
       </Heading>
       <ul aria-labelledby={id} className="flex flex-wrap gap-2">
