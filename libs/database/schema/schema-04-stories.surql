@@ -315,9 +315,10 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
   -- picture; audio-picture-video, 2026-11-07, for an audio story's picture video):
   -- the video or audio file's thumbnailOf is the story's picture now, or both are empty (a video
   -- shows Bunny's own frame; an audio story's picture video has the site's default background).
-  -- api-user sets it for a video when the story is sent, once Bunny has that picture (Joel,
-  -- 2026-11-17); the result writer for a picture video. So the public never sees another.
-  IF $s.mediaFile != NONE AND $m.thumbnailOf != $s.image.file {
+  -- The result writer sets it, once Bunny shows that picture (TL2, Joel, 2026-12-29). A video also
+  -- needs its thumbnail file recorded, picture or not. So the public never sees another.
+  IF $s.mediaFile != NONE AND ($m.thumbnailOf != $s.image.file
+    OR ($m.format = 'video' AND !fn::media::own_thumbnail($m))) {
     RETURN 'media_not_ready: Bunny doesn’t show the story’s picture yet';
   };
   RETURN NONE;
@@ -1369,19 +1370,15 @@ DEFINE FIELD OVERWRITE height          ON storyFile TYPE option<int> ASSERT $val
   PERMISSIONS FOR update WHERE $auth = service:workflow;
 -- Bunny's real length (cards show it, M1 step 6a; the approval gate means a published clip has
 -- it) and the thumbnail's path at Bunny, `<bunny video id>/<file name>` (for audio the
--- picture shown for it, Joel 2026-10-24). Who writes thumbnailPath (Joel, 2026-11-17):
--- - a person's video: api-user, when the story is sent, the file name Bunny's read-back named
---   (in the write that records thumbnailOf; storyFile_update holds it to the video of the story
---   being sent and to fn::media::own_thumbnail). api-admin's approval compares it with Bunny's
---   file name then, so a picture that reached Bunny late (an earlier send that timed out, or
---   another tab) is never approved unseen;
--- - an audio file's picture video: workflow (the result writer), as before. Never a person's video.
+-- picture shown for it, Joel 2026-10-24). Only workflow (the result writer) writes thumbnailPath
+-- (TL2, Joel, 2026-12-29): for a sent story's video, the file name Bunny's read-back named, in the
+-- write that makes it ready (storyFile_update). api-admin's approval compares it with Bunny's file
+-- name then, so a picture that reached Bunny late is never approved unseen.
 DEFINE FIELD OVERWRITE lengthSeconds   ON storyFile TYPE option<int> ASSERT $value = NONE OR $value > 0
   PERMISSIONS FOR create, update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE thumbnailPath   ON storyFile TYPE option<string>
   PERMISSIONS FOR create WHERE $auth = service:workflow,
-    FOR update WHERE ($auth = service:workflow AND format = 'audio')
-      OR ($auth = service:api_user AND format = 'video' AND renderOf = NONE);
+    FOR update WHERE $auth = service:workflow AND format IN ['video', 'audio'];
 -- NONE = not processed yet (just uploaded); then 'processing', 'ready' or 'failed'. Only
 -- 'ready' can be approved and published (fn::story::approval_problem). Workflow writes it (M7).
 -- A picture is also marked 'ready' by api-user's login, only as part of submitting (Joel,
@@ -1437,16 +1434,14 @@ DEFINE FIELD OVERWRITE renderOf        ON storyFile TYPE option<record<storyFile
     FOR create WHERE $auth = service:workflow, FOR update NONE;
 -- The picture Bunny shows for this video or audio file (Joel: video-bundle-rethink part A,
 -- 2026-11-06; audio-picture-video 1B, 2026-11-07): a picture row of the same story, or NONE
--- (Bunny's own frame for a video; the site's default background for a picture video). Set once
--- Bunny has it: for a video, by api-user when the story is sent, after Bunny confirmed the
--- picture (Joel, 2026-11-17; only the story being edited's current picture, or NONE:
--- storyFile_update); for a picture video, by the result writer, the picture it was made with.
+-- (Bunny's own frame for a video; the site's default background for a picture video). Only the
+-- result writer sets it, once Bunny has it: a video's in the write that makes it ready, after Bunny
+-- confirmed the picture (TL2, Joel, 2026-12-29); a picture video's, the picture it was made with.
 -- Approval needs it to be the story's picture now (approval_problem).
 DEFINE FIELD OVERWRITE thumbnailOf     ON storyFile TYPE option<record<storyFile>>
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
-    FOR create WHERE $auth = service:workflow,
-    FOR update WHERE $auth IN [service:workflow, service:api_user];
+    FOR create, update WHERE $auth = service:workflow;
 -- When its story stopped pointing at it: set by story_files only (events run elevated).
 DEFINE FIELD OVERWRITE detachedAt      ON storyFile TYPE option<datetime>
   PERMISSIONS FOR select WHERE person = $auth
@@ -1782,9 +1777,10 @@ DEFINE EVENT OVERWRITE storyFile_link ON storyFile
 --   that write already hid it or showed it again. As before the storyFile table, when processing wrote the story.
 -- - processing (workflow), a video or audio file found too long (fn::media::too_long): the
 --   database makes it `failed` in the same write, and a waiting story goes back to its owner.
--- - thumbnailOf (api-user, a video's picture set at Bunny at submit; Joel, 2026-11-17):
---   only the current picture (or NONE) of the video a story being edited shows now; and its
---   thumbnailPath, only on that video and only a path fn::media::own_thumbnail accepts.
+-- - processing (workflow), a sent story's video (any state but editing) becoming ready: refused
+--   (picture_not_shown) until the same write records the story's picture now, or none, and its
+--   thumbnail file (TL2, Joel, 2026-12-29). The writer learns from it that Bunny has to be asked: its
+--   login can't read a waiting story's status.
 -- - processing (api-user, the picture check at submit; Joel, 2026-10-30): only 'ready',
 --   only on a picture not marked yet, only the one the person's story being edited shows now. It doesn't step the version: the owner's story never shows a picture's
 --   processing, and the submit that follows is still at the version the person's page sent.
@@ -1829,23 +1825,6 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
       IF fn::story::status_of($s) != 'editing' { THROW 'story_cmd:locked' };
       fn::legal::require_testimony($after.person);
     };
-    -- A video's picture at Bunny (api-user, at submit; Joel, 2026-11-17): only on the
-    -- video the story being edited shows now, and only its current picture, or NONE for none.
-    IF $auth = service:api_user AND $after.thumbnailOf != $before.thumbnailOf
-      AND ($after.format != 'video' OR $s = NONE OR $s.mediaFile != $after.id
-        OR $after.detachedAt != NONE OR fn::story::status_of($s) != 'editing'
-        OR $after.thumbnailOf != $s.image.file) {
-      THROW 'picture_set: api-user only records the current picture of the video a story being edited shows';
-    };
-    -- The file name Bunny's read-back named for that video's picture (api-user, at submit; Joel,
-    -- 2026-11-17): only on the video (not a picture video) the story being edited shows
-    -- now, and only `<that video's id>/<one file name>`.
-    IF $auth = service:api_user AND $after.thumbnailPath != $before.thumbnailPath
-      AND ($after.format != 'video' OR $after.renderOf != NONE OR $s = NONE
-        OR $s.mediaFile != $after.id OR $after.detachedAt != NONE
-        OR fn::story::status_of($s) != 'editing' OR !fn::media::own_thumbnail($after)) {
-      THROW 'picture_set: api-user only records the thumbnail of the video a story being edited shows';
-    };
     IF $auth = service:api_user AND $after.processing != $before.processing
       AND ($after.format != 'image' OR $before.processing != NONE OR $after.processing != 'ready'
         OR $s = NONE OR $s.image.file != $after.id OR $after.detachedAt != NONE
@@ -1859,6 +1838,11 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
         -- branch below finds the story already sent back, with nothing left to do.
         IF fn::story::status_of($s) = 'pending' { fn::story::send_back($s, 'too_long') };
         UPDATE $after.id SET processing = 'failed' RETURN NONE;
+      } ELSE IF $auth = service:workflow AND $after.checkedAt != $before.checkedAt
+        AND $after.processing = 'ready' AND $after.format = 'video' AND $s.mediaFile = $after.id
+        AND fn::story::status_of($s) != 'editing'
+        AND ($after.thumbnailOf != $s.image.file OR !fn::media::own_thumbnail($after)) {
+        THROW 'picture_not_shown: a sent story’s video is ready only once Bunny shows its picture';
       } ELSE IF !($after.processing = 'failed' AND $after.checkedAt = $before.checkedAt
         AND $s.currentStatus.unusableReason = 'too_long') {
         fn::story::check_files($s);

@@ -78,13 +78,6 @@ export interface BunnyStream {
    * (fn::upload::link_ends), never a length of our own.
    */
   sign(videoId: string, endsAt: Date): SignedUpload;
-  /**
-   * Tells Bunny which picture to show for the video (Bunny's "Set Thumbnail"): `source` is a link
-   * Bunny fetches the picture from, or the name of one of its own frames (`thumbnail_1.jpg`).
-   * Bunny answers once the picture is saved. Throws if Bunny refuses or doesn't answer; once
-   * `signal` aborts, the call is cut off.
-   */
-  setThumbnail(id: string, source: string, signal?: AbortSignal): Promise<void>;
 }
 
 const LIBRARY = /^[0-9]{1,12}$/;
@@ -179,23 +172,6 @@ export class BunnyStreamApi implements BunnyStream {
 
   sign(videoId: string, endsAt: Date): SignedUpload {
     return signUpload(this.libraryId, this.key, videoId, endsAt);
-  }
-
-  async setThumbnail(
-    id: string,
-    source: string,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    if (!VIDEO_ID.test(id)) throw new Error('Not a Bunny video id');
-    const res = await this.call(
-      'POST',
-      `/${id}/thumbnail?thumbnailUrl=${encodeURIComponent(source)}`,
-      undefined,
-      signal,
-    );
-    if (!res.ok) {
-      throw new Error(`Bunny Stream set thumbnail answered ${res.status}`);
-    }
   }
 }
 

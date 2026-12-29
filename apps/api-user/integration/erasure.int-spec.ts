@@ -63,9 +63,6 @@ class FakeStream implements BunnyStream {
   sign(videoId: string, endsAt: Date) {
     return signUpload('42', 'library-key', videoId, endsAt);
   }
-  async setThumbnail(): Promise<void> {
-    throw new Error('No video’s picture is set in these tests');
-  }
 }
 
 /** The images zone: records the story folders it was asked to delete. */

@@ -6,8 +6,8 @@ import { signCdnUrl, tusSignature } from '@heisreal/story-cards';
  * Bunny, as the result writer uses it (Joel, 2026-11-07: audio-picture-video.html
  * and 2026-11-06: video-bundle-rethink.html part A). The full library key never leaves
  * Google Cloud: with it the writer makes an audio story's picture video at Bunny and signs the
- * worker a one-hour upload pass for that one video. (A video's own picture is set at Bunny by
- * api-user when the story is sent: Joel, 2026-11-17.) With the images zone's token key
+ * worker a one-hour upload pass for that one video, and makes Bunny show a sent story's picture for
+ * its video (video-picture.ts; TL2, Joel, 2026-12-29). With the images zone's token key
  * it signs a 10-minute link to the story's picture, for the worker (its picture video). With the
  * sound zone's token
  * key it signs the worker a 2-minute link to one MP4 copy of an audio file, when the worker is
@@ -28,6 +28,17 @@ export const UPLOAD_PASS_SECONDS = 3600;
 /** How long a link for the worker to read a story's picture lasts: 10 minutes. */
 export const PICTURE_LINK_SECONDS = 600;
 /**
+ * How long the link Bunny fetches a video's picture through lasts (RE-4, Joel, 2026-11-17): 15
+ * seconds, under the 20 the writer gives Bunny (video-picture.ts PICTURE_BUDGET_MS), so a call the
+ * writer gave up on can't fetch the picture later. Bunny refuses an expired link ("Origin returned
+ * HTTP 403") and leaves the thumbnail as it was.
+ */
+export const BUNNY_PICTURE_LINK_SECONDS = 15;
+/**
+ * Bunny's own frame of the video: the frames it made are named `thumbnail_<n>.jpg`.
+ */
+const BUNNY_FRAME = 'thumbnail_1.jpg';
+/**
  * How long a link to an audio file's sound lasts: only long enough to start its download,
  * which the worker does at once. Bunny checks a link when the download starts, not while it runs.
  */
@@ -39,6 +50,8 @@ const TIMEOUT_MS = 15_000;
 /** Bunny's video ids are GUIDs; anything else never reaches a URL. */
 export const VIDEO_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** One path segment at Bunny (fn::media::safe_segment), e.g. `thumbnail_1a2b3c4d.jpg`. */
+const FILE_NAME = /^(?![.]+$)[A-Za-z0-9._-]{1,200}$/;
 /** A story's own picture (fn::media::own_image). */
 const PICTURE = /^stories\/[A-Za-z0-9_]{1,64}\/[0-9a-f]{32}\.webp$/;
 
@@ -84,6 +97,18 @@ export interface WriterBunny {
    * `gone` (no such video).
    */
   videoStatus(videoId: string): Promise<BunnyVideoStatus>;
+  /** The thumbnail file Bunny names for the video now. Cut off once `signal` aborts. */
+  thumbnailName(videoId: string, signal?: AbortSignal): Promise<string>;
+  /**
+   * Tells Bunny to show the story's picture `path` for the video, fetched through a 15-second link
+   * signed for this call only, or its own frame (null). Bunny answers once it is saved. Bunny
+   * must have processed the video: asked earlier, it answers yes but keeps no picture.
+   */
+  setPicture(
+    videoId: string,
+    path: string | null,
+    signal?: AbortSignal,
+  ): Promise<void>;
   /** The worker's upload pass for that one video, for an hour from now. */
   uploadPass(videoId: string, now?: number): Promise<UploadPass>;
   /** A 10-minute link to a story's picture, or null if the path isn't one. */
@@ -151,6 +176,7 @@ export class BunnyLibrary implements WriterBunny {
     method: string,
     path: string,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<Response> {
     await this.refreshKeys();
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
@@ -167,7 +193,7 @@ export class BunnyLibrary implements WriterBunny {
           body: body ? JSON.stringify(body) : undefined,
           // The library key goes to Bunny's API only, never on to wherever a redirect points.
           redirect: 'error',
-          signal: timeout,
+          signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
         },
       );
     } catch {
@@ -217,6 +243,43 @@ export class BunnyLibrary implements WriterBunny {
     return status === FINISHED ? 'ready' : 'encoding';
   }
 
+  async thumbnailName(videoId: string, signal?: AbortSignal): Promise<string> {
+    if (!VIDEO_ID.test(videoId)) throw new BunnyCallFailed('bunny_error');
+    const res = await this.call('GET', `/${videoId}`, undefined, signal);
+    if (!res.ok) BunnyLibrary.fail(res);
+    const { thumbnailFileName } = (await res.json().catch(() => ({}))) as {
+      thumbnailFileName?: unknown;
+    };
+    if (
+      typeof thumbnailFileName !== 'string' ||
+      !FILE_NAME.test(thumbnailFileName)
+    ) {
+      throw new BunnyCallFailed('bunny_bad_reply');
+    }
+    return thumbnailFileName;
+  }
+
+  async setPicture(
+    videoId: string,
+    path: string | null,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (!VIDEO_ID.test(videoId)) throw new BunnyCallFailed('bunny_error');
+    await this.refreshKeys();
+    const source =
+      path === null
+        ? BUNNY_FRAME
+        : this.signPicture(path, Date.now(), BUNNY_PICTURE_LINK_SECONDS);
+    if (!source) throw new BunnyCallFailed('picture_unsafe');
+    const res = await this.call(
+      'POST',
+      `/${videoId}/thumbnail?thumbnailUrl=${encodeURIComponent(source)}`,
+      undefined,
+      signal,
+    );
+    if (!res.ok) BunnyLibrary.fail(res);
+  }
+
   async uploadPass(videoId: string, now = Date.now()): Promise<UploadPass> {
     await this.refreshKeys();
     const expires = Math.floor(now / 1000) + UPLOAD_PASS_SECONDS;
@@ -240,7 +303,7 @@ export class BunnyLibrary implements WriterBunny {
 
   async pictureUrl(path: string, now = Date.now()): Promise<string | null> {
     await this.refreshKeys();
-    return this.signPicture(path, now);
+    return this.signPicture(path, now, PICTURE_LINK_SECONDS);
   }
 
   async soundUrl(
@@ -267,13 +330,17 @@ export class BunnyLibrary implements WriterBunny {
       : null;
   }
 
-  private signPicture(path: string, now: number): string | null {
+  private signPicture(
+    path: string,
+    now: number,
+    seconds: number,
+  ): string | null {
     if (!PICTURE.test(path)) return null;
     return signCdnUrl(
       this.config.imagesCdnHost,
       path,
       this.keys().images,
-      Math.floor(now / 1000) + PICTURE_LINK_SECONDS,
+      Math.floor(now / 1000) + seconds,
     );
   }
 }

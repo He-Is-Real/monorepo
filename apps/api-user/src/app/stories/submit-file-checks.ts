@@ -4,7 +4,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { DatabaseQueryError } from '@heisreal/database';
-import type { MediaUrls } from '@heisreal/story-cards';
 import type {
   BunnyStream,
   StreamVideo,
@@ -19,7 +18,6 @@ import {
   uploadsUnavailable,
 } from './upload-problems';
 import type { DraftMedia, RecordedFile, UploadsStore } from './uploads.store';
-import { setVideoPicture } from './video-picture';
 import { currentEvent } from '@heisreal/logging/event';
 
 /** Uploaded, processing, transcoding, finished, couldn't be encoded, just-in-time stages. */
@@ -35,18 +33,15 @@ const ENCODING_FAILED = 5;
  * under older limits is checked against today's. Submit doesn't wait for Bunny to read the file
  * (Joel, 2026-12-29): until then the length checked is the one the browser declared, and the
  * check job that sending opens sends the story back if the real one is over the limit
- * (fn::media::too_long). Last, a video's picture is set at Bunny
- * (video-picture.ts: `400 image_not_uploaded` if Bunny doesn't take it; Joel, 2026-11-17).
+ * (fn::media::too_long). A video's picture is checked here like any other, but Bunny shows it only
+ * once it has processed the video: the result writer sees to that (apps/workflow video-picture.ts;
+ * TL2, Joel, 2026-12-29).
  */
 export class SubmitFileChecks {
   constructor(
     private readonly store: UploadsStore,
-    /** api-user's own login: sets a video's picture at submit. */
-    private readonly service: SurrealQueryable,
     private readonly bunny: BunnyStream | null,
     private readonly images: ImageStore | null,
-    /** Signs the link Bunny fetches a video's picture through, at submit (video-picture.ts). */
-    private readonly urls: MediaUrls | null,
     /** Told of each picture that passed the check: its file is there. */
     private readonly pictureArrived: (path: string) => void,
   ) {}
@@ -59,7 +54,7 @@ export class SubmitFileChecks {
     await this.checkRecording(person, draft, this.bunny);
   }
 
-  /** A video or audio story's file: arrived, readable, within the limits; a video's picture set. */
+  /** A video or audio story's file: arrived, readable, within the limits. */
   private async checkRecording(
     person: SurrealQueryable,
     draft: DraftMedia,
@@ -85,17 +80,6 @@ export class SubmitFileChecks {
       });
     }
     await this.checkWithinLimits(person, draft, grant, video);
-    // A video's picture goes to Bunny now, or the story isn't sent (Joel, 2026-11-17).
-    if (grant.format === 'video') {
-      await setVideoPicture({
-        service: this.service,
-        bunny,
-        urls: this.urls,
-        videoId: draft.videoId,
-        picture: draft.imagePath,
-        before: video,
-      });
-    }
   }
 
   /**

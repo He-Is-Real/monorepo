@@ -15,10 +15,24 @@ import type { Surreal } from 'surrealdb';
 import type { WriterBunny } from '../src/app/bunny';
 import {
   answerFailed,
-  answerJob,
+  answerJob as writeAnswer,
+  answerReady,
+  type AnswerResult,
   type WriterAnswer,
 } from '../src/app/media-jobs';
 import { renderedJob, uploadPassFor } from '../src/app/render';
+
+/** The writer's answer. With Bunny off: no video here has a picture. */
+const answerJob = async (
+  db: Surreal,
+  job: string,
+  video: string,
+  answer: WriterAnswer,
+  at: string,
+) =>
+  answer.outcome === 'ready'
+    ? ((await answerReady(db, null, job, video, answer, at)) as AnswerResult)
+    : writeAnswer(db, job, video, answer, at);
 
 /**
  * A story is sent before the video host has read its file (REQ-SHR-014), so the length is judged

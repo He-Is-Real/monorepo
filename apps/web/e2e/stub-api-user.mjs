@@ -3006,6 +3006,7 @@ async function handle(req, res) {
         ? blocks.emails.some((b) => b.email === senderEmail)
         : null,
       statusLog: story.statusLog.map((e) => ({
+        unusableReason: null,
         ...e,
         staffEmail:
           e.actor === 'moderator'

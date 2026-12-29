@@ -623,6 +623,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
           width: 1080,
           height: 1920,
           lengthSeconds: 60,
+          thumbnailPath: `${v}-media/thumbnail_0a1b2c3d.jpg`,
           transcript: MADE_UP_TRANSCRIPT,
         },
       ]);

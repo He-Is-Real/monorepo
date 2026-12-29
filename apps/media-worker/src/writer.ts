@@ -6,7 +6,11 @@
 
 import { currentEvent } from '@heisreal/logging/event';
 
-const TIMEOUT_MS = 30_000; // a cold start of the writer, then one database transaction
+/**
+ * A cold start of the writer, up to 20 seconds of its own calls to Bunny (a video's picture,
+ * apps/workflow video-picture.ts), then its database transactions.
+ */
+const TIMEOUT_MS = 50_000;
 
 /** Each carries the job's video id; the writer refuses a call naming another video (400). */
 export type WriterCall =

@@ -45,13 +45,11 @@ const bunnyConfig = {
 };
 
 /**
- * Bunny's Stream API as the writer calls it, in memory: videos made and read, and any thumbnail
- * call recorded (the writer must make none: a video's picture is set by api-user at submit). The
+ * Bunny's Stream API as the writer calls it, in memory: videos made and read. The
  * writer's real client and signing run against it; nothing reaches Bunny.
  */
 class FakeStream {
   videos = new Map<string, { title: string; thumbnailFileName: string }>();
-  thumbnailUrls: string[] = [];
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -64,13 +62,9 @@ class FakeStream {
       this.videos.set(guid, { title, thumbnailFileName: 'thumbnail.jpg' });
       return json(200, { guid });
     }
-    const [, id, action] = path.split('/');
+    const [, id] = path.split('/');
     const video = this.videos.get(id);
     if (!video) return json(404, {});
-    if (init?.method === 'POST' && action === 'thumbnail') {
-      this.thumbnailUrls.push(url.searchParams.get('thumbnailUrl') ?? '');
-      return json(200, {});
-    }
     return json(200, { guid: id, ...video });
   };
 }
@@ -82,10 +76,9 @@ const json = (status: number, body: unknown) =>
 
 /**
  * An audio story's picture video through the result writer against a real SurrealDB (Joel:
- * audio-picture-video.html, 2026-11-07), and a video's own picture
- * left alone by its checks (Joel, 2026-11-17, api-user sets it when the story is sent).
+ * audio-picture-video.html, 2026-11-07). A video's own picture: video-thumbnail.int-spec.ts.
  */
-describe('result writer: picture videos and Bunny’s picture', () => {
+describe('result writer: picture videos', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let apiUser: Surreal;
@@ -555,55 +548,6 @@ describe('result writer: picture videos and Bunny’s picture', () => {
           videoId: audio,
         }),
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
-    });
-
-    it('a ready video’s check never touches its picture: no call to Bunny, thumbnailOf and thumbnailPath as api-user left them (P1-13 A, RE-2)', async () => {
-      const story = await newStory('video');
-      const video = await upload(story, 'video');
-      const path = await picture(story);
-      stream.videos.set(video, {
-        title: story,
-        thumbnailFileName: 'thumbnail_9f8e7d6c.jpg',
-      });
-      // api-user set the picture at Bunny when the story was sent, and recorded it with the file
-      // name Bunny's read-back named.
-      await rows(
-        migrator,
-        `UPDATE type::record('storyFile', $video)
-           SET thumbnailOf = type::record('storyFile', $path),
-             thumbnailPath = $video + '/thumbnail_9f8e7d6c.jpg'`,
-        { video, path },
-      );
-
-      // Bunny names another file by the time the check answers (a picture that reached it late):
-      // the writer leaves api-user's record alone, for the approval check to compare.
-      const job = await check(video);
-      expect(
-        await post(`/v1/media-jobs/${job}/answer`, {
-          videoId: video,
-          ...ready(story, { thumbnailFileName: 'thumbnail_00ffee11.jpg' }),
-        }),
-      ).toEqual({ status: 200, body: { outcome: 'applied' } });
-      expect(stream.thumbnailUrls).toEqual([]);
-      expect(await jobRow(job)).toMatchObject({ outcome: 'applied' });
-      expect(await file(video)).toMatchObject({
-        processing: 'ready',
-        thumbnailOf: path,
-        thumbnailPath: `${video}/thumbnail_9f8e7d6c.jpg`,
-      });
-
-      // The picture taken off since: the check still leaves it to the next submit.
-      await rows(pat, `UPDATE type::record('story', $story) SET image = NONE`, {
-        story,
-      });
-      const again = await check(video);
-      await post(`/v1/media-jobs/${again}/answer`, {
-        videoId: video,
-        ...ready(story),
-      });
-      expect(stream.thumbnailUrls).toEqual([]);
-      expect(await jobRow(again)).toMatchObject({ outcome: 'applied' });
-      expect(await file(video)).toMatchObject({ thumbnailOf: path });
     });
 
     it('sound-link: a 2-minute link to the one MP4 copy asked for, only after the pass, and nothing once the job has ended', async () => {
