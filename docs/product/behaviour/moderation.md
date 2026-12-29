@@ -48,11 +48,11 @@ Next id: REQ-MOD-188
 
 ## The moderators' list
 
-- **REQ-MOD-023** At `/moderation`, Moderators and Admins see one list of every story that is not on the site, one state at a time: waiting for review, processing or on cooldown (REQ-MOD-170), being edited, taken down and rejected. [J-2026-12-29f]
+- **REQ-MOD-023** At `/moderation`, Moderators and Admins see one list of every story that is not on the site, one state at a time or all at once: waiting for review, processing or on cooldown (REQ-MOD-170), being edited, taken down and rejected. [J-2026-12-29i]
 - **REQ-MOD-024** "Being edited" holds stories a Moderator sent back or whose owner pressed Edit; "Taken down" holds stories a Moderator took down or the site took off while their video or audio can't play. [MD-3]
 - **REQ-MOD-025** Admins also see drafts never sent; Moderators never see them, on the list or by a story's address. [MD-3]
   Why: lets Admins see people who might be preparing spam or other harmful activity.
-- **REQ-MOD-026** The states are tabs across the top, in this order: Waiting for review, Processing / cooldown, Being edited, Taken down, Rejected, and (Admins only) Drafts never sent. [J-2026-12-29f]
+- **REQ-MOD-026** The states are tabs across the top, in this order: Waiting for review, Processing / cooldown, Being edited, Taken down, Rejected, (Admins only) Drafts never sent, and All. [J-2026-12-29i]
 - **REQ-MOD-027** Each tab shows how many stories its state holds, whatever the filters; a Moderator is never told how many drafts there are. [MQ-1]
 - **REQ-MOD-028** The list opens on the "Waiting for review" tab. [MD-4]
 - **REQ-MOD-029** The side panel holds a title search (ignoring capitals), the sort, the format and the themes; the search, format and themes together narrow the list. [MQ-1]
@@ -66,8 +66,8 @@ Next id: REQ-MOD-188
 - **REQ-MOD-036** The sorts are Oldest first (the default, by when the story entered its state), Newest first, and Recently changed (by when the story last changed, newest first). [MQ-1]
 - **REQ-MOD-038** Each line shows the title with a format icon (opening the review page), the state with what put it there, its themes, the time in this state, when it was sent and when it last changed; 20 at a time with "Show more". [MQ-1]
 - **REQ-MOD-039** The time column is called "Waiting" on "Waiting for review" and "In this state" on the other tabs. [OQ-2]
-- **REQ-MOD-040** On "Waiting for review" only, the time turns orange after 2 days. [MQ-1]
-- **REQ-MOD-136** On "Waiting for review" only, the time turns red after 7 days. [OQ-2]
+- **REQ-MOD-040** Only on a story whose state is "Waiting for review", there and on "All", the time turns orange after 2 days. [J-2026-12-29i]
+- **REQ-MOD-136** Only on a story whose state is "Waiting for review", there and on "All", the time turns red after 7 days. [J-2026-12-29i]
 - **REQ-MOD-041** The counts and times are as of when the list loaded (opening the page, a tab or a filter); nothing updates live. [OQ-2]
 - **REQ-MOD-042** On screens 1280 px and wider, the page's content is up to 1480 px wide (the side panel and a list column of at most 1200 px), centred like Consent & legal; no column is wider than 1200 px. [OQ-4]
 - **REQ-MOD-043** A theme tag, state badge or column heading wraps between its words, never inside a word that fits in the room there is; a longer word breaks, so nothing overflows. [J-2026-12-29g]
@@ -79,6 +79,8 @@ Next id: REQ-MOD-188
   Why: a person has to act on it.
 - **REQ-MOD-172** Each line under "Processing / cooldown" says what the story waits for: "Can be approved from 14:20" while its upload link's wait runs, else "Video being processed", else "Transcript being made". [J-2026-12-29f]
 - **REQ-MOD-173** A Moderator opens a story under "Processing / cooldown" as any waiting one, and can send it back or reject it; Approve is refused until its waits end. [J-2026-12-29f]
+- **REQ-MOD-174** "All" holds every story the person's other tabs hold, each once, with the state, reason and marks it has on its own tab. On a small screen its cards show the state too. [J-2026-12-29i]
+- **REQ-MOD-175** The count on "All" is the sum of the other tabs' counts that the person sees, so a Moderator's leaves out drafts never sent. [J-2026-12-29i]
 
 ## The review page
 

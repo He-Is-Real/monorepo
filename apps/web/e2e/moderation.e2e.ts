@@ -103,6 +103,7 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
   expect(column?.width ?? 0).toBeLessThanOrEqual(1200);
   // The side panel open, with every theme shown, and an Admin's tabs.
   const panel = await filters(page);
+  await expect(panel.getByRole('heading', { name: 'Themes' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'More themes' }).click();
   await expect(
     panel.getByRole('link', { name: 'Doubt', exact: true }),
@@ -135,11 +136,16 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
   await expect(page.getByLabel('Your note to the person')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
-  // An Admin's list (six tabs), and their view of a story: the sender's email and address, with
+  // All: cards of every state, each with its badge.
+  await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=all&sort=newest`);
+  await expect(listItems(page)).toHaveCount(20);
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
+  // An Admin's list (seven tabs), and their view of a story: the sender's email and address, with
   // a Block confirm open.
   await useSession(page, fresh('admin-fit'));
   await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
-  await expect(tabs(page)).toHaveCount(6);
+  await expect(tabs(page)).toHaveCount(7);
   await expect(listItems(page)).toHaveCount(20);
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
@@ -654,6 +660,7 @@ test.describe('moderation', () => {
       'Being edited(2)',
       'Taken down(2)',
       'Rejected(1)',
+      'All(33)',
     ]);
     await tab(page, 'Being edited').click();
     await expect(page).toHaveURL(/\/moderation\?state=editing$/);
@@ -978,8 +985,32 @@ test.describe('moderation', () => {
         'data-list-waiting',
         '',
       );
-      // Other tabs: the same time, "In this state", never coloured.
+      // All: a story waiting for review is coloured there too, one in another state never.
+      now = '2026-11-05T10:00:00.000Z';
+      await tab(page, 'All').click();
+      await expect(waiting('mod_video')).toHaveText(/4 days$/);
+      await expect(waiting('mod_video')).toHaveAttribute(
+        'data-list-waiting',
+        'late',
+      );
+      await expect(page.getByRole('main')).not.toContainText('Waiting:');
       now = '2026-11-30T10:00:00.000Z';
+      await page.goto(
+        `${WEB_SIGNED_IN_URL}/moderation?state=all&sort=newest&q=a`,
+      );
+      const rows = listItems(page);
+      await expect(rows.first()).toBeVisible();
+      for (const row of await rows.all())
+        await expect(row.locator('[data-list-waiting]')).toHaveAttribute(
+          'data-list-waiting',
+          (await row.locator('[data-list-state]').textContent())?.startsWith(
+            'Waiting for review',
+          )
+            ? 'overdue'
+            : '',
+        );
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+      // Other tabs: the same time, "In this state", never coloured.
       // A story only this tab has: the list before it also has times without a colour.
       await tab(page, 'Being edited').click();
       await expect(waiting('mod_editing')).toHaveAttribute(
@@ -1085,6 +1116,109 @@ test.describe('moderation', () => {
     });
   }
 
+  test('a story decided between two pages of “All” is listed once, as last read (REQ-MOD-174)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-again'));
+    // The next page brings the first page's first story again, rejected since.
+    let first: { id: string } | undefined;
+    await page.route('**/v1/moderation/stories?*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      if (!route.request().url().includes('cursor=')) first = body.data[0];
+      else body.data.push({ ...first, state: 'rejected', approvalWait: null });
+      return route.fulfill({ response, json: body });
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=all`);
+    await expect(listItems(page)).toHaveCount(20);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(listItems(page)).toHaveCount(33);
+    const again = page.locator(`[data-list-item="${first?.id}"]`);
+    await expect(again).toHaveCount(1);
+    await expect(again.locator('[data-list-state]')).toHaveText('Rejected');
+  });
+
+  // The owner, 2026-12-29: every story the other tabs hold, at once.
+  for (const role of ['moderator', 'admin']) {
+    test(`“All” lists every story of the other tabs once, each with its own state, and filters, sorts and pages them: ${role} (REQ-MOD-023, REQ-MOD-025, REQ-MOD-026, REQ-MOD-027, REQ-MOD-029, REQ-MOD-036, REQ-MOD-038, REQ-MOD-174, REQ-MOD-175)`, async ({
+      page,
+    }) => {
+      const admin = role === 'admin';
+      await useSession(page, fresh(`${role}-all`));
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+      const total = admin ? 34 : 33;
+      await expect(tabs(page).last()).toHaveText(`All(${total})`);
+      const counts = await page.locator('[data-state-count]').allTextContents();
+      const [all, ...others] = counts
+        .map((c) => Number(c.replace(/\D/g, '')))
+        .reverse();
+      expect(others.reduce((a, b) => a + b)).toBe(all);
+
+      await tabs(page).last().click();
+      await expect(page).toHaveURL(/\/moderation\?state=all$/);
+      await expect(listItems(page)).toHaveCount(20);
+      await page.getByRole('button', { name: 'Show more' }).click();
+      await expect(listItems(page)).toHaveCount(total);
+      await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(
+        0,
+      );
+      const ids = await listItems(page).evaluateAll((rows) =>
+        rows.map((r) => r.getAttribute('data-list-item')),
+      );
+      expect(new Set(ids).size).toBe(total);
+
+      // Each shows its own state, on a card too, with its reason or mark.
+      const state = (title: string) =>
+        listItems(page)
+          .filter({ has: page.getByRole('link', { name: title, exact: true }) })
+          .locator('[data-list-state]');
+      for (const [title, says] of [
+        ['The night I stopped running', 'Waiting for review'],
+        ['Still arriving', 'Processing / cooldownVideo being processed'],
+        ['Nearly there', 'Processing / cooldownTranscript being made'],
+        ['Waiting for a word', 'Sent back by a moderator'],
+        ['The letter I never sent', 'Taken down by a moderator'],
+        ['Not for this site', 'Rejected'],
+        ...(admin ? [['Half written', 'Draft, never sent']] : []),
+      ]) {
+        await expect(state(title)).toHaveText(says);
+        await expect(
+          state(title).locator('[data-slot=status-badge]'),
+        ).toBeVisible();
+      }
+      await expect(
+        titles(page).filter({ hasText: 'Half written' }),
+      ).toHaveCount(admin ? 1 : 0);
+      await expectNoHorizontalOverflow(page);
+
+      // The filters and sorts work across the states.
+      const panel = await filters(page);
+      const format = panel.getByLabel('Format', { exact: true });
+      const formats = await optionLabels(format);
+      const each = formats.slice(1).map((l) => Number(l.replace(/\D/g, '')));
+      expect(each.reduce((a, b) => a + b)).toBe(total);
+      await panel.getByLabel('Search titles').fill('half written');
+      await panel.getByLabel('Search titles').press('Enter');
+      if (admin) await expect(titles(page)).toHaveText(['Half written']);
+      else {
+        await expect(page.locator('[data-list-empty]')).toBeVisible();
+        expect(
+          (
+            await optionLabels(
+              (await filters(page)).getByLabel('Format', { exact: true }),
+            )
+          ).slice(1),
+        ).toEqual(['Video (0)', 'Audio (0)', 'Written (0)']);
+      }
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=all&sort=oldest`);
+      // The draft was started before any other story was sent.
+      const first = titles(page).first();
+      // For a Moderator, one sent back before the oldest waiting story was sent.
+      if (admin) await expect(first).toHaveText('Half written');
+      else await expect(first).toHaveText('Waiting for a word');
+    });
+  }
+
   // The owner, 2026-12-29: "Hope" stood one letter a line in a narrow Themes column.
   test('no word in a tag, badge or column heading is split across lines, on any tab at any width; the table fits its column (REQ-MOD-043)', async ({
     page,
@@ -1134,6 +1268,7 @@ test.describe('moderation', () => {
         'hidden',
         'rejected',
         'draft',
+        'all',
       ]) {
         await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=${state}`);
         await expect(listItems(page).first()).toBeVisible();
@@ -1766,7 +1901,13 @@ test('the stub api-admin’s moderation answers fit the contract', async ({
     `/v1/moderation/stories?cursor=${first.body.nextCursor}`,
   );
   const listed = [...first.body.data, ...second.body.data];
-  for (const state of ['processing', 'editing', 'hidden', 'rejected']) {
+  for (const state of [
+    'processing',
+    'editing',
+    'hidden',
+    'rejected',
+    'all&limit=50',
+  ]) {
     listed.push(
       ...(await check(`/v1/moderation/stories?state=${state}`)).body.data,
     );

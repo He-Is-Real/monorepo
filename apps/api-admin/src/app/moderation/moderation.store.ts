@@ -17,7 +17,8 @@ import type { HeldRefusal, StoryFiles } from './story-media';
  * (`processing`, see HELD_LET), being edited (`editing` after it was
  * sent: sent back, or its owner pressed Edit), taken down (`hidden`, by a moderator or by the
  * site) and rejected; Admins also see drafts never sent (`draft`: `editing` with no status entry),
- * "visibility of users who might be preparing spam or other malicious activities".
+ * "visibility of users who might be preparing spam or other malicious activities". `all` holds the
+ * others' stories together (an Admin's drafts, never a Moderator's), each row with its own state.
  */
 export const LIST_STATES = [
   'pending',
@@ -26,8 +27,11 @@ export const LIST_STATES = [
   'hidden',
   'rejected',
   'draft',
+  'all',
 ] as const;
 export type ListState = (typeof LIST_STATES)[number];
+/** What one story's state can be: every list's but `all`. */
+export type RowState = Exclude<ListState, 'all'>;
 
 /**
  * The list's orders. `oldest` (the default, the old queue's) and `newest` by when the
@@ -75,48 +79,61 @@ const MEDIA_PROBLEM = (
     }`;
 
 /**
- * The waiting stories a Moderator can't approve yet, by the approval's own rules
- * (fn::story::approval_problem, fn::story::approval_wait), which are the `processing` list and not
- * in `pending`: `$held`, each status entry's id with the refusal its approval would get (`wait`:
- * the upload link's, which has a time, else the files' processing, else the transcript). A story a person must act on
- * (MEDIA_PROBLEM) stays in `pending`: waiting longer doesn't help it. A story with no file has
- * nothing to wait for, so it is never judged. Worked out once per request, from each story's content
- * read once: through its link, the rules read it again for every field. `$act` has its own IF:
- * after an AND it would be worked out for every story.
+ * The waiting stories whose approval would be refused, by the approval's own rules
+ * (fn::story::approval_problem, fn::story::approval_wait): `$judged`, each status entry's id with
+ * `why`: the refusal (`wait`: the upload link's, which has a time, else the files' processing, else
+ * the transcript) and what a person must look at (`problem`, MEDIA_PROBLEM). Those without a
+ * problem, `$heldIds`, are the `processing` list and not in `pending`: a story a person must act on
+ * stays in `pending`, as waiting longer doesn't help it. A story with no file has nothing to wait
+ * for, so it is never judged. Worked out once per request, from each story's content read once:
+ * through its link, the rules read it again for every field.
  */
 const HELD_LET = `
   LET $now = time::now();
-  LET $held = (SELECT * FROM (SELECT id, {
+  LET $judged = (SELECT * FROM (SELECT id, {
       LET $s = story.*;
       LET $wait = fn::story::approval_wait($s, $now);
-      LET $why = IF $wait != NONE { $wait } ELSE { fn::story::approval_problem($s) };
-      LET $act = IF $why != NONE { ${MEDIA_PROBLEM('$s')} };
-      IF $act = NONE { $why }
-    } AS wait
+      LET $refusal = IF $wait != NONE { $wait } ELSE { fn::story::approval_problem($s) };
+      IF $refusal != NONE { { wait: $refusal, problem: ${MEDIA_PROBLEM('$s')} } }
+    } AS why
     FROM storyStatusLog WITH INDEX storyStatusLog_queue
     WHERE status = 'pending' AND story.currentStatus = id
-      AND (story.mediaFile != NONE OR story.image != NONE)) WHERE wait != NONE);
-  LET $heldIds = $held.map(|$h| $h.id);`;
-
-/** A logged state's rows: the status entries the stories point at (their current state). */
-const LOGGED_WHERE = `status = $status AND story.currentStatus = id
-    AND ($wantHeld = NONE OR (id INSIDE $heldIds) = $wantHeld)`;
-
-/** What LOGGED_WHERE binds: `processing` and `pending` share the waiting stories between them. */
-const loggedState = (state: ListState) => ({
-  status: state === 'processing' ? 'pending' : state,
-  wantHeld:
-    state === 'processing' ? true : state === 'pending' ? false : undefined,
-});
+      AND (story.mediaFile != NONE OR story.image != NONE)) WHERE why != NONE);
+  LET $heldIds = (SELECT VALUE id FROM $judged WHERE why.problem = NONE);`;
 
 /**
- * Where the page starts after the cursor, and the order, by sort: `t` is the sort's time, `id`
- * the row's own id (the tiebreak).
+ * The rows of a logged state (`all`: of every one): the status entries the stories point at
+ * (their current state). `processing` and `pending` share the waiting stories between them.
  */
-function paging(sort: Sort, t: string) {
+function loggedWhere(state: ListState): string {
+  const current = 'story.currentStatus = id';
+  switch (state) {
+    case 'all':
+      return `status INSIDE ['pending', 'editing', 'hidden', 'rejected'] AND ${current}`;
+    case 'processing':
+      return `status = 'pending' AND ${current} AND id INSIDE $heldIds`;
+    case 'pending':
+      return `status = 'pending' AND ${current} AND id NOTINSIDE $heldIds`;
+    default:
+      return `status = '${state}' AND ${current}`;
+  }
+}
+
+/** Where a page starts after the cursor (`$after` = [time, id] or NONE), for `paging`. */
+const CURSOR_LET = `
+  LET $c = IF $after != NONE { <datetime> $after[0] };
+  LET $cEntry = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
+  LET $cStory = IF $after != NONE { type::record('story', $after[1]) };`;
+
+/**
+ * The rows after the cursor, and the order, by sort: `t` is the sort's time, `id` the row's own
+ * id (the tiebreak), `cid` the cursor's id in the row's table. A draft's id and a status entry's
+ * are compared as the same kind of text, so one cursor pages `all` through both.
+ */
+function paging(sort: Sort, t: string, cid: '$cEntry' | '$cStory') {
   const [cmp, dir] = sort === 'oldest' ? ['>', 'ASC'] : ['<', 'DESC'];
   return {
-    after: `AND ($c = NONE OR ${t} ${cmp} $c OR (${t} = $c AND id ${cmp} $cid))`,
+    after: `AND ($c = NONE OR ${t} ${cmp} $c OR (${t} = $c AND id ${cmp} ${cid}))`,
     order: `ORDER BY ${sort === 'changed' ? 'updatedAt' : 'since'} ${dir}, key ${dir}`,
   };
 }
@@ -124,47 +141,72 @@ function paging(sort: Sort, t: string) {
 /**
  * A logged state: the status entries the story points at (its current state), on the status
  * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
- * entry of a story that has moved on is skipped. The page is picked first and only its own rows are
- * then read in full: what a row shows costs several reads. After HELD_LET; bind loggedState, the
- * filters, `$after` = [time, entry id] or NONE, `$take`.
+ * entry of a story that has moved on is skipped. The page is picked first (`page`) and only its own
+ * rows are then read in full (`rows`): what a row shows costs several reads. After HELD_LET, whose
+ * judgement a row keeps: judged again here, a job whose time runs out meanwhile would change it.
  */
-function listLoggedSql(sort: Sort): string {
-  const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');
-  return `
-  ${STORY_FILTERS_LET}
-  LET $c = IF $after != NONE { <datetime> $after[0] };
-  LET $cid = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
+function loggedSql(state: ListState, sort: Sort) {
+  const p = paging(
+    sort,
+    sort === 'changed' ? 'story.updatedAt' : 'at',
+    '$cEntry',
+  );
+  return {
+    page: `
   LET $page = (SELECT id, record::id(id) AS key, at AS since, story.updatedAt AS updatedAt
     FROM storyStatusLog WITH INDEX storyStatusLog_queue
-    WHERE ${LOGGED_WHERE} ${FILTERS('story.')}
+    WHERE ${loggedWhere(state)} ${FILTERS('story.')}
       ${p.after}
     ${p.order} LIMIT $take).map(|$p| $p.id);
-  SELECT record::id(id) AS key, record::id(story) AS id, action, at AS since,
+  LET $whys = (SELECT * FROM $judged WHERE id INSIDE $page);`,
+    rows: `SELECT record::id(id) AS key, record::id(story) AS id, action, at AS since,
     ${LIST_FIELDS('story')},
     {
       LET $story = story;
       array::max(SELECT VALUE at FROM storyStatusLog WITH INDEX storyStatusLog_story
         WHERE story = $story AND action = 'sent')
     } AS sentAt,
-    -- A processing row has none (HELD_LET). Judged again here, a job whose time runs out meanwhile
-    -- would give one.
-    IF $wantHeld != true { ${MEDIA_PROBLEM('story')} } AS mediaProblem,
-    IF $wantHeld = true { array::first(SELECT VALUE wait FROM $held WHERE id = $parent.id) } AS wait
-  FROM $page ${p.order};`;
+    {
+      LET $id = id;
+      LET $why = array::first(SELECT VALUE why FROM $whys WHERE id = $id);
+      IF $why = NONE { { state: status, mediaProblem: ${MEDIA_PROBLEM('story')} } }
+      ELSE IF $why.problem = NONE { { state: 'processing', wait: $why.wait } }
+      ELSE { { state: status, mediaProblem: $why.problem } }
+    } AS standing
+  FROM $page ${p.order}`,
+  };
 }
 
 /** Drafts never sent (Admins only): no status entry; by when they were started. */
-function listDraftsSql(sort: Sort): string {
-  const p = paging(sort, sort === 'changed' ? 'updatedAt' : 'createdAt');
-  return `
-  ${STORY_FILTERS_LET}
-  LET $c = IF $after != NONE { <datetime> $after[0] };
-  LET $cid = IF $after != NONE { type::record('story', $after[1]) };
-  SELECT record::id(id) AS key, record::id(id) AS id, createdAt AS since, ${LIST_FIELDS('$this')}
+function draftsSql(sort: Sort): string {
+  const p = paging(
+    sort,
+    sort === 'changed' ? 'updatedAt' : 'createdAt',
+    '$cStory',
+  );
+  return `SELECT record::id(id) AS key, record::id(id) AS id, createdAt AS since,
+    ${LIST_FIELDS('$this')}, { state: 'draft' } AS standing
   FROM story
   WHERE currentStatus = NONE ${FILTERS('')}
     ${p.after}
-  ${p.order} LIMIT $take;`;
+  ${p.order} LIMIT $take`;
+}
+
+/**
+ * One page of the list. After HELD_LET; bind the filters, `$after` = [sort time, row id] or NONE,
+ * `$take`. An Admin's `all` is the first `$take` of the logged stories' page and the drafts' page
+ * put in one order.
+ */
+function listSql({ state, sort, drafts }: ListQuery): string {
+  const start = STORY_FILTERS_LET + CURSOR_LET;
+  if (state === 'draft') return `${start} ${draftsSql(sort)};`;
+  const { page, rows } = loggedSql(state, sort);
+  if (state !== 'all' || !drafts) return `${start} ${page} ${rows};`;
+  const { order } = paging(sort, 'since', '$cEntry');
+  return `${start} ${page}
+  LET $logged = (${rows});
+  LET $drafted = (${draftsSql(sort)});
+  SELECT * FROM array::concat($logged, $drafted) ${order} LIMIT $take;`;
 }
 
 /**
@@ -176,7 +218,7 @@ const STATE_COUNTS_SQL = `
   {
     pending: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
       WHERE status = 'pending' AND story.currentStatus = id AND id NOTINSIDE $heldIds),
-    processing: array::len($held),
+    processing: array::len($heldIds),
     editing: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
       WHERE status = 'editing' AND story.currentStatus = id),
     hidden: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
@@ -187,13 +229,16 @@ const STATE_COUNTS_SQL = `
   };`;
 
 /** The asked state's stories by format, filtered but for the format. */
-function formatCountsSql(state: ListState): string {
-  return state === 'draft'
-    ? `SELECT primaryFormat AS format, count() AS n FROM story
-         WHERE currentStatus = NONE ${FILTERS('', false)} GROUP BY format;`
-    : `SELECT story.primaryFormat AS format, count() AS n
+function formatCountsSql({ state, drafts }: ListQuery): string {
+  const drafted = `SELECT primaryFormat AS format, count() AS n FROM story
+         WHERE currentStatus = NONE ${FILTERS('', false)} GROUP BY format`;
+  if (state === 'draft') return `${drafted};`;
+  const logged = `SELECT story.primaryFormat AS format, count() AS n
          FROM storyStatusLog WITH INDEX storyStatusLog_queue
-         WHERE ${LOGGED_WHERE} ${FILTERS('story.', false)} GROUP BY format;`;
+         WHERE ${loggedWhere(state)} ${FILTERS('story.', false)} GROUP BY format`;
+  if (state !== 'all' || !drafts) return `${logged};`;
+  return `SELECT format, math::sum(n) AS n
+         FROM array::concat((${logged}), (${drafted})) GROUP BY format;`;
 }
 
 /**
@@ -243,9 +288,12 @@ export interface ListRow {
   title: string;
   primaryFormat: string;
   themes: { id: string; name?: Opt<string> }[];
-  mediaProblem?: Opt<string>;
-  /** On a `processing` row: the database's refusal, `<code>: <words>` (decisions.ts, waitOf). */
-  wait?: Opt<string>;
+  standing: {
+    state: RowState;
+    mediaProblem?: Opt<string>;
+    /** On a `processing` row: the database's refusal, `<code>: <words>` (decisions.ts, waitOf). */
+    wait?: Opt<string>;
+  };
 }
 
 export interface StoryRow {
@@ -380,7 +428,7 @@ export interface ListQuery {
   /** The last row's [sort time, id] on the page before; undefined for the first page. */
   after: [string, string] | undefined;
   take: number;
-  /** Count drafts never sent too (Admins only). */
+  /** Count drafts never sent too, and list them in `all` (Admins only). */
   drafts: boolean;
 }
 
@@ -400,19 +448,17 @@ export class ModerationStore {
    */
   async list(query: ListQuery): Promise<{
     rows: ListRow[];
-    states: Record<ListState, number | null>;
+    states: Record<RowState, number | null>;
     formats: { format: string; n: number }[];
   }> {
-    const { state, sort } = query;
     const sql =
       'BEGIN TRANSACTION;' +
       HELD_LET +
-      (state === 'draft' ? listDraftsSql(sort) : listLoggedSql(sort)) +
+      listSql(query) +
       STATE_COUNTS_SQL +
-      formatCountsSql(state) +
+      formatCountsSql(query) +
       'COMMIT TRANSACTION;';
     const results = await runQuery(this.db, sql, {
-      ...loggedState(state),
       themes: query.themes,
       format: query.format,
       q: query.q,
@@ -422,7 +468,7 @@ export class ModerationStore {
     });
     const [rows, states, formats] = results.slice(-4, -1) as [
       ListRow[],
-      Record<ListState, number | null>,
+      Record<RowState, number | null>,
       { format: string; n: number }[],
     ];
     return { rows, states, formats };

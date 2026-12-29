@@ -183,17 +183,7 @@ async function Browse({
             <>
               <BrowseSortFormat />
               {categories.length > 0 && (
-                <section aria-labelledby="browse-themes">
-                  <Heading
-                    level={2}
-                    size="small"
-                    id="browse-themes"
-                    className="mb-2 block"
-                  >
-                    Themes
-                  </Heading>
-                  <ThemeFilter categories={categories} className="mt-0" />
-                </section>
+                <ThemeFilter categories={categories} className="mt-0" />
               )}
             </>
           }

@@ -17,7 +17,8 @@ import { timeByServer } from '@/lib/server-clock';
 
 /**
  * The moderators' list's states (Joel 2026-11-14): every story that isn't public, one at a
- * time; `processing` is waiting too, but can't be approved yet; `draft` (never sent) is for Admins only. The list opens on `pending`.
+ * time; `processing` is waiting too, but can't be approved yet; `draft` (never sent) is for Admins only;
+ * `all` is the others together. The list opens on `pending`.
  */
 export const LIST_STATES = [
   { state: 'pending', label: 'Waiting for review', admin: false },
@@ -26,8 +27,11 @@ export const LIST_STATES = [
   { state: 'hidden', label: 'Taken down', admin: false },
   { state: 'rejected', label: 'Rejected', admin: false },
   { state: 'draft', label: 'Drafts never sent', admin: true },
+  { state: 'all', label: 'All', admin: false },
 ] as const;
 export type ListState = (typeof LIST_STATES)[number]['state'];
+/** One story's own state. */
+export type RowState = Exclude<ListState, 'all'>;
 
 export const isListState = (s: string | undefined): s is ListState =>
   LIST_STATES.some((l) => l.state === s);
@@ -35,7 +39,7 @@ export const isListState = (s: string | undefined): s is ListState =>
 /** api-admin's `ModerationListItem`: one row of the list. */
 export interface ListItem {
   id: string;
-  state: ListState;
+  state: RowState;
   /** What put it in this state (its current status entry); null for a draft. */
   action: string | null;
   title: string;
@@ -160,11 +164,11 @@ export function waitingFor(since: string, now: number): string {
 }
 
 /**
- * Joel, 2026-11-17: on Waiting for review only, a story waiting over 2 days is `late`
+ * Joel, 2026-11-17: only a story waiting for review (`state`: its own, on All too) over 2 days is `late`
  * (orange), over 7 days `overdue` (red).
  */
 export function waitingAlert(
-  state: ListState,
+  state: RowState,
   since: string,
   now: number,
 ): 'late' | 'overdue' | null {

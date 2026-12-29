@@ -78,7 +78,7 @@ describe('moderation, the read side (api-admin)', () => {
       expect(page.status).toBe(200);
       ids.push(...page.body.data.map((s: { id: string }) => s.id));
       cursor = page.body.nextCursor;
-    } while (cursor && ids.length <= 10);
+    } while (cursor && ids.length <= 20);
     return ids;
   }
 
@@ -404,7 +404,9 @@ describe('moderation, the read side (api-admin)', () => {
         editing: (await list('state=editing')).length,
         hidden: (await list('state=hidden')).length,
         rejected: (await list('state=rejected')).length,
+        all: (await list('state=all')).length,
       };
+      const drafts = (await list('state=draft', 50, 'Admin')).length;
       expect([everyState.pending, everyState.processing]).toEqual([5, 0]);
       // A Moderator never gets the drafts' count; an Admin does.
       expect(await counted('')).toEqual({
@@ -416,7 +418,8 @@ describe('moderation, the read side (api-admin)', () => {
       ).toEqual(everyState);
       expect((await counted('', 'Admin')).states).toEqual({
         ...everyState,
-        draft: (await list('state=draft', 50, 'Admin')).length,
+        draft: drafts,
+        all: everyState.all + drafts,
       });
       // Formats: the search and theme narrow them; the format filter doesn't.
       expect((await counted('format=video')).formats).toEqual({
@@ -438,6 +441,116 @@ describe('moderation, the read side (api-admin)', () => {
         video: 0,
         audio: 0,
         written: 1,
+      });
+    });
+
+    // The owner, 2026-12-29: every story the other tabs hold, at once.
+    describe('every state together (state=all)', () => {
+      const STATES = ['pending', 'processing', 'editing', 'hidden', 'rejected'];
+      const answer = async (query: string, role: string) =>
+        (await get(`/v1/moderation/stories?state=all&${query}`, { role })).body;
+
+      it.each([
+        ['Moderator', STATES],
+        ['Admin', [...STATES, 'draft']],
+      ])(
+        'holds each story the other lists hold once, as it is there, and counts their sum: %s (REQ-MOD-025, REQ-MOD-027, REQ-MOD-174, REQ-MOD-175)',
+        async (role, states) => {
+          const { data, counts, nextCursor } = await answer('limit=50', role);
+          const others = [];
+          for (const state of states) {
+            const res = await get(
+              `/v1/moderation/stories?state=${state}&limit=50`,
+              { role },
+            );
+            others.push(...res.body.data);
+          }
+          const byId = (a: { id: string }, b: { id: string }) =>
+            a.id < b.id ? -1 : 1;
+          expect([...data].sort(byId)).toEqual(others.sort(byId));
+          expect(nextCursor).toBeNull();
+          expect(new Set(data.map((s: { id: string }) => s.id)).size).toBe(
+            data.length,
+          );
+          const { all, ...each } = counts.states;
+          expect(Object.keys(each).sort()).toEqual([...states].sort());
+          expect(all).toBe(data.length);
+          expect(all).toBe(Object.values<number>(each).reduce((a, b) => a + b));
+          const inFormat = (f: string) =>
+            data.filter((s: { primaryFormat: string }) => s.primaryFormat === f)
+              .length;
+          expect(counts.formats).toEqual({
+            video: inFormat('video'),
+            audio: inFormat('audio'),
+            written: inFormat('written'),
+          });
+          expect(data.map((s: { id: string }) => s.id)).not.toContain(
+            'bob_approved',
+          );
+        },
+      );
+
+      it('a Moderator’s has no trace of a draft: not by search, format, theme, sort or page (REQ-MOD-025, REQ-MOD-027)', async () => {
+        expect((await answer('q=draft', 'Admin')).data).toHaveLength(2);
+        for (const query of ['q=draft', 'q=draft&format=written']) {
+          const { data, counts, nextCursor } = await answer(
+            `${query}&limit=1`,
+            'Moderator',
+          );
+          expect([data, nextCursor], query).toEqual([[], null]);
+          expect(counts.formats).toEqual({ video: 0, audio: 0, written: 0 });
+          expect(counts.states).not.toHaveProperty('draft');
+        }
+        const drafts = await list('state=draft', 50, 'Admin');
+        for (const sort of ['oldest', 'newest', 'changed']) {
+          for (const theme of ['', '&theme=common']) {
+            const paged = await list(`state=all&sort=${sort}${theme}`, 1);
+            for (const id of drafts) expect(paged).not.toContain(id);
+          }
+        }
+      });
+
+      it('sorts and pages the states as one list, drafts by when they were started, also when several stories share a time (REQ-MOD-029, REQ-MOD-036, REQ-MOD-174)', async () => {
+        // A draft whose id comes before a status entry's, and one whose id comes after, both
+        // changed when two waiting stories were.
+        await draft(ann, '00_draft');
+        await run(
+          migrator,
+          `UPDATE [story:⟨00_draft⟩, story:ann_draft] SET updatedAt = d'2030-01-03T00:00:00Z'`,
+        );
+        try {
+          for (const [sort, time] of [
+            ['oldest', 'since'],
+            ['newest', 'since'],
+            ['changed', 'updatedAt'],
+          ]) {
+            const { data } = await answer(`sort=${sort}&limit=50`, 'Admin');
+            const times = data.map((s: Record<string, string>) => s[time]);
+            const inOrder = [...times].sort();
+            expect(times, sort).toEqual(
+              sort === 'oldest' ? inOrder : inOrder.reverse(),
+            );
+            for (const limit of [1, 3]) {
+              for (const filter of ['', '&format=written', '&theme=common']) {
+                const query = `state=all&sort=${sort}${filter}`;
+                const whole = await list(query, 50, 'Admin');
+                expect(
+                  await list(query, limit, 'Admin'),
+                  `${query}, ${limit} at a time`,
+                ).toEqual(whole);
+                expect(whole).toContain('00_draft');
+              }
+            }
+          }
+          const { data } = await answer('sort=changed&limit=50', 'Admin');
+          const tied = data.filter((s: { updatedAt: string }) =>
+            s.updatedAt.startsWith('2030-01-03'),
+          );
+          expect(tied.map((s: { id: string }) => s.id)).toHaveLength(4);
+          expect([tied[0].id, tied[3].id]).toEqual(['ann_draft', '00_draft']);
+        } finally {
+          await run(migrator, `DELETE story:⟨00_draft⟩`);
+        }
       });
     });
 

@@ -10,7 +10,6 @@ import {
 } from '@heisreal/story-filters';
 import {
   cn,
-  Heading,
   headingVariants,
   RadioGroup,
   SearchBox,
@@ -172,19 +171,15 @@ export function SidePanel({
         </div>
 
         {categories.length > 0 && (
-          <div>
-            <Heading level={2} size="small" className="mb-2 block">
-              Themes
-            </Heading>
-            <ThemeLinks
-              categories={categories}
-              chosen={filters.themes}
-              hrefOf={(t) => moderationHref(toggleTheme(filters, t))}
-              onChoose={(t) => go(toggleTheme(filters, t))}
-              clearHref={moderationHref({ ...filters, themes: [] })}
-              onClear={() => go({ themes: [] })}
-            />
-          </div>
+          <ThemeLinks
+            categories={categories}
+            chosen={filters.themes}
+            hrefOf={(t) => moderationHref(toggleTheme(filters, t))}
+            onChoose={(t) => go(toggleTheme(filters, t))}
+            clearHref={moderationHref({ ...filters, themes: [] })}
+            onClear={() => go({ themes: [] })}
+            className="mt-0"
+          />
         )}
 
         {n > 0 && (

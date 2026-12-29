@@ -363,6 +363,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
     (p) => p.locator('[data-list-item]'),
   ],
   [
+    'admin-',
+    '/moderation?state=all&sort=newest',
+    'Moderation',
+    (p) => p.locator('[data-list-item]'),
+  ],
+  [
     'moderator-',
     '/moderation?state=hidden',
     'Moderation',

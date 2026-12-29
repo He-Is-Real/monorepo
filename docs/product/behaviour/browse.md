@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-093
+Next id: REQ-BRW-094
 
 ## Contents
 
@@ -28,6 +28,7 @@ Next id: REQ-BRW-093
 ## Browse filters
 
 - **REQ-BRW-007** The Stories page has a search box, sort, format and theme filters: one format at a time, and themes stacked. [BS-6]
+- **REQ-BRW-093** The theme filter shows no title of its own, only its categories' names; screen readers hear it named "Themes". [J-2026-12-29l]
 - **REQ-BRW-008** When a Visitor chooses themes, each theme turns on and off on its own and shows ✓ when chosen, and a story shows only if it has every chosen theme. [BS-6]
 - **REQ-BRW-009** Once any theme is chosen, a "Clear themes" link appears. [BS-6]
 - **REQ-BRW-010** The address repeats `theme` once per chosen theme (`/stories?theme=a&theme=b`): the order does not matter, a repeat counts once, and a link with a single `theme` still works. [BS-6]
