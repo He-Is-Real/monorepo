@@ -3,7 +3,7 @@
 Every risk that still applies, open or decided, and every bug the owner has accepted: one table, one row each,
 which scrolls sideways. A bug nobody has accepted is only in its private ticket, never here.
 
-Next id: RISK-017 (last added: RISK-016 A made-up story can lose its picture when dev is reset during a delete)
+Next id: RISK-018 (last added: RISK-017 Security risk, details in project#341)
 
 ## Contents
 
@@ -37,6 +37,7 @@ Next id: RISK-017 (last added: RISK-016 A made-up story can lose its picture whe
 | <a id="risk-011"></a>RISK-011 | Security risk, details in project#282 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#282 | |
 | <a id="risk-012"></a>RISK-012 | Security risk, details in project#287 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#287 | |
 | <a id="risk-015"></a>RISK-015 | Security risk, details in project#289 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#289 | |
+| <a id="risk-017"></a>RISK-017 | Security risk, details in project#341 | | | | | | | | accepted | | security | indefinite | 2026-12-29 | 2026-12-29 | project#341 | |
 
 ## Who decides
 
