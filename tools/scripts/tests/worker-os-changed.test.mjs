@@ -171,6 +171,10 @@ for (const [file, expected] of [
   ['.nvmrc', ALL],
   ['nx.json', NOTHING],
   ['tools/scripts/worker-os-changed.sh', NOTHING],
+  // Watched by the workflow on main only (on.push.paths); a pull request starts it for anything.
+  ['docs/runbooks/worker-os.md', NOTHING],
+  ['libs/database/src/index.ts', NOTHING],
+  ['apps/api-public-read/src/main.ts', NOTHING],
 ])
   test(`a change to ${file}`, () => {
     assert.equal(decide({ [file]: 'two' }), expected);
@@ -182,6 +186,16 @@ test('an operating system change with an unrelated lockfile change still builds 
     'pnpm-lock.yaml': lockfile({ website: 'two' }),
   };
   assert.equal(decide(files), SYSTEM);
+});
+
+test('a change to no watched file builds nothing, without making anything to compare', () => {
+  // A commit that does not build would build everything, had it made the files.
+  const before = { broken: 'yes' };
+  assert.equal(
+    decide({ 'libs/database/src/index.ts': 'two' }, { before }),
+    NOTHING,
+  );
+  assert.equal(decide({ 'libs/logging/src/index.ts': 'two' }, { before }), ALL);
 });
 
 test('everything is built when it cannot tell', () => {

@@ -14,7 +14,10 @@ From a fresh machine to `pnpm nx run-many -t lint test build typecheck` and a lo
    `developers`) and a `@heisreal.today` Google identity. The organisation only accepts
    `heisreal.today` identities in GCP (`infra/terraform/README.md`, "Lessons learned").
 2. **Git:** set up a GPG signing key and add it to GitHub; `main` only accepts signed commits
-   (ruleset `protect-main`). Use your GitHub noreply address as the repo's `user.email`.
+   (ruleset `protect-main`). Use your GitHub noreply address as the repo's `user.email`. The same
+   ruleset makes a pull request wait for two checks: `main` (`ci.yml`) and `worker-os`
+   (`worker-os.yml`, which builds the worker machines' images when a change touches them;
+   `docs/runbooks/worker-os.md`).
 3. **Clone** `He-Is-Real/monorepo` and install [mise](https://mise.jdx.dev). In the clone run
    `mise trust` once, then `mise install` (Node, OpenTofu, gitleaks, shellcheck, kubeconform and the Clerk, Bunny, Resend and Axiom CLIs from `mise.toml`), then
    `tools/scripts/install-hooks.sh` (the gitleaks pre-commit hook and the CRAP pre-push hook, once per clone).
