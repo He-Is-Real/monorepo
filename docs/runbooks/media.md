@@ -824,10 +824,10 @@ submit answers `400 image_not_uploaded` and the person adds the picture again; a
 `503 uploads_unavailable` and the person tries again. A picture that passes is marked
 `processing = 'ready'` on api-user's login, which is what approval needs for pictures until M7.
 
-**Largest picture file (Joel, 2026-11-20):** an Admin sets it at /admin/limits, "Pictures"
+**Largest picture file (Joel, 2026-11-20):** an Admin sets it at /admin/limits, "Media and uploads"
 (`submissionSettings.imageMaxBytes`: 3 MiB by default, 200 KiB to 7,080,000 bytes; the same for
-everyone). It must fit the longest picture upload (`imageMaxUploadSeconds`) at 200 bytes a second:
-the Limits page and the database refuse a size or time that doesn't (MA4 D).
+everyone). It must fit the time allowed to upload a picture (`imageMaxUploadSeconds`) at 200 bytes
+a second: the Limits page and the database refuse a size or time that doesn't (MA4 D).
 The presigned PUT binds the exact `Content-Length` declared at RequestUpload, so a file in the zone
 is never bigger than what api-user and the database checked then (`400 validation_failed` on
 `/fileSizeBytes`; the database's `limit_upload_size`). At submit, after the picture check above

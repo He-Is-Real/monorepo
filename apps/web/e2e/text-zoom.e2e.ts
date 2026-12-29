@@ -127,7 +127,8 @@ test('200% text: /admin/limits with its save bar and confirmation fits on the sm
   await expectFocusedAndUncovered(longest);
   // One group at a time, from the "Group" drop-down on a phone.
   const group = page.getByLabel('Group', { exact: true });
-  await chooseOption(group, 'Video and audio');
+  await chooseOption(group, 'Media and uploads');
+  await expectNoHorizontalOverflow(page);
   await page.getByLabel('Largest video file').fill('10240');
   await chooseOption(group, 'Rate limit');
   const uploads = page.getByLabel('Upload attempts one person can start');

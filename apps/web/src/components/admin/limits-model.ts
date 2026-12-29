@@ -36,13 +36,25 @@ const MB = 1_048_576;
 /** 1 KB likewise: 1,024 bytes, so a picture's 3 MiB reads 3,072 KB. */
 const KB = 1024;
 
-/** Each limit in plain words, with the unit shown and how many stored units make one. */
-export const GROUPS: {
-  title: string;
-  /** A short note about this group's limits (next to the limits they're about). */
+/**
+ * A limit in plain words, with the unit shown and how many stored units make one. The label stands
+ * alone in the save bar, the confirmation and the errors. `note` is about this limit only.
+ */
+interface Limit {
+  field: Field;
+  label: string;
+  unit: string;
+  per?: number;
   note?: string;
-  fields: { field: Field; label: string; unit: string; per?: number }[];
-}[] = [
+}
+/** Limits under one title, with a short note about all of them. */
+interface Titled {
+  title: string;
+  note?: string;
+  fields: Limit[];
+}
+/** The groups, in page order. A group holds its limits itself, or in titled sections. */
+export const GROUPS: (Titled | { title: string; sections: Titled[] })[] = [
   {
     title: 'Written stories',
     fields: [
@@ -92,58 +104,63 @@ export const GROUPS: {
     ],
   },
   {
-    title: 'Video and audio',
-    // MA4 D (Joel, 2026-12-29): each upload time sits next to the size it is for.
-    note: 'Trusted submitters get the largest file sizes and lengths. An upload time is how long someone has to send the file once it starts: a file can be replaced until 10 minutes plus that time after its upload began, so moderators wait that long before approving.',
-    fields: [
+    title: 'Media and uploads',
+    sections: [
       {
-        field: 'videoMaxBytes',
-        label: 'Largest video file',
-        unit: 'MB',
-        per: MB,
+        title: 'Media',
+        note: 'What the file itself may be: how big it is, and how long it plays. Trusted submitters get the largest video and audio sizes and the longest playing time. The picture size is the same for everyone.',
+        fields: [
+          {
+            field: 'videoMaxBytes',
+            label: 'Largest video file',
+            unit: 'MB',
+            per: MB,
+          },
+          {
+            field: 'audioMaxBytes',
+            label: 'Largest audio file',
+            unit: 'MB',
+            per: MB,
+          },
+          {
+            field: 'imageMaxBytes',
+            label: 'Largest picture file',
+            unit: 'KB',
+            per: KB,
+            note: 'For every story’s picture or video thumbnail, trusted submitters included. The person’s device first makes it a WebP at most 2,048 pixels across: photos come to about 200–1,000 KB.',
+          },
+          {
+            field: 'mediaMaxSeconds',
+            label: 'Longest playing time, video or audio',
+            unit: 'minutes',
+            per: 60,
+          },
+        ],
       },
       {
-        field: 'videoMaxUploadSeconds',
-        label: 'Longest video upload',
-        unit: 'minutes',
-        per: 60,
-      },
-      {
-        field: 'audioMaxBytes',
-        label: 'Largest audio file',
-        unit: 'MB',
-        per: MB,
-      },
-      {
-        field: 'audioMaxUploadSeconds',
-        label: 'Longest audio upload',
-        unit: 'minutes',
-        per: 60,
-      },
-      {
-        field: 'mediaMaxSeconds',
-        label: 'Longest video or audio',
-        unit: 'minutes',
-        per: 60,
-      },
-    ],
-  },
-  {
-    // Joel, 2026-11-20: "admin modifiable limitations for image object size".
-    title: 'Pictures',
-    note: 'For every story’s picture or video thumbnail, trusted submitters included. The person’s device makes it a WebP at most 2,048 pixels across first: photos come to about 200–1,000 KB. The upload time must allow for the largest picture at the slowest speed the picture store accepts, 200 bytes a second.',
-    fields: [
-      {
-        field: 'imageMaxBytes',
-        label: 'Largest picture file',
-        unit: 'KB',
-        per: KB,
-      },
-      {
-        field: 'imageMaxUploadSeconds',
-        label: 'Longest picture upload',
-        unit: 'minutes',
-        per: 60,
+        title: 'Uploads',
+        note: 'How long someone has to send the file once the upload starts, not how long it plays. A file can be replaced until 10 minutes plus that time after its upload began, so moderators wait that long before approving.',
+        fields: [
+          {
+            field: 'videoMaxUploadSeconds',
+            label: 'Time allowed to upload a video',
+            unit: 'minutes',
+            per: 60,
+          },
+          {
+            field: 'audioMaxUploadSeconds',
+            label: 'Time allowed to upload an audio file',
+            unit: 'minutes',
+            per: 60,
+          },
+          {
+            field: 'imageMaxUploadSeconds',
+            label: 'Time allowed to upload a picture',
+            unit: 'minutes',
+            per: 60,
+            note: 'It must allow for the largest picture file at the slowest speed the picture store accepts, 200 bytes a second.',
+          },
+        ],
       },
     ],
   },
@@ -165,14 +182,18 @@ export const GROUPS: {
     ],
   },
 ];
-export const ALL = GROUPS.flatMap((g) => g.fields);
+/** A group's limits in page order, its sections' included. */
+export const fieldsOf = (group: (typeof GROUPS)[number]) =>
+  'sections' in group ? group.sections.flatMap((s) => s.fields) : group.fields;
+/** Every limit in page order: the order of the save bar, the confirmation and the errors. */
+export const ALL = GROUPS.flatMap(fieldsOf);
 /** Which group each limit is in. */
 export const GROUP_OF = Object.fromEntries(
-  GROUPS.flatMap((g, i) => g.fields.map((f) => [f.field, i])),
+  GROUPS.flatMap((g, i) => fieldsOf(g).map((f) => [f.field, i])),
 ) as Record<Field, number>;
 export const LABEL = Object.fromEntries(ALL.map((f) => [f.field, f])) as Record<
   Field,
-  (typeof ALL)[number]
+  Limit
 >;
 
 export const number = (n: number) => n.toLocaleString('en-GB');
@@ -238,8 +259,9 @@ function pairErrors(
 const SLOWEST_PICTURE_BYTES_PER_SECOND = 200;
 
 /**
- * The largest picture file must arrive within the longest picture upload at 200 bytes a second:
- * said on the box that was changed (the upload time when both were), in the page's units.
+ * The largest picture file must arrive within the time allowed to upload a picture, at 200 bytes a
+ * second: said on the box that was changed (the time when both were), in the page's units. The two
+ * boxes are in different sections, so the message says where the other one is.
  */
 function pictureTimeError(
   values: Values,
@@ -257,12 +279,12 @@ function pictureTimeError(
     const most = Math.floor((seconds * SLOWEST_PICTURE_BYTES_PER_SECOND) / KB);
     return {
       field: 'imageMaxBytes',
-      message: `With a ${number(seconds / 60)}-minute picture upload, the largest picture file can be at most ${number(most)} KB. Make the upload time longer first.`,
+      message: `In ${number(seconds / 60)} minutes a picture of at most ${number(most)} KB can be uploaded at the slowest speed we accept. Lower “${LABEL.imageMaxBytes.label}”, or raise “${LABEL.imageMaxUploadSeconds.label}” under Uploads.`,
     };
   }
   const least = Math.ceil(bytes / SLOWEST_PICTURE_BYTES_PER_SECOND / 60);
   return {
     field: 'imageMaxUploadSeconds',
-    message: `A ${number(Math.round(bytes / KB))} KB picture needs at least ${number(least)} minutes to upload at the slowest speed we accept.`,
+    message: `A ${number(Math.round(bytes / KB))} KB picture needs at least ${number(least)} minutes to upload at the slowest speed we accept. Raise “${LABEL.imageMaxUploadSeconds.label}”, or lower “${LABEL.imageMaxBytes.label}” under Media.`,
   };
 }

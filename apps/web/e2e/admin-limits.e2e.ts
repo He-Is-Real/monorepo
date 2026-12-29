@@ -7,6 +7,7 @@ import {
   expectFocusedAndUncovered,
   expectNoHorizontalOverflow,
   failWith,
+  optionLabels,
   withReference,
 } from './helpers';
 import { sentReference, shownReference } from './no-answer';
@@ -91,10 +92,22 @@ test('/admin/limits fits with 44 px targets, and its save bar and confirmation f
     page.getByLabel('Keep a story we didn’t accept for'),
   ).toHaveValue('90');
   await expectNoHorizontalOverflow(page);
-  await showGroup(page, 'Video and audio');
+  // The longest group: two sections, with notes beside two of the boxes.
+  await showGroup(page, 'Media and uploads');
   const video = page.getByLabel('Largest video file');
   await expect(video).toHaveValue('4096');
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
   await video.fill('2048');
+  // Its longest message, in its last box, with the save bar up.
+  const time = page.getByLabel('Time allowed to upload a picture');
+  await time.fill('200');
+  await saveButton(page).click();
+  await expect(time).toBeFocused();
+  await expectFocusedAndUncovered(time);
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
+  await time.fill('270');
   await showGroup(page, 'Rate limit');
   const weekly = page.getByLabel('Stories one person can send for review');
   await weekly.fill('2');
@@ -149,23 +162,28 @@ test.describe('the Group drop-down on a computer', () => {
         43.99,
       );
     // By mouse.
-    await list.getByRole('option', { name: 'Video and audio' }).click();
+    await list.getByRole('option', { name: 'Media and uploads' }).click();
     await expect(list).toHaveCount(0);
     await expect(page.getByLabel('Largest video file')).toBeVisible();
     await expect(page.getByLabel('Longest story')).toHaveCount(0);
 
-    // By keyboard: the list opens on the chosen group; the next one down is Pictures.
+    // By keyboard: the list opens on the chosen group; the next one down is
+    // Deleting old stories.
     await expect(group).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
-      list.getByRole('option', { name: 'Video and audio' }),
+      list.getByRole('option', { name: 'Media and uploads' }),
     ).toBeFocused();
     await page.keyboard.press('ArrowDown');
     // The highlight moves a moment after the key (Radix); Enter picks what is highlighted.
-    await expect(list.getByRole('option', { name: 'Pictures' })).toBeFocused();
+    await expect(
+      list.getByRole('option', { name: 'Deleting old stories' }),
+    ).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(list).toHaveCount(0);
-    await expect(page.getByLabel('Largest picture file')).toBeVisible();
+    await expect(
+      page.getByLabel('Keep a story we didn’t accept for'),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });
@@ -196,10 +214,12 @@ test.describe('/admin/limits', () => {
     // Pre-filled with what's in force, in the page's units; Written stories first.
     await expect(page.getByLabel('Longest story')).toBeVisible();
     await expect(saveBar(page)).toHaveCount(0);
-    await showGroup(page, 'Video and audio');
+    await showGroup(page, 'Media and uploads');
     const video = page.getByLabel('Largest video file');
     await expect(video).toHaveValue('4096');
-    await expect(page.getByLabel('Longest video or audio')).toHaveValue('15');
+    await expect(
+      page.getByLabel('Longest playing time, video or audio'),
+    ).toHaveValue('15');
 
     // A change shows the save bar at once; Undo puts the saved values back.
     await video.fill('3000');
@@ -226,10 +246,10 @@ test.describe('/admin/limits', () => {
     const select = page.getByLabel('Group', { exact: true });
     await expect(
       (await select.isVisible())
-        ? select.locator('option', { hasText: 'Video and audio' })
+        ? select.locator('option', { hasText: 'Media and uploads' })
         : page
             .getByRole('group', { name: 'Limit groups' })
-            .getByRole('button', { name: /^Video and audio/ }),
+            .getByRole('button', { name: /^Media and uploads/ }),
     ).toContainText('eeds fixing');
     await expect(page.locator('[data-save-status="error"]')).toBeVisible();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -248,7 +268,7 @@ test.describe('/admin/limits', () => {
       page.getByLabel('Keep a sent-back or edited story nobody touches for'),
     ).toHaveValue('186');
     await rejected.fill('60');
-    await showGroup(page, 'Video and audio');
+    await showGroup(page, 'Media and uploads');
     await expect(video).toHaveValue('2048');
     await expect(saveBar(page)).toContainText('3 changes not saved yet');
 
@@ -281,7 +301,7 @@ test.describe('/admin/limits', () => {
     );
     await expect(saveBar(page)).toHaveCount(0);
     await page.reload();
-    await showGroup(page, 'Video and audio');
+    await showGroup(page, 'Media and uploads');
     await expect(page.getByLabel('Largest video file')).toHaveValue('2048');
     await showGroup(page, 'Rate limit');
     await expect(
@@ -294,13 +314,13 @@ test.describe('/admin/limits', () => {
   });
 
   // Joel, 2026-11-20: the largest picture file, in KB (1,024 bytes), from 200 KB to what the
-  // longest picture upload carries at 200 bytes a second (MA4 D: 7,080,000 bytes, 6,914 KB).
+  // longest picture upload time carries at 200 bytes a second (MA4 D: 7,080,000 bytes, 6,914 KB).
   test('an admin changes the largest picture file, confirms, and it is saved (REQ-ADM-033)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
-    await showGroup(page, 'Pictures');
+    await showGroup(page, 'Media and uploads');
     const picture = page.getByLabel('Largest picture file');
     await expect(picture).toHaveValue('3072');
     await expect(page.locator('[data-limit="imageMaxBytes"]')).toContainText(
@@ -324,33 +344,98 @@ test.describe('/admin/limits', () => {
       'Saved. The new limits apply now.',
     );
     await page.reload();
-    await showGroup(page, 'Pictures');
+    await showGroup(page, 'Media and uploads');
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
   });
 
-  // MA4 D (Joel, 2026-12-29): each upload time, in whole minutes, next to its size limit.
-  test('an admin sets the upload times in minutes, each beside its size limit, and the picture’s must carry the largest picture at 200 bytes a second (REQ-ADM-015, REQ-ADM-044, REQ-SHR-060, REQ-SHR-176)', async ({
+  test('the “Media and uploads” group has a Media section, then an Uploads section, each with its note and its limits (REQ-ADM-045)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
-    await showGroup(page, 'Video and audio');
-    // In order: each upload time straight after the file size it is for.
-    await expect(page.getByLabel('Longest video upload')).toBeVisible();
+    await showGroup(page, 'Media and uploads');
+    // The groups to pick from, in the side list or the drop-down.
+    const select = page.getByLabel('Group', { exact: true });
     expect(
-      await page
-        .locator('[data-limit]')
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-limit'))),
+      (await select.isVisible())
+        ? await optionLabels(select)
+        : await page
+            .getByRole('group', { name: 'Limit groups' })
+            .getByRole('button')
+            .allTextContents(),
     ).toEqual([
-      'videoMaxBytes',
-      'videoMaxUploadSeconds',
-      'audioMaxBytes',
-      'audioMaxUploadSeconds',
-      'mediaMaxSeconds',
+      'Written stories',
+      'Themes',
+      'Rate limit',
+      'Media and uploads',
+      'Deleting old stories',
     ]);
-    const video = page.getByLabel('Longest video upload');
+
+    const group = page.getByRole('group', { name: 'Media and uploads' });
+    await expect(group.getByRole('heading')).toHaveText(['Media', 'Uploads']);
+    const labels = (section: Locator) =>
+      section
+        .getByRole('textbox')
+        .evaluateAll((boxes) =>
+          boxes.map((box) => (box as HTMLInputElement).labels?.[0].textContent),
+        );
+    const media = group.getByRole('group', { name: 'Media', exact: true });
+    await expect(media).toHaveAccessibleDescription(
+      /^What the file itself may be.*Trusted submitters get the largest/,
+    );
+    expect(await labels(media)).toEqual([
+      'Largest video file',
+      'Largest audio file',
+      'Largest picture file',
+      'Longest playing time, video or audio',
+    ]);
+    const uploads = group.getByRole('group', { name: 'Uploads', exact: true });
+    await expect(uploads).toHaveAccessibleDescription(
+      /^How long someone has to send the file.*not how long it plays/,
+    );
+    expect(await labels(uploads)).toEqual([
+      'Time allowed to upload a video',
+      'Time allowed to upload an audio file',
+      'Time allowed to upload a picture',
+    ]);
+    // A note about one limit is read with its box.
+    await expect(
+      page.getByLabel('Largest picture file'),
+    ).toHaveAccessibleDescription(/^Allowed 200–6,914 For every story’s/);
+    await expect(
+      page.getByLabel('Time allowed to upload a picture'),
+    ).toHaveAccessibleDescription(/^Allowed 10–590 .*200 bytes a second/);
+
+    // The save bar and the confirmation name each limit in full, in the page's order.
+    await page.getByLabel('Time allowed to upload a video').fill('580');
+    await page.getByLabel('Longest playing time, video or audio').fill('20');
+    await expect(
+      saveBar(page).getByRole('listitem', { includeHidden: true }),
+    ).toHaveText([
+      'Longest playing time, video or audio: 15 → 20 minutes',
+      'Time allowed to upload a video: 590 → 580 minutes',
+    ]);
+    await saveButton(page).click();
+    await expect(
+      page.getByRole('alertdialog').getByRole('listitem'),
+    ).toHaveText([
+      'Longest playing time, video or audio: 15 minutes → 20 minutes',
+      'Time allowed to upload a video: 590 minutes → 580 minutes',
+    ]);
+  });
+
+  // MA4 D (Joel, 2026-12-29): each upload time, in whole minutes.
+  test('an admin sets the upload times in minutes, and the picture’s must carry the largest picture at 200 bytes a second (REQ-ADM-015, REQ-ADM-044, REQ-SHR-060, REQ-SHR-176)', async ({
+    page,
+  }) => {
+    await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
+    await showGroup(page, 'Media and uploads');
+    const video = page.getByLabel('Time allowed to upload a video');
     await expect(video).toHaveValue('590');
-    await expect(page.getByLabel('Longest audio upload')).toHaveValue('120');
+    await expect(
+      page.getByLabel('Time allowed to upload an audio file'),
+    ).toHaveValue('120');
     await expect(
       page.locator('[data-limit="videoMaxUploadSeconds"]'),
     ).toContainText('Allowed 10–590');
@@ -363,7 +448,7 @@ test.describe('/admin/limits', () => {
     await saveButton(page).click();
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText(
-      'Longest video upload: 590 minutes → 240 minutes',
+      'Time allowed to upload a video: 590 minutes → 240 minutes',
     );
     await confirm.getByRole('button', { name: 'Yes, save' }).click();
     await expect(page.locator('[data-save-status="done"]')).toHaveText(
@@ -372,21 +457,21 @@ test.describe('/admin/limits', () => {
 
     // The picture's time can't fall below what the largest picture file needs (3,072 KB: 263
     // minutes at 200 bytes a second), and the file can't outgrow the time.
-    await showGroup(page, 'Pictures');
-    const time = page.getByLabel('Longest picture upload');
+    await showGroup(page, 'Media and uploads');
+    const time = page.getByLabel('Time allowed to upload a picture');
     await expect(time).toHaveValue('270');
     await time.fill('200');
     await saveButton(page).click();
     await expect(
       page.locator('[data-limit="imageMaxUploadSeconds"]'),
     ).toContainText(
-      'A 3,072 KB picture needs at least 263 minutes to upload at the slowest speed we accept.',
+      'A 3,072 KB picture needs at least 263 minutes to upload at the slowest speed we accept. Raise “Time allowed to upload a picture”, or lower “Largest picture file” under Media.',
     );
     await time.fill('270');
     await page.getByLabel('Largest picture file').fill('4000');
     await saveButton(page).click();
     await expect(page.locator('[data-limit="imageMaxBytes"]')).toContainText(
-      'With a 270-minute picture upload, the largest picture file can be at most 3,164 KB. Make the upload time longer first.',
+      'In 270 minutes a picture of at most 3,164 KB can be uploaded at the slowest speed we accept. Lower “Largest picture file”, or raise “Time allowed to upload a picture” under Uploads.',
     );
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await time.fill('400');
@@ -399,8 +484,10 @@ test.describe('/admin/limits', () => {
       'Saved. The new limits apply now.',
     );
     await page.reload();
-    await showGroup(page, 'Pictures');
-    await expect(page.getByLabel('Longest picture upload')).toHaveValue('400');
+    await showGroup(page, 'Media and uploads');
+    await expect(
+      page.getByLabel('Time allowed to upload a picture'),
+    ).toHaveValue('400');
     await expect(page.getByLabel('Largest picture file')).toHaveValue('4000');
   });
 
@@ -411,7 +498,7 @@ test.describe('/admin/limits', () => {
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
-    await showGroup(page, 'Pictures');
+    await showGroup(page, 'Media and uploads');
     const picture = page.getByLabel('Largest picture file');
     await expect(picture).toHaveValue('3072');
     const toTheTop = () =>
