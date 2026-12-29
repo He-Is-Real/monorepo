@@ -133,13 +133,14 @@ export const nextText = (tryingAgain: boolean, offline: boolean): string =>
 function saveText(draft: Draft, next: string): string {
   const text: Record<string, string> = {
     idle: '',
-    // Only until it can be saved (REQ-SHR-027): a phone's keyboard hands its word over as a button
-    // is pressed, and this line coming in then would move the button from under the finger.
-    unsaved: canCreate(draft.fields, draft.format)
-      ? ''
-      : draft.format === 'written'
+    // On the Title step, only while there is no title: a phone's keyboard hands its word over as a
+    // button is pressed, and this line coming in then would move the button from under the finger.
+    unsaved:
+      draft.format === 'written'
         ? 'Not saved yet. It will save once it has a title and some text.'
-        : 'Not saved yet. It will save once it has a title.',
+        : canCreate(draft.fields, draft.format)
+          ? ''
+          : 'Not saved yet. It will save once it has a title.',
     saving: 'Saving…',
     saved: 'Draft saved',
     offline: problemText(draft.noAnswer, next),

@@ -7,7 +7,7 @@ import {
   expectNoHorizontalOverflow,
   fontsLoaded,
 } from './helpers';
-import { person, toTitle } from './recorder';
+import { giveTitle, person, toTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // T7 (WCAG 1.4.4): with text at 200% on the smallest phone, every page still fits without
@@ -354,9 +354,9 @@ for (const where of ['testimony consent', 'sharing box'] as const) {
   });
 }
 
-// The Title step: six steps at the top and the glowing box.
+// The Title step, with six steps at the top and the glowing box, and the upload step after it.
 for (const format of ['Video', 'Audio'] as const) {
-  test(`200% text: Share's ${format.toLowerCase()} Title step fits on a 320 px phone (REQ-LOOK-036, REQ-SHR-192)`, async ({
+  test(`200% text: Share's ${format.toLowerCase()} Title and upload steps fit on a 320 px phone (REQ-LOOK-036, REQ-SHR-192)`, async ({
     page,
     request,
   }) => {
@@ -364,6 +364,8 @@ for (const format of ['Video', 'Audio'] as const) {
     await person(page, request);
     await toTitle(page, format);
     await fontsLoaded(page);
+    await expectNoHorizontalOverflow(page);
+    await giveTitle(page, 'A title', format);
     await expectNoHorizontalOverflow(page);
   });
 }

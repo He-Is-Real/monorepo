@@ -39,10 +39,12 @@ export function TitleStep({
   return (
     <form
       noValidate
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
         if (missing) return;
-        if (await draft.flush()) onNext();
+        // The upload step says how the save goes, and starts no upload before it.
+        void draft.flush();
+        onNext();
       }}
     >
       <StepHeading heading={heading}>Give your story a title</StepHeading>

@@ -339,7 +339,7 @@ test.describe('behaviour', () => {
     expect((await saved).postDataJSON()).toEqual({ title: 'Typed again' });
   });
 
-  test('a title that can’t be saved yet stays on the Title step, says so, and goes on once it can (REQ-SHR-027, REQ-SHR-192)', async ({
+  test('Continue doesn’t wait for the save: a title that can’t be saved yet is kept, and the upload step says so (REQ-SHR-027, REQ-SHR-192)', async ({
     page,
     request,
   }) => {
@@ -353,18 +353,44 @@ test.describe('behaviour', () => {
     );
     await title(page).fill('Not lost');
     await next(page).click();
+    await step(page, 'Upload your video');
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
       'offline',
     );
-    await expect(heading(page, HEADING)).toBeVisible();
+    await backToTitle(page);
     await expect(title(page)).toHaveValue('Not lost');
     await page.unroute(create);
     await next(page).click();
     await step(page, 'Upload your video');
+    await expect(page).toHaveURL(/[?&]draft=/);
   });
 
-  test('a first save refused for a newer testimony consent asks for it, then comes back to the title (REQ-SHR-192)', async ({
+  test('a slow save never moves the person: Back pressed meanwhile holds (REQ-SHR-005, REQ-SHR-192)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await toTitle(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${STUB_USER_URL}/v1/stories`, async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.fallback();
+    });
+    await title(page).fill('Slowly saved');
+    await title(page).press('Enter');
+    await step(page, 'Upload your video');
+    await backToTitle(page);
+    await back(page).click();
+    const prepare = page.getByRole('button', { name: 'Upload my video' });
+    await expect(prepare).toBeVisible();
+    release();
+    await expect(page).toHaveURL(/[?&]draft=/);
+    await expect(prepare).toBeVisible();
+  });
+
+  test('a first save refused for a newer testimony consent asks for it, then goes on to the upload step with the title kept (REQ-SHR-192)', async ({
     page,
     request,
   }) => {
@@ -379,10 +405,10 @@ test.describe('behaviour', () => {
       .filter({ hasText: /I agree to/ })
       .click();
     await next(page).click();
-    await step(page, HEADING);
-    await expect(title(page)).toHaveValue('Kept through the consent');
-    await next(page).click();
     await step(page, 'Upload your video');
+    await expect(page).toHaveURL(/[?&]draft=/);
+    await backToTitle(page);
+    await expect(title(page)).toHaveValue('Kept through the consent');
   });
 
   test('the browser’s Back and Forward: a draft with a title opens again at its upload step (REQ-SHR-192)', async ({
