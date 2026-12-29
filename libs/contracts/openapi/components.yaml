@@ -2468,7 +2468,6 @@ components:
                     [
                       format,
                       bunnyVideoId,
-                      playbackUrl,
                       thumbnailUrl,
                       mp4Url,
                       width,
@@ -2482,9 +2481,6 @@ components:
                       enum: [video, audio]
                     bunnyVideoId:
                       type: [string, 'null']
-                    playbackUrl:
-                      type: [string, 'null']
-                      format: uri
                     thumbnailUrl:
                       type: [string, 'null']
                       format: uri
@@ -2737,14 +2733,14 @@ components:
             Each file uploaded for the person's stories, oldest first: a video or audio file
             (`bunnyVideoId`) or a picture (M2 plan PR 10; `imagePath`, its file in the images
             storage zone). The other one is `null`. A deleted story's files go with it; a replaced or
-            removed file is here until its file is deleted.
+            removed file is here until its file is deleted. No links: a story's video or audio is
+            downloaded with `stories[].media[].mp4Url`.
           items:
             type: object
             additionalProperties: false
             required:
               [
                 bunnyVideoId,
-                playbackUrl,
                 imagePath,
                 storyId,
                 format,
@@ -2758,13 +2754,6 @@ components:
             properties:
               bunnyVideoId:
                 type: [string, 'null']
-              playbackUrl:
-                type: [string, 'null']
-                format: uri
-                description: |
-                  Bunny's player for `bunnyVideoId`, signed like `media[*].playbackUrl` until
-                  `about.linksExpireAt`. A replaced or deleted video's link may not play. `null` for a
-                  picture, or while signing is off.
               imagePath:
                 type: [string, 'null']
               storyId:

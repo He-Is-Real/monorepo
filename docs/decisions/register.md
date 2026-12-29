@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| ASF2 | 2026-12-29 | Download my data links video and audio only as MP4 files, with their story; uploads have no video links | REQ-PRO-038 | in force | accounts-and-sharing-findings.html (Joel: "ASF2 B") |
 | ASF4 | 2026-12-28 | Questions about the privacy notice go to info@heisreal.today | REQ-CON-060, libs/database/schema/data/0009-consent-4e.surql | in force | accounts-and-sharing-findings.html (Joel: "ASF4 A") |
 | J-2026-12-28d | 2026-12-28 | Questions about the terms of use go to info@heisreal.today | REQ-CON-059, libs/database/schema/data/0009-consent-4e.surql | in force | chat (Joel: "for terms of use questions info@heisreal.today is the contact email") |
 | ASF3 | 2026-12-28 | While Favourites loads, grey story shapes with a moving light band show; reduced motion stops the band | REQ-FAV-025 | in force | accounts-and-sharing-findings.html (Joel: "ASF3 B") |
@@ -256,7 +257,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | KS-14 | 2026-11-25 | Superpowers, code-review, security-review and frontend-design plugins are required; project rules override them | WORK-027, tools/scripts/agents-doctor.mjs | in force | knowledge-system.html |
 | RT-9 | 2026-11-27 | A media job sent back to the queue counts real failures towards its three tries, not a busy worker | apps/media-worker/src/worker.ts | in force | retries-cap.html |
 | ED-4 | 2026-11-11 | Edit also works on a story waiting for review | REQ-PRO-014 | in force | m3-plan-and-m2-extras.html |
-| XL-2026-11-28 | 2026-11-28 | Download my data links each public story to its own page, and each uploaded video to the video host | REQ-PRO-038 | in force | export-links-and-already-blocked.html |
+| XL-2026-11-28 | 2026-11-28 | Download my data links each public story to its own page, and each uploaded video to the video host | REQ-PRO-038 | replaced by ASF2 | export-links-and-already-blocked.html |
 | AB-2 | 2026-11-28 | Re-adding a blocked entry says "was already blocked"; a note typed then is not saved, and the page says so | REQ-ACC-067 | in force | export-links-and-already-blocked.html |
 | AB-1 | 2026-11-28 | Block list adds answer 201 when new and 200 when already listed, with the same body | libs/contracts/openapi/api-admin.yaml | in force | export-links-and-already-blocked.html |
 | RQ-134 | 2026-11-28 | A deleted account's sign-in account is deleted last, signing the person out everywhere | REQ-DAT-050 | in force | knowledge-system-rule-questions.html |

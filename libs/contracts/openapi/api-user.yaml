@@ -322,8 +322,9 @@ paths:
         - Their sign-in details (names, email addresses, phone numbers, connected accounts) come from
           Clerk's Backend API at the time of the request (the data download is one of the
           three server jobs that may use Clerk's secret key); nothing from Clerk is stored.
-        - **Media never passes through our servers.** Each video or audio item carries its Bunny
-          Stream id, a signed player link and a signed link to download Bunny's MP4 copy of it
+        - **Media never passes through our servers.** A story's video or audio item carries its Bunny
+          Stream id and a signed link to download Bunny's MP4 copy of it, and no player link: Bunny's
+          player refuses a link opened outside a web page
           (`mp4Url`; Joel 2026-11-06: the library makes MP4 copies from then on, so files finished
           earlier have none, and api-user asks Bunny's API which copies each video has, one call per
           video). Each picture has a signed link. Every link works for 7 days (B, Joel 2026-11-06;

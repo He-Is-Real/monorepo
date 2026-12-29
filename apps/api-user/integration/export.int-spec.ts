@@ -386,6 +386,29 @@ describe('download my data', () => {
       availableResolutions: '360p,480p,720p',
     });
 
+    // An audio story, whose file Bunny made MP4 copies of too.
+    // It replaced an earlier upload, which is still listed but no longer the story's.
+    const annReplaced = randomUUID();
+    const annAudio = randomUUID();
+    await draft(ann, 'ann_audio', { primaryFormat: 'audio', body: undefined });
+    for (const [i, video] of [annReplaced, annAudio].entries()) {
+      expect(
+        await grantUpload(apiUser, {
+          video,
+          story: 'ann_audio',
+          person: 'ann',
+          version: i + 1,
+          format: 'audio',
+        }),
+      ).toMatchObject({ ok: true });
+    }
+    bunnyApi.videos.set(annAudio, {
+      status: 4,
+      length: 30,
+      hasMP4Fallback: true,
+      availableResolutions: '360p',
+    });
+
     // Zed's stories: a secret draft, a video and a published one, which Ann hearts; he hearts hers.
     const ZED_TEXT = 'ZQXSECRET words nobody else may read';
     const zedDraft = await createThroughApi('zqx', ZED_TEXT);
@@ -457,6 +480,7 @@ describe('download my data', () => {
       [annLive.id]: 'approved',
       ann_video: 'editing',
       ann_old_video: 'editing',
+      ann_audio: 'editing',
     });
     // The versions she agreed to, and when (plan 4e).
     expect(held['agreements']).toEqual([0, 0]);
@@ -493,19 +517,13 @@ describe('download my data', () => {
         .map((u: { imagePath: string }) => u.imagePath)
         .sort(),
     ).toEqual([draftPicture, livePicture].sort());
-    // Only rows with a Bunny video id carry a player link.
-    for (const u of file.uploads.filter(
-      (u: { bunnyVideoId: string | null }) => u.bunnyVideoId,
-    )) {
-      expect(u.playbackUrl).toContain(
-        `https://player.mediadelivery.net/embed/42/${u.bunnyVideoId}?token=`,
-      );
-    }
-    expect(
-      file.uploads
-        .filter((u: { format: string }) => u.format === 'image')
-        .map((u: { playbackUrl: string | null }) => u.playbackUrl),
-    ).toEqual([null, null]);
+    // The player's links open only inside a page, so the file has none. The uploads have no link
+    // to a video at all: a story's video or audio is downloaded from its story.
+    expect(res.text).not.toContain('playbackUrl');
+    expect(res.text).not.toContain('player.mediadelivery.net');
+    expect(file.uploads.length).toBeGreaterThan(0);
+    expect(JSON.stringify(file.uploads)).not.toMatch(/https?:|mp4Url/);
+    expect(file.about.sections.uploads).toContain('"stories"');
     // A transcribed file carries its transcript as stored; every other upload has none.
     expect(
       file.uploads.map(
@@ -615,13 +633,10 @@ describe('download my data', () => {
     expect(clip).toMatchObject({
       format: 'video',
       bunnyVideoId: annVideo,
-      playbackUrl: expect.stringContaining(
-        `https://player.mediadelivery.net/embed/42/${annVideo}?token=`,
-      ),
       processing: 'ready',
     });
     const expires =
-      Number(new URL(clip.playbackUrl).searchParams.get('expires')) * 1000;
+      Number(new URL(clip.mp4Url).searchParams.get('expires')) * 1000;
     expect(expires).toBe(new Date(file.about.linksExpireAt).getTime());
     expect(expires - before).toBeGreaterThan(WEEK_MS - 60_000);
     expect(expires - before).toBeLessThanOrEqual(WEEK_MS + 60_000);
@@ -640,19 +655,39 @@ describe('download my data', () => {
         `^https://vz-test\\.b-cdn\\.net/${annVideo}/play_720p\\.mp4\\?token=HS256-[A-Za-z0-9_-]+&expires=${expires / 1000}$`,
       ),
     );
+    // Her audio too.
+    expect(story('ann_audio').media).toEqual([
+      expect.objectContaining({
+        format: 'audio',
+        bunnyVideoId: annAudio,
+        mp4Url: signCdnUrl(
+          'vz-test.b-cdn.net',
+          `${annAudio}/play_360p.mp4`,
+          'stream-token-key',
+          expires / 1000,
+        ),
+      }),
+    ]);
     // None for a video encoded before the library made MP4 copies; the file says why.
     expect(story('ann_old_video').media).toEqual([
       expect.objectContaining({ bunnyVideoId: annOldVideo, mp4Url: null }),
     ]);
     expect(file.about.sections.stories).toContain('"mp4Url"');
-    // Bunny was asked about her videos only.
-    expect(bunnyApi.asked.sort()).toEqual([annVideo, annOldVideo].sort());
+    // Bunny does keep the original, and the file says so (REQ-SHR-120, REQ-PRO-033).
+    expect(file.about.notIncluded.join(' ')).toContain(
+      'Bunny keeps the original file of each video until the video is deleted',
+    );
+    // Bunny was asked only about the files her stories have now, not the one she replaced.
+    expect(
+      file.uploads.map((u: { bunnyVideoId: string }) => u.bunnyVideoId),
+    ).toContain(annReplaced);
+    expect(bunnyApi.asked.sort()).toEqual(
+      [annVideo, annOldVideo, annAudio].sort(),
+    );
     expect(
       file.uploads.find((u: { storyId: string }) => u.storyId === 'ann_video'),
     ).toMatchObject({
       imagePath: null,
-      // Every upload with a Bunny video id links to Bunny's player, signed like the rest.
-      playbackUrl: clip.playbackUrl,
       storyId: 'ann_video',
       format: 'video',
       contentType: 'video/mp4',
