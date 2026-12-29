@@ -10,7 +10,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Button, PopoverPanel, Text } from '@heisreal/web-ui';
+import { Button, Icon, PopoverPanel, Text } from '@heisreal/web-ui';
 import { useAccountBootstrap } from '@/components/auth/account-bootstrap';
 import { SiteLink } from '@/components/nav/site-link';
 import { useKeptWords } from '@/components/share/leave-warning';
@@ -105,8 +105,8 @@ function useForgetOthersShareStorage(
  * avatar, first name, ▾): a compact button no wider than the header's account slot
  * (site-header.tsx), so it never pushes the header onto a second row. The first name shows
  * from 640 px and truncates to fit; phones get the avatar only.
- * It opens a panel with the full name, My profile and Sign out. Presentational, so the e2e suite can render
- * it without a Clerk session (site-header.tsx, E2E_FIXTURES). `signOut` wraps the Sign out
+ * It opens a panel with the full name, My submissions, My profile and Sign out. Presentational, so the
+ * e2e suite can render it without a Clerk session (site-header.tsx, E2E_FIXTURES). `signOut` wraps the Sign out
  * button (Clerk's SignOutButton in the app).
  */
 export function SignedInAccount({
@@ -161,6 +161,13 @@ export function SignedInAccount({
             {name}
           </Text>
         </Text>
+        <SiteLink
+          href="/my-submissions"
+          className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Icon name="document" className="size-4" />
+          My submissions
+        </SiteLink>
         <SiteLink
           href="/account"
           className="mb-2 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"

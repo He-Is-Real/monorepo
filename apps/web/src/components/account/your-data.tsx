@@ -7,6 +7,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import {
   Button,
   Card,
+  cn,
   DangerZone,
   FieldLabel,
   Heading,
@@ -25,6 +26,8 @@ import {
   SomeoneElseSignedIn,
   usePersonalSession,
 } from '@/lib/personal-session';
+import { TextLink } from '@/components/page/text-link';
+import { signInHref } from '@/lib/return-path';
 import { forgetShareStorageOf } from '@/lib/share-storage';
 import { signedInAs, useOwnNotice } from './use-own-data';
 
@@ -85,9 +88,21 @@ const outcomeUnknown = (err: unknown) =>
 export function YourData({ afterDeletion }: { afterDeletion: AfterDeletion }) {
   const session = usePersonalSession();
   const owner = session.status === 'signed-in' ? session.userId : null;
-  if (session.status === 'signed-out') return null;
+  if (session.status === 'signed-out')
+    return (
+      <Text size="inherit" tone="quiet">
+        <TextLink href={signInHref('/account')} touch>
+          Sign in
+        </TextLink>{' '}
+        to see your profile.
+      </Text>
+    );
   return (
-    <section aria-labelledby="your-data" className="mb-12">
+    // Until we know who is looking, only its space: a signed-out visitor never sees it vanish.
+    <section
+      aria-labelledby="your-data"
+      className={cn('mb-12', session.status === 'unknown' && 'invisible')}
+    >
       <Heading level={2} id="your-data" className="mb-5">
         Your data
       </Heading>
@@ -265,7 +280,11 @@ function DeleteAccount({ afterDeletion }: { afterDeletion: AfterDeletion }) {
         <Text size="inherit" tone="quiet" className="mb-4">
           This withdraws your consent and deletes your stories, your account and
           everything else we hold about you. To take down just one story, use
-          Edit or Delete on it in My submissions.
+          Edit or Delete on it in{' '}
+          <TextLink href="/my-submissions" touch>
+            My submissions
+          </TextLink>
+          .
         </Text>
         {done ? (
           <Notice kind="success" as="p" role="status" data-deleted="">

@@ -280,7 +280,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   icon or a control). `name` picks one: media (`play`, `pause`, `stop`, `record`, `microphone`,
   `camera`, `flip-camera`, `upload`), controls (`close`, `plus`, `minus`, `check`, `undo`,
   `arrow-left`, `chevron-left`/`-right`/`-up`/`-down`, `star`) and pictures beside words
-  (`globe`, `handshake`, `heart`, `graduation-cap`, `church`, `message`). One style: a 24-unit
+  (`document`, `globe`, `handshake`, `heart`, `graduation-cap`, `church`, `message`). One style: a 24-unit
   grid, 2-unit round strokes in the current colour (`record` is a filled dot), 20 px unless the
   page passes a size class (`size-12`). `tone` colours it by meaning: `inherit` (default, the
   words' colour), `brand`, `quiet`, `faint`, `danger`, `media`. Always `aria-hidden`: the words
@@ -289,7 +289,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   `src/icon.LICENSE`, which stays with the paths and ships with the site as
   `/third-party-licences.txt` (written by `web:prune`); a new icon is drawn in the same
   style, Lucide's where it has one. About's values, Next steps, the Dialog's close button, Admin
-  themes' pills, the thumbnail crop's zoom buttons, "Back to the list" on a story under review.
+  themes' pills, the thumbnail crop's zoom buttons, My submissions in the account menu, "Back to the list" on a story under review.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.
 - `browserThemeColour`: the page background, light and dark, for `theme-color` meta tags.
 

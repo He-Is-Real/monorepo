@@ -48,7 +48,7 @@ const NOTED: Record<
   },
   hide: {
     label: 'Why it’s being taken down',
-    hint: 'The person can read this, as “What our team said”, beside “Taken down by our team” on their profile.',
+    hint: 'The person can read this, as “What our team said”, beside “Taken down by our team” in My submissions.',
     confirm: 'Take down',
     confirmVariant: 'default',
     field: 'reason',

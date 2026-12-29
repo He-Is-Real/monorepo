@@ -168,7 +168,8 @@ export function StoryRow({
       <li data-submission={label} aria-labelledby={titleId}>
         <div className="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <Heading
-            level={3}
+            level={2}
+            size="sub"
             id={titleId}
             className="min-w-0 flex-1 [overflow-wrap:anywhere]"
           >

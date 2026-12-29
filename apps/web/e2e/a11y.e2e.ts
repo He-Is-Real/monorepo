@@ -464,13 +464,21 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectAccessible(page);
     });
 
-    test('signed in: My submissions, sharing, Stories and the account menu meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
+    test('signed in: My submissions, My profile, sharing, Stories and the account menu meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,
       request,
     }) => {
       await person(page, request, MY_STORIES);
-      await open(page, `${WEB_SIGNED_IN_URL}/account`, /./, (p) =>
-        p.getByText('Published one'),
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/my-submissions`,
+        'My submissions',
+        (p) => p.getByText('Published one'),
+      );
+      await expectAccessible(page);
+
+      await open(page, `${WEB_SIGNED_IN_URL}/account`, 'My profile', (p) =>
+        p.locator('[data-delete-account]'),
       );
       await expectAccessible(page);
 

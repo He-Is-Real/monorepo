@@ -14,6 +14,7 @@ describe('page-cache.config.ts', () => {
   it.each([
     '/account',
     '/account/stories/[id]/preview',
+    '/my-submissions',
     '/admin',
     '/admin/consent',
     '/moderation/[id]',

@@ -88,7 +88,8 @@ for (const scheme of ['light', 'dark'] as const) {
         Promise.all(el.getAnimations({ subtree: true }).map((x) => x.finished)),
       );
       await expectTarget(page, panel.getByRole('button', { name: 'Sign out' }));
-      await expectTarget(page, panel.getByRole('link', { name: 'My profile' }));
+      for (const name of ['My submissions', 'My profile'])
+        await expectTarget(page, panel.getByRole('link', { name }));
       const box = await panel.boundingBox();
       const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
       expect(

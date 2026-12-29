@@ -199,7 +199,7 @@ const textLinkVariants = cva(
       },
       /**
        * An underlined link that is its own short line's tap target ("Sign in to see…", "Back
-       * to your profile" after a sentence): still underlined, and at least 44 px to press.
+       * to My submissions" after a sentence): still underlined, and at least 44 px to press.
        * Not for links inside running text, where it would stretch the line.
        */
       touch: { true: 'inline-flex min-h-11 items-center', false: '' },

@@ -4,7 +4,7 @@ import {
   ClerkManageAccount,
   FixtureManageAccount,
 } from '@/components/account/manage-account';
-import { MySubmissions } from '@/components/account/my-submissions';
+import { OldSubmissionsLink } from '@/components/account/old-submissions-link';
 import { ClerkYourData, FixtureYourData } from '@/components/account/your-data';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
 import { TextLink } from '@/components/page/text-link';
@@ -21,7 +21,7 @@ export function generateMetadata(): Metadata {
   return {
     ...pageMetadata({
       title: 'My profile',
-      description: 'Your stories, your account and your choices.',
+      description: 'Your account and your choices.',
       path: '/account',
     }),
     robots: { index: false, follow: true },
@@ -30,8 +30,8 @@ export function generateMetadata(): Metadata {
 
 /**
  * My profile (M2 plan PR 8; mockup authenticated/profile.html). web's server renders the same
- * shell for everyone; the person's stories and choices are filled in by the browser from
- * api-user, with their space kept so nothing jumps. Personal details are Clerk's own panel
+ * shell for everyone; the person's choices are filled in by the browser, with their space kept
+ * so nothing jumps. Their stories are on /my-submissions. Personal details are Clerk's own panel
  * (decided 2026-10-25): no country, display name or notification settings (no emails in M2).
  */
 export default async function ProfilePage() {
@@ -49,7 +49,7 @@ export default async function ProfilePage() {
       <NarrowColumn>
         <PageHeader
           title="My profile"
-          lead="Your stories, your account and your choices. Only you can see this page."
+          lead="Your account and your choices. Only you can see this page."
         />
         <noscript>
           <Card asChild className="mb-6 p-6 text-center">
@@ -59,7 +59,7 @@ export default async function ProfilePage() {
             </p>
           </Card>
         </noscript>
-        <MySubmissions />
+        <OldSubmissionsLink />
         {manage && (
           <section aria-labelledby="your-account" className="mb-12">
             <Heading level={2} id="your-account" className="mb-5">

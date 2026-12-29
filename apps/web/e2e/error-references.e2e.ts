@@ -89,7 +89,7 @@ test('“We couldn’t reach He Is Real” fits the screen on every device', asy
   page,
 }) => {
   await firstListGetsNoAnswer(page);
-  await page.goto(`${WEB_SIGNED_IN_URL}/account`);
+  await page.goto(`${WEB_SIGNED_IN_URL}/my-submissions`);
   await expect(page.getByText(NO_ANSWER)).toBeVisible();
   await shownReference(page);
   await expectTarget(page, page.getByRole('button', { name: 'Try again' }));
@@ -161,7 +161,7 @@ test.describe('behaviour', () => {
     page,
   }) => {
     await firstListGetsNoAnswer(page);
-    await page.goto(`${WEB_SIGNED_IN_URL}/account`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/my-submissions`);
     const message = page.getByText(NO_ANSWER);
     await expect(message).toBeVisible();
     await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
@@ -180,6 +180,6 @@ test.describe('behaviour', () => {
         };
         return reports.find((r) => r.reference === reference);
       })
-      .toEqual({ reference, route: '/account', kind: 'no_answer' });
+      .toEqual({ reference, route: '/my-submissions', kind: 'no_answer' });
   });
 });
