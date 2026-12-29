@@ -129,6 +129,8 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   const [stale, setStale] = useState(false);
   // What the story waits for before it can be approved, as the last check said.
   const [wait, setWait] = useState<Wait>(null);
+  // Its file was processed since the page opened: the player comes with a reload.
+  const [processed, setProcessed] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const load = useRef(0);
 
@@ -141,6 +143,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           if (load.current !== mine) return;
           setStale(false);
           setWait(data?.approvalWait ?? null);
+          setProcessed(false);
           setLoaded(
             data
               ? { status: 'ready', story: data }
@@ -193,6 +196,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
             if (stopped || !data || mine < answered) return;
             answered = mine;
             setWait(data.approvalWait ?? null);
+            setProcessed(data.media[0]?.processing === 'ready');
             if (data.version !== shown.version || data.status !== shown.status)
               setStale(true);
           },
@@ -318,7 +322,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
         client={client}
       />
       <WaitNote story={story} wait={wait} />
-      <MediaNote story={story} wait={wait} stale={stale} />
+      <MediaNote story={story} wait={wait} processed={processed} />
       <StoryArticle
         story={story}
         speedMenu
@@ -386,17 +390,17 @@ function WaitNote({ story, wait }: { story: ModerationStory; wait: Wait }) {
 function MediaNote({
   story,
   wait,
-  stale,
+  processed,
 }: {
   story: ModerationStory;
   wait: Wait;
-  stale: boolean;
+  processed: boolean;
 }) {
   const media = story.media[0];
   if (!media || media.processing === 'ready' || waitsForPlayer(story, wait))
     return null;
-  // The story changed, maybe because the file is processed now: the page's notice offers a reload.
-  if (stale && media.processing !== 'failed') return null;
+  // Processed since: that changed the story, so the page's notice offers the reload.
+  if (processed) return null;
   const what = media.format === 'audio' ? 'audio file' : 'video';
   return (
     <Notice

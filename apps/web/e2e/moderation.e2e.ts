@@ -1260,6 +1260,25 @@ test.describe('moderation', () => {
     await expect(page.locator('[data-media-note]')).toHaveCount(0);
   });
 
+  test('a story sent back while its video is still being processed: the open page says it changed, and still why there is no player (REQ-MOD-051, REQ-MOD-052, REQ-MOD-190)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-back-unprocessed'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_encoding`);
+    await expect(reviewWait(page)).toBeVisible();
+    await answersChange(page, 'mod_encoding', (body) => {
+      body.approvalWait = null;
+      body.status = 'editing';
+      body.version += 1;
+    });
+    await backInView(page);
+    await expect(page.locator('[data-review-stale]')).toBeVisible();
+    await expect(reviewWait(page)).toHaveCount(0);
+    await expect(page.locator('[data-media-note]')).toHaveText(
+      'This video is still being processed. Reload the page in a few minutes to watch it.',
+    );
+  });
+
   test('an answer without the wait, from an api-admin older than the page, shows no warning and no error (REQ-MOD-188)', async ({
     page,
   }) => {
