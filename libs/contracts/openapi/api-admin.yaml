@@ -110,7 +110,8 @@ paths:
         must pass each). `sort` orders it: `oldest` (the default) by when the
         story entered its state, oldest first (for `pending` and `processing`: when it was sent, or, if a
         moderator put it back in the queue since (`returnedToQueue`), when they did; for `draft`: when it was started); `newest` the same, newest first; `changed` by when the story last changed, newest
-        first. Each breaks ties by the row's id, and a cursor pages only the sort it came from.
+        first. Each breaks ties by the id of the story's current history entry (a draft never sent: the
+        story's own), and a cursor pages only the sort it came from.
         Every page carries `counts`: how many stories each state holds whatever the filters (a
         Moderator never gets the drafts' count), and how many of this state's stories are in each
         format with the search and theme applied but not the format filter. The `ETag` covers
