@@ -112,9 +112,15 @@ const eventsFor = (path: string): Entry[] =>
 const searchesFor = (q: string): Entry[] =>
   entries().filter((e) => e['event'] === 'search' && e.search?.['q'] === q);
 
-/** Fetches a page to its end; its status and body. */
-async function load(path: string): Promise<{ status: number; body: string }> {
-  const res = await fetch(`${url}${path}`);
+/**
+ * Fetches a page to its end; its status and body. Every page whose event a test waits for is read
+ * to its end: dropped unread, its event can come up to a minute late (request-end.ts, HOLD_MAX_MS).
+ */
+async function load(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
+  const res = await fetch(`${url}${path}`, { headers });
   return { status: res.status, body: await res.text() };
 }
 
@@ -170,9 +176,7 @@ test('a page event says whether Clerk’s __client_uat holds a sign-in time, and
     ['/contact', '__client_uat=1764672001; __session=e2e-session-value'],
     ['/terms', '__client_uat=0; __session=e2e-session-value'],
   ] as const) {
-    expect((await fetch(`${url}${path}`, { headers: { cookie } })).status).toBe(
-      200,
-    );
+    expect((await load(path, { cookie })).status).toBe(200);
   }
   await expect.poll(() => eventsFor('/contact').length).toBe(1);
   await expect.poll(() => eventsFor('/terms').length).toBe(1);

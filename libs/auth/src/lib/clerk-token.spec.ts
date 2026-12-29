@@ -26,7 +26,7 @@ const b64 = (v: unknown) =>
 
 describe('verifyClerkToken', () => {
   it('accepts a valid session token and returns the user id, role, session, expiry and the token itself', () => {
-    const exp = Math.floor(Date.now() / 1000) + 30;
+    const exp = Math.floor(Date.now() / 1000) + 300;
     const token = clerk.token('user_ann', { role: 'Moderator', exp });
     expect(verifyClerkToken(token, config)).toEqual({
       clerkUserId: 'user_ann',
@@ -98,6 +98,14 @@ describe('verifyClerkToken', () => {
   });
 
   describe('time claims (5 s clock skew)', () => {
+    // The clock stands still, so signing and checking read the same time.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('refuses an expired token', () => {
       expect(refused(clerk.token('user_ann', { exp: now() - 6 }))).toBe(
         'expired',
@@ -123,6 +131,16 @@ describe('verifyClerkToken', () => {
       expect(refused(clerk.token('user_ann', { iat: now() + 30 }))).toBe(
         'issued_in_future',
       );
+    });
+
+    it('accepts the stand-in’s own token on a clock two minutes ahead or behind, as a developer machine’s can jump', () => {
+      const signed = now();
+      const token = clerk.token('user_ann');
+      for (const seconds of [signed + 120, signed - 120]) {
+        expect(verifyClerkToken(token, config, seconds).clerkUserId).toBe(
+          'user_ann',
+        );
+      }
     });
 
     it('requires exp and nbf', () => {

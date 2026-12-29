@@ -129,7 +129,7 @@ describe('Clerk sign-in → person session', () => {
     it('refuses bad tokens with 401 and creates no row', async () => {
       const auth = new ApiUserAuthenticator(config, apiUser);
       for (const token of [
-        clerk.token('user_bad1', { exp: Math.floor(Date.now() / 1000) - 60 }),
+        clerk.token('user_bad1', { exp: Math.floor(Date.now() / 1000) - 150 }),
         clerk.token('user_bad2', { azp: 'https://evil.example' }),
         clerk.token('user_bad3', { iss: 'https://other.clerk.accounts.dev' }),
         newTestClerk().token('user_bad4'),

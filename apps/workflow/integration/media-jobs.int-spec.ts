@@ -905,7 +905,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
         body: { outcome: 'applied' },
       });
       const stamped = (await checkedAt(video)) as string;
-      expect(Date.parse(stamped)).toBeGreaterThan(Date.now() - 60_000);
+      expect(Date.parse(stamped)).toBeGreaterThan(Date.now() - 180_000); // longer than a clock jump (libs/auth/src/testing.ts)
       // The job event keeps the arrival time stale answers are ordered by.
       const event = await written(
         (e) => e['event'] === 'job' && jobOf(e)['id'] === id,

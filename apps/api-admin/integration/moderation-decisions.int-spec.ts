@@ -538,8 +538,9 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(waits.status).toBe(409);
     expect(waits.body.code).toBe('media_recently_uploaded');
     const until = Date.parse(waits.body.availableAt);
-    expect(until).toBeGreaterThan(Date.now() + 278 * 60_000);
-    expect(until).toBeLessThanOrEqual(Date.now() + 280 * 60_000 + 1000);
+    // 280 minutes, give or take 3: longer than a clock jump (libs/auth/src/testing.ts).
+    expect(until).toBeGreaterThan(Date.now() + 277 * 60_000);
+    expect(until).toBeLessThan(Date.now() + 283 * 60_000);
 
     // A Moderator may not ask to skip it.
     const moderator = await decide(id, 'approve', tag, { approveAnyway: true });

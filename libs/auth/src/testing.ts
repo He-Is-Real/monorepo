@@ -73,12 +73,15 @@ export function newTestClerk(
       const now = Math.floor(Date.now() / 1000);
       const all: Record<string, unknown> = {
         azp: TEST_AUTHORIZED_PARTY,
-        exp: now + 60,
+        // Longer than Clerk's 60 s, and issued earlier: a developer machine's clock can jump about
+        // two minutes ahead and back, between signing a token and checking it. A test about a
+        // token's life gives its own times.
+        exp: now + 300,
         fva: [0, -1],
-        iat: now,
+        iat: now - 180,
         iss: TEST_ISSUER,
         jti: 'test',
-        nbf: now - 5,
+        nbf: now - 185,
         sid: 'sess_test',
         sts: 'active',
         sub,

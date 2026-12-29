@@ -440,6 +440,9 @@ test.describe('/admin/block-list', () => {
   test('blocking during a search shows the new entry (REQ-ACC-030, REQ-ACC-069)', async ({
     page,
   }) => {
+    // No gliding (the site scrolls smoothly): the page would still be on its way to the IP search
+    // when the Emails list gets the focus, and end with that list off the screen.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await useSession(page, adminWith(120));
     await page.goto(BLOCK_LIST);
     const emails = part(page, 'Emails');
