@@ -151,7 +151,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Confirmation, result and draft-deletion emails</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Record a video or audio story straight in the browser</td></tr>
+<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>✅ Done</td><td>100%</td><td>Record a video or audio story straight in the browser</td></tr>
 <tr><td colspan="4"><details><summary>6 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Record video or audio on the share page, on a phone or a computer</td><td nowrap>✅ Done</td></tr>
