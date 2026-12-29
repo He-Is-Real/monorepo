@@ -79,7 +79,7 @@ export const GROUPS: (Titled | { title: string; sections: Titled[] })[] = [
   },
   {
     title: 'Rate limit',
-    note: 'Trusted submitters skip the draft, weekly and upload-count limits, and get the largest file sizes and lengths. Admins have no upload-count or hourly limit.',
+    note: 'Trusted submitters skip the draft, weekly and upload-count limits, and get the largest file sizes and lengths. Neither upload limit below applies to Admins.',
     fields: [
       {
         field: 'openDraftsMax',

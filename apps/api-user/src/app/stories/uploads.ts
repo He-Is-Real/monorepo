@@ -191,8 +191,8 @@ export class Uploads {
     const prepare = async (): Promise<PreparedCommand> => {
       const draft = await this.checkDraft(person, id, ifMatch, input);
       const availableAt = await nextUploadAt(
-        this.service,
-        uploader,
+        person,
+        uploader.isAdmin,
         input.format,
       );
       if (availableAt) throw limitReached(availableAt);
@@ -219,7 +219,7 @@ export class Uploads {
       if (definite(err)) {
         // The database answered: nothing was written, so the video made for it is nobody's.
         if (videoId) await this.discard(videoId, 'a refused upload');
-        throw await this.refusal(err, uploader, input.format);
+        throw await this.refusal(err, person, input.format);
       }
       // No answer (a lost connection, a timeout): the row may have committed with the video
       // on the draft. Never delete it; look the key up again, which commits with the row.
@@ -294,7 +294,7 @@ export class Uploads {
       if ((draft.imagePath ?? null) !== input.expectedImage)
         throw imageChanged();
       // Per hour only: pictures never count towards the weekly limit (Joel, 2026-10-30).
-      const availableAt = await nextUploadAt(this.service, uploader, 'image');
+      const availableAt = await nextUploadAt(person, uploader.isAdmin, 'image');
       if (availableAt) throw limitReached(availableAt);
       return imageGrant(path, { id, uploader, input, version: ifMatch });
     };
@@ -309,7 +309,7 @@ export class Uploads {
       );
     } catch (err) {
       // Nothing was made at Bunny, so there's nothing to discard either way.
-      if (definite(err)) throw await this.refusal(err, uploader, 'image');
+      if (definite(err)) throw await this.refusal(err, person, 'image');
       outcome = await this.reconcile(
         scope,
         idempotency.requestHash,
@@ -539,15 +539,16 @@ export class Uploads {
     };
   }
 
-  /** The database's refusals of a grant (the API's checks can lose a race) as problems. */
+  /**
+   * The database's refusals of a grant (the API's checks can lose a race) as problems. A limit it
+   * refused applies whoever the person is, so its time is always given.
+   */
   private refusal(
     err: unknown,
-    uploader: Uploader,
+    person: SurrealQueryable,
     format: UploadRequest['format'],
   ): Promise<unknown> {
-    return grantRefusal(err, () =>
-      nextUploadAt(this.service, uploader, format),
-    );
+    return grantRefusal(err, () => nextUploadAt(person, false, format));
   }
 }
 

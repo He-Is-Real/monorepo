@@ -359,7 +359,7 @@ test.describe('/admin/limits', () => {
       'Trusted submitters skip the draft, weekly and upload-count limits',
     );
     await expect(group).toContainText(
-      'Admins have no upload-count or hourly limit.',
+      'Neither upload limit below applies to Admins.',
     );
   });
 
