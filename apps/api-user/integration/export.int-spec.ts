@@ -387,17 +387,21 @@ describe('download my data', () => {
     });
 
     // An audio story, whose file Bunny made MP4 copies of too.
+    // It replaced an earlier upload, which is still listed but no longer the story's.
+    const annReplaced = randomUUID();
     const annAudio = randomUUID();
     await draft(ann, 'ann_audio', { primaryFormat: 'audio', body: undefined });
-    expect(
-      await grantUpload(apiUser, {
-        video: annAudio,
-        story: 'ann_audio',
-        person: 'ann',
-        version: 1,
-        format: 'audio',
-      }),
-    ).toMatchObject({ ok: true });
+    for (const [i, video] of [annReplaced, annAudio].entries()) {
+      expect(
+        await grantUpload(apiUser, {
+          video,
+          story: 'ann_audio',
+          person: 'ann',
+          version: i + 1,
+          format: 'audio',
+        }),
+      ).toMatchObject({ ok: true });
+    }
     bunnyApi.videos.set(annAudio, {
       status: 4,
       length: 30,
@@ -673,7 +677,10 @@ describe('download my data', () => {
     expect(file.about.notIncluded.join(' ')).toContain(
       'Bunny keeps the original file of each video until the video is deleted',
     );
-    // Bunny was asked about her video and audio files only.
+    // Bunny was asked only about the files her stories have now, not the one she replaced.
+    expect(
+      file.uploads.map((u: { bunnyVideoId: string }) => u.bunnyVideoId),
+    ).toContain(annReplaced);
     expect(bunnyApi.asked.sort()).toEqual(
       [annVideo, annOldVideo, annAudio].sort(),
     );

@@ -684,7 +684,7 @@ images key is the `images` zone's. api-public-read signs links for published sto
 hours (`apps/api-public-read/src/app/media`). Each switch is in `token_auth` (live root), so one
 can be turned off on its own if Bunny's player ever stops signing its HLS requests. In M2, api-user
 signs the person's own links with the same keys: short-lived ones for their drafts, and 7-day ones
-in "Download my data" (watch, MP4 copy, pictures).
+in "Download my data" (MP4 copy, pictures).
 
 Rollout, in order (a revision that can't read its keys doesn't start):
 
