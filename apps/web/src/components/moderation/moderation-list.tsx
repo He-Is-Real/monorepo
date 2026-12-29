@@ -63,6 +63,15 @@ type Loaded =
     };
 
 /**
+ * The rows shown, with the next page's after them. A story decided since the first page was read can
+ * come again further on: it is shown once, as last read (REQ-MOD-174).
+ */
+function added(shown: ListItem[], next: ListItem[]): ListItem[] {
+  const again = new Set(next.map((s) => s.id));
+  return [...shown.filter((s) => !again.has(s.id)), ...next];
+}
+
+/**
  * /moderation (Joel 2026-11-14, Joel 2026-11-17): the
  * moderators' list of every story that isn't public, the same page for Moderators and Admins
  * (Admins also get drafts never sent). The states are tabs across the top, each with its count;
@@ -183,7 +192,7 @@ function Filtered({
         if (load.current === mine)
           setLoaded({
             ...before,
-            items: [...before.items, ...p.data],
+            items: added(before.items, p.data),
             next: p.nextCursor,
             more: undefined,
           });

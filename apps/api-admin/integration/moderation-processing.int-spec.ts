@@ -607,6 +607,14 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
       }
       // The list is as it was when the read began.
       expect(answer.data.map((s: { id: string }) => s.id)).toContain(id);
+      const row = answer.data.find((s: { id: string }) => s.id === id);
+      expect(row.state).toBe(state === 'all' ? 'pending' : state);
+      for (const of of ['pending', 'rejected']) {
+        if (state !== 'all' && state !== of) continue;
+        expect(answer.counts.states[of]).toBe(
+          answer.data.filter((s: { state: string }) => s.state === of).length,
+        );
+      }
       const formats = Object.values<number>(answer.counts.formats);
       expect(answer.counts.states[state]).toBe(answer.data.length);
       expect(formats.reduce((a, b) => a + b)).toBe(answer.data.length);

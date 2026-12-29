@@ -1113,6 +1113,28 @@ test.describe('moderation', () => {
     });
   }
 
+  test('a story decided between two pages of “All” is listed once, as last read (REQ-MOD-174)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-again'));
+    // The next page brings the first page's first story again, rejected since.
+    let first: { id: string } | undefined;
+    await page.route('**/v1/moderation/stories?*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      if (!route.request().url().includes('cursor=')) first = body.data[0];
+      else body.data.push({ ...first, state: 'rejected', approvalWait: null });
+      return route.fulfill({ response, json: body });
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=all`);
+    await expect(listItems(page)).toHaveCount(20);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(listItems(page)).toHaveCount(33);
+    const again = page.locator(`[data-list-item="${first?.id}"]`);
+    await expect(again).toHaveCount(1);
+    await expect(again.locator('[data-list-state]')).toHaveText('Rejected');
+  });
+
   // The owner, 2026-12-29: every story the other tabs hold, at once.
   for (const role of ['moderator', 'admin']) {
     test(`“All” lists every story of the other tabs once, each with its own state, and filters, sorts and pages them: ${role} (REQ-MOD-023, REQ-MOD-025, REQ-MOD-026, REQ-MOD-027, REQ-MOD-029, REQ-MOD-036, REQ-MOD-038, REQ-MOD-174, REQ-MOD-175)`, async ({
