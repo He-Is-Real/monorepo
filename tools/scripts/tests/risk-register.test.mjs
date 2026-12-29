@@ -23,6 +23,7 @@ import {
   setCell,
   table,
 } from './risk-table.mjs';
+import { band } from '../docs-check/risks.mjs';
 import { tempFolder } from './temp-folder.mjs';
 
 const scripts = fileURLToPath(new URL('..', import.meta.url));
@@ -41,9 +42,9 @@ const FULL = [
   ],
   ['Who it affects', 'everyone with a card'],
   ['Category', 'data loss'],
-  ['Severity', '4'],
-  ['Probability', '2 (one-off event: 1% to 10% in 12 months)'],
-  ['Score', '8 (medium)'],
+  ['Severity', '8'],
+  ['Probability', '2 (one-off event: one unlikely thing)'],
+  ['Score', '16/100 (medium)'],
   ['Treatment', 'accept'],
   ['How addressed or why left', 'a second copy costs more than the budget'],
   ['Decided', 'AB-1'],
@@ -142,7 +143,7 @@ test('a register with a full entry and its marker passes', () => {
 });
 
 const entryFailures = [
-  ['a missing field', (r) => set(r, 'Severity', '4', ''), 'missing Severity'],
+  ['a missing field', (r) => set(r, 'Severity', '8', ''), 'missing Severity'],
   [
     'columns out of order',
     (r) =>
@@ -181,7 +182,11 @@ const entryFailures = [
   [
     'a row after a blank line with its id in backticks',
     (r) =>
-      write(r, REGISTER, `${GOOD}\n| \`RISK-001\` | Another | 8 (medium) |\n`),
+      write(
+        r,
+        REGISTER,
+        `${GOOD}\n| \`RISK-001\` | Another | 16/100 (medium) |\n`,
+      ),
     'this risk is outside the table',
   ],
   [
@@ -216,13 +221,40 @@ const entryFailures = [
   ],
   [
     'a severity out of range',
-    (r) => set(r, 'Severity', '4', '6'),
-    'Severity "6"',
+    (r) => set(r, 'Severity', '8', '11'),
+    'Severity "11"',
+  ],
+  ['a severity of 0', (r) => set(r, 'Severity', '8', '0'), 'Severity "0"'],
+  [
+    'a score on the old scale',
+    (r) => set(r, 'Score', '16/100 (medium)', '16 (high)'),
+    'Score must be',
+  ],
+  [
+    'a probability of 0',
+    (r) =>
+      set(
+        r,
+        'Probability',
+        '2 (one-off event: one unlikely thing)',
+        '0 (one-off event: one unlikely thing)',
+      ),
+    'Probability must be',
+  ],
+  [
+    'a probability above 10',
+    (r) =>
+      set(
+        r,
+        'Probability',
+        '2 (one-off event: one unlikely thing)',
+        '11 (one-off event: one unlikely thing)',
+      ),
+    'Probability must be',
   ],
   [
     'a probability without its reading',
-    (r) =>
-      set(r, 'Probability', '2 (one-off event: 1% to 10% in 12 months)', '2'),
+    (r) => set(r, 'Probability', '2 (one-off event: one unlikely thing)', '2'),
     'Probability must be',
   ],
   [
@@ -231,19 +263,19 @@ const entryFailures = [
       set(
         r,
         'Probability',
-        '2 (one-off event: 1% to 10% in 12 months)',
+        '2 (one-off event: one unlikely thing)',
         '2 (gut feeling: rare)',
       ),
     'Probability must be',
   ],
   [
     'a score that is not the product',
-    (r) => set(r, 'Score', '8 (medium)', '9 (medium)'),
+    (r) => set(r, 'Score', '16/100 (medium)', '17/100 (medium)'),
     'is not Severity × Probability',
   ],
   [
     'a score in the wrong band',
-    (r) => set(r, 'Score', '8 (medium)', '8 (high)'),
+    (r) => set(r, 'Score', '16/100 (medium)', '16/100 (high)'),
     'in the band "medium"',
   ],
   [
@@ -438,13 +470,30 @@ const scored = (id, severity, probability, extra = []) =>
           : k === 'Score'
             ? [
                 k,
-                `${severity * probability} (${severity * probability >= 10 ? 'high' : severity * probability >= 5 ? 'medium' : 'low'})`,
+                `${severity * probability}/100 (${band(severity * probability)})`,
               ]
             : k === 'Links'
               ? [k, 'REQ-BRW-001, AB-1']
               : [k, v],
     ).concat(extra),
   );
+// Every edge between two bands, from the products two numbers from 1 to 10 can make.
+test('each score has its band', () => {
+  for (const [score, name] of [
+    [1, 'trivial'],
+    [5, 'trivial'],
+    [6, 'low'],
+    [14, 'low'],
+    [15, 'medium'],
+    [28, 'medium'],
+    [30, 'high'],
+    [56, 'high'],
+    [60, 'critical'],
+    [100, 'critical'],
+  ])
+    assert.equal(band(score), name, String(score));
+});
+
 const ordered = (...rows) => register('RISK-009', ...rows);
 
 test('a cell may hold an escaped bar, and wide column names count the same', () => {
@@ -479,9 +528,10 @@ test('entries sorted by score, equal scores by id, then security entries by id, 
     root,
     REGISTER,
     ordered(
+      scored('RISK-007', 10, 10),
       entry('RISK-001', 'One copy of the store', FULL),
-      scored('RISK-005', 2, 4),
-      scored('RISK-006', 4, 2),
+      scored('RISK-005', 4, 4),
+      scored('RISK-006', 8, 2),
       scored('RISK-003', 1, 1),
       entry('RISK-002', 'Security risk, details in project#12', SECURITY),
       entry(
@@ -503,11 +553,11 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
   const top = entry('RISK-001', 'One copy of the store', FULL);
   failsWith(
     run(scored('RISK-003', 1, 1), top),
-    'RISK-001 (score 8) is out of place; move it to just before RISK-003 (score 1)',
+    'RISK-001 (score 16) is out of place; move it to just before RISK-003 (score 1)',
   );
   failsWith(
-    run(top, scored('RISK-006', 4, 2), scored('RISK-005', 2, 4)),
-    'RISK-005 (score 8) is out of place; move it to just before RISK-006 (score 8)',
+    run(top, scored('RISK-006', 8, 2), scored('RISK-005', 4, 4)),
+    'RISK-005 (score 16) is out of place; move it to just before RISK-006 (score 16)',
   );
   const security = (id, ticket) =>
     entry(
@@ -521,7 +571,7 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
   );
   failsWith(
     run(security('RISK-002', 12), top),
-    'RISK-001 (score 8) is out of place; move it to just before RISK-002',
+    'RISK-001 (score 16) is out of place; move it to just before RISK-002',
   );
 });
 
@@ -658,7 +708,7 @@ test('two branches that take the same id conflict in git, however far apart thei
   };
   branch(
     'high',
-    scored('RISK-002', 4, 4).replace('Risk RISK-002', 'Disk fills up'),
+    scored('RISK-002', 8, 4).replace('Risk RISK-002', 'Disk fills up'),
     first,
   );
   branch('low', first, scored('RISK-002', 1, 1));

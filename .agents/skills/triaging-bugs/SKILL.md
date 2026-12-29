@@ -47,8 +47,8 @@ it is a bug, however small, and never an "assumption" or an "accepted limitation
      that check before your thread ends, while you still have the details.
    - A test that fails at random is a bug the first time it happens. "Passed on repeat" does not end it. What to
      do with the test itself is in the root `AGENTS.md`, "Tests".
-4. **Rate it** by the written meaning of each number in `docs/risks/register.md`, "Scales", not by feel. Models
-   tend to rate too high. Say who meets it, what they do to meet it, and what it costs them.
+4. **Rate it** by "Scales" in `docs/risks/register.md`, not by feel. Models tend to rate too high. Say who meets
+   it, what they do to meet it, and what it costs them.
 5. **Add the label `before real stories`** when it could do serious harm, even if that is unlikely: words or data
    lost, private words seen by others, people misled about money, a law broken, or the site down for hours. Only
    the owner takes it off an unfixed bug. The ticket still joins the "Bugs" EPIC.
@@ -101,21 +101,21 @@ A bug many people meet, with little harm:
 
 > **Who it affects:** anyone on a phone who opens Themes from the menu, about 1 visit in 5. The first tap closes the menu and nothing opens, so they tap again.
 > **How to repeat it:** at 390 px wide, open the menu and tap "Themes" once.
-> **Severity:** 2 × probability 4 = 8, Medium
+> **Severity:** 3 × probability 7 = 21/100, Medium (per person: about 1 visit in 5, an estimate)
 > **Before real stories:** no
 
 A test that failed once:
 
 > **Who it affects:** developers. Nobody using the site. A merge waits about 10 minutes for a second run.
 > **How to repeat it:** not reproduced yet. Check: run the test 50 times with `--repeat-each=50` on the tablet screen.
-> **Severity:** 1 × probability 2 = 2, Low
+> **Severity:** 1 × probability 4 = 4/100, Trivial (per person: about 1 test run in 200)
 > **Before real stories:** no
 
 A suspicion that could do serious harm:
 
 > **Who it affects:** someone who saves a story in two tabs within the same second. The older words may replace the newer ones, and they are not told.
 > **How to repeat it:** not reproduced yet. Check: save from two sessions at once against the real database and read back the text.
-> **Severity:** 4 × probability 1 = 4, Low
+> **Severity:** 7 × probability 1 = 7/100, Low (per person: two saves in the same second, an estimate)
 > **Before real stories:** yes, words could be lost
 
 ## Check
