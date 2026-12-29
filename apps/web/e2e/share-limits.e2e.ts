@@ -184,8 +184,8 @@ test.describe('behaviour', () => {
     // The stories they may send are counted as anyone's.
     await expect(box).toContainText('left to send for review this week.');
     await page.getByRole('button', { name: 'Share my video' }).click();
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await page.getByLabel('Title').fill('My video');
+    await fromPrepare(page);
+    await giveTitle(page, 'My video');
     const path = info.outputPath('clip.mp4');
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
     await page.getByLabel('Choose a file').setInputFiles(path);

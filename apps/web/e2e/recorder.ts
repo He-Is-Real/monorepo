@@ -126,7 +126,7 @@ export async function fromPrepare(page: Page, format: MediaFormat = 'Video') {
   await step(page, 'Give your story a title');
 }
 
-/** On the Title step: a title, then Continue to the upload step (the story is saved by then). */
+/** On the Title step: a title, then Continue to the upload step. */
 export async function giveTitle(
   page: Page,
   title: string,
