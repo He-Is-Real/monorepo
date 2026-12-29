@@ -13,6 +13,7 @@ import {
   expectTarget,
   shots,
 } from './helpers';
+import { fromPrepare, giveTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // The person's own preview and the share flow's clickable steps (M3 plan PR 2, part 1b; Joel,
@@ -199,7 +200,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     const player = page.locator('[data-own-player] iframe');
     await expect(player).toHaveAttribute('title', 'Video: My video');
@@ -226,7 +227,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     const attached = page.locator('[data-attached]');
     await expect(attached).toHaveText('Video attached');
@@ -267,7 +268,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     const notAttached = page.locator('[data-not-attached]');
     await expect(notAttached).toContainText(
@@ -299,7 +300,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     await expect(page.locator('[data-media-status="video"]')).toHaveText(
       'Uploaded. Its preview will be ready later.',
@@ -328,7 +329,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your audio file');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     await expect(page.locator('[data-media-status="audio"]')).toHaveText(
       'Uploaded. Its preview will be ready later.',
@@ -437,7 +438,7 @@ test.describe('behaviour', () => {
     await page.goto(SHARE);
     // Nothing started: the later steps don't open yet.
     await shown(page, 'How would you like to share?');
-    await stepButton(page, /^4\. Details/).click();
+    await stepButton(page, /^\d\. Details/).click();
     await shown(page, 'How would you like to share?');
     await expect(stepButton(page, /^1\. Choose/)).toHaveAttribute(
       'aria-current',
@@ -447,7 +448,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Write my story' }).click();
     await step(page, 'Prepare your story');
     // Forward past an empty Write step: it stops there, with Write's own message.
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Write your story');
     await expect(page.getByText('Give your story a title.')).toBeVisible();
     await expect(page.getByText('Write your story here.')).toBeVisible();
@@ -455,12 +456,12 @@ test.describe('behaviour', () => {
     await page.getByLabel('Title').fill('Found');
     await page.getByLabel('Your story').fill(TEXT);
     // Keyboard: the step is a button like any other.
-    await stepButton(page, /^5\. Review/).focus();
+    await stepButton(page, /^\d\. Review/).focus();
     await page.keyboard.press('Enter');
     // Details has no theme yet: it stops there and says the rule.
     await step(page, 'Add some details');
     await expect(alert(page, 'Choose 1–5 themes.')).toBeVisible();
-    await expect(stepButton(page, /^4\. Details/)).toHaveAttribute(
+    await expect(stepButton(page, /^\d\. Details/)).toHaveAttribute(
       'aria-current',
       'step',
     );
@@ -469,10 +470,10 @@ test.describe('behaviour', () => {
     await stepButton(page, /^3\. Write/).click();
     await step(page, 'Write your story');
     await expect(page.getByLabel('Your story')).toHaveValue(TEXT);
-    await stepButton(page, /^4\. Details/).click();
+    await stepButton(page, /^\d\. Details/).click();
     await step(page, 'Add some details');
     await page.getByText('Healing', { exact: true }).click();
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     await expect(page.locator('#review-title')).toHaveText('Found');
     await stepButton(page, /^2\. Prepare/).click();
@@ -491,9 +492,8 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my video' }).click();
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await step(page, 'Upload your video');
-    await page.getByLabel('Title').fill('My video');
+    await fromPrepare(page);
+    await giveTitle(page, 'My video');
     await me.tus({ hold: true });
     const path = info.outputPath('clip.mp4');
     writeFileSync(path, Buffer.alloc(256 * 1024, 7));
@@ -502,7 +502,7 @@ test.describe('behaviour', () => {
 
     // No question: the step changes and the upload's progress goes with it.
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await step(page, 'Prepare your story');
+    await step(page, 'Give your story a title');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     // No message either (the page's empty announcer region aside).
@@ -511,12 +511,12 @@ test.describe('behaviour', () => {
     );
 
     // Forward stops at the upload step until the file is chosen again.
-    await stepButton(page, /^4\. Details/).click();
+    await stepButton(page, /^\d\. Details/).click();
     await step(page, 'Upload your video');
     await expect(
       alert(page, 'Your video hasn’t finished uploading.'),
     ).toBeVisible();
-    await expect(stepButton(page, /^3\. Upload/)).toHaveAttribute(
+    await expect(stepButton(page, /^4\. Upload/)).toHaveAttribute(
       'aria-current',
       'step',
     );
@@ -527,7 +527,7 @@ test.describe('behaviour', () => {
   for (const format of ['written', 'audio'] as const) {
     const write =
       format === 'written' ? 'Write your story' : 'Upload your audio file';
-    const label = format === 'written' ? /^3\. Write/ : /^3\. Upload/;
+    const label = format === 'written' ? /^3\. Write/ : /^4\. Upload/;
     test(`going back and then forward past ${format === 'written' ? 'Write' : 'Upload'} stops there while the story’s picture hasn’t finished uploading (REQ-SHR-055)`, async ({
       page,
       request,
@@ -557,13 +557,13 @@ test.describe('behaviour', () => {
       await page.goto(`${SHARE}?draft=p1`);
       await shown(page, write);
       await expect(page.getByText('didn’t finish uploading')).toBeVisible();
-      await stepButton(page, /^4\. Details/).click();
+      await stepButton(page, /^\d\. Details/).click();
       await expect(alert(page, 'hasn’t been added yet')).toBeVisible();
 
       await stepButton(page, /^2\. Prepare/).click();
       await step(page, 'Prepare your story');
       // Forward from Prepare: the story still has that picture, so it stops at its step.
-      await stepButton(page, /^5\. Review/).click();
+      await stepButton(page, /^\d\. Review/).click();
       await step(page, write);
       await expect(page.getByText('didn’t finish uploading')).toBeVisible();
       await expect(stepButton(page, label)).toHaveAttribute(
@@ -607,7 +607,7 @@ test.describe('behaviour', () => {
         return route.fallback();
       },
     );
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await reading;
     // Meanwhile: on to Write and back to Prepare again.
     await page.getByRole('button', { name: 'Start writing' }).click();
@@ -654,7 +654,7 @@ test.describe('behaviour', () => {
     await page.getByLabel('Title').fill('Found');
     await stepButton(page, /^2\. Prepare/).click();
     await step(page, 'Prepare your story');
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
   });
 
@@ -677,8 +677,13 @@ test.describe('behaviour', () => {
       await held;
       return route.fallback();
     });
-    await page.getByLabel('Title').fill('My video, again');
-    await stepButton(page, /^4\. Details/).click();
+    await stepButton(page, /^\d\. Details/).click();
+    await step(page, 'Add some details');
+    await page.getByLabel('Your first name').fill('Anna');
+    await stepButton(page, /^4\. Upload/).click();
+    await step(page, 'Upload your video');
+    await hasItsFile(page);
+    await stepButton(page, /^\d\. Details/).click();
     await saving;
 
     // While it saves, the person chooses another video: it starts, so Upload isn't complete.
@@ -725,7 +730,7 @@ test.describe('behaviour', () => {
     await creating;
     // A change while it's created needs a second save, after the draft has its id.
     await page.getByLabel('Title').fill('Found again');
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     release();
 
     // The draft now has its id: the click still counts, and stops at Details for its theme.
@@ -741,7 +746,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     // The submission reaches api-user and goes through; its answer never arrives (that once).
     await page.route(
@@ -773,7 +778,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     // The browser gives up on the submission while api-user is still working on it: it hasn't
     // committed yet, so the story still reads as a draft.
@@ -822,7 +827,7 @@ test.describe('behaviour', () => {
     await page.goto(`${SHARE}?draft=v1`);
     await shown(page, 'Upload your video');
     await hasItsFile(page);
-    await stepButton(page, /^5\. Review/).click();
+    await stepButton(page, /^\d\. Review/).click();
     await step(page, 'Review and submit');
     // The story is submitted another way (another key, as from another tab); this tab's own
     // submission never reaches api-user, so sending it again is refused as stale (412).

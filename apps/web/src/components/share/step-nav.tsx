@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from '@heisreal/web-ui';
 import { ourSideProblem } from '@/components/errors/problem';
 import type { ShareApi, StoryFormat, StoryPicture } from './share-api';
@@ -40,6 +40,14 @@ export function useStepNav() {
   const live = useRef<Live | null>(null);
   /** Counts the steps chosen at the top: a newer choice drops an older one still waiting. */
   const chosen = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Each step's heading takes focus, so keyboard and screen-reader users start at its top.
+  useEffect(() => {
+    if (!moved.current) return;
+    heading.current?.focus();
+    heading.current?.scrollIntoView({ block: 'start' });
+  }, [step]);
 
   const go = useCallback((next: Step) => {
     // Any step change (Continue, Back, a step at the top) drops a step chosen at the top that is
@@ -64,15 +72,21 @@ export function useStepNav() {
     checksFor,
     live,
     chosen,
+    heading,
   };
 }
 
 export type StepNavState = ReturnType<typeof useStepNav>;
 
-/** The steps shown, in order: the consent step only when it's asked for. */
-export function stepOrder(askConsent: boolean) {
+/**
+ * The steps shown, in order: the consent step only when it's asked for, the Title step only for a
+ * video or audio story.
+ */
+export function stepOrder(askConsent: boolean, format: StoryFormat) {
   const steps = (Object.keys(STEP_LABELS) as ShownStep[]).filter(
-    (s) => s !== 'consent' || askConsent,
+    (s) =>
+      (s !== 'consent' || askConsent) &&
+      (s !== 'title' || format !== 'written'),
   );
   const at = (s: Step) => steps.indexOf(s as ShownStep);
   const after = (s: Step): Step => steps[at(s) + 1] ?? 'done';
@@ -159,7 +173,8 @@ async function savePassed(
   picture: PictureGate,
 ): Promise<boolean> {
   if (passed.includes('write')) return picture.ready(draft.flush);
-  if (passed.includes('details')) return draft.flush();
+  if (passed.includes('title') || passed.includes('details'))
+    return draft.flush();
   return true;
 }
 

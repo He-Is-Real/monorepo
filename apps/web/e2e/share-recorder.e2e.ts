@@ -24,25 +24,35 @@ import {
 
 test.use(FAKE_MEDIA);
 
-/** One story's own address at api-user: where its title is saved. */
-const STORY = /\/v1\/stories\/[^/]+$/;
-
 /**
- * A new title our server doesn't take, so the story can't be saved and nothing of it can be sent:
- * from here until `page.unroute(STORY)`.
+ * The page's upload requests: each link given runs out within the minutes a resume renews it in,
+ * so carrying on asks again; after `refuse(true)` they fail on our side, until `refuse(false)`.
  */
-async function titleNotSaved(page: Page) {
-  await page.route(STORY, (route) =>
-    route.request().method() === 'PATCH' ? route.abort() : route.fallback(),
-  );
-  await page.getByLabel('Title').fill('Recorded in the page, not saved');
+async function uploadRequests(page: Page) {
+  let refused = false;
+  await page.route(/\/v1\/stories\/[^/]+\/upload-url$/, async (route) => {
+    if (refused)
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Internal Server Error',
+          status: 500,
+        }),
+      });
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    json.expiresAt = new Date(Date.now() + 60_000).toISOString();
+    return route.fulfill({ response, json });
+  });
+  return { refuse: (on: boolean) => void (refused = on) };
 }
 
-/** Why a file isn't sent while the story can't be saved. */
+/** Why a file isn't sent while its upload request fails. */
 const notSent = (page: Page) =>
-  page
-    .getByRole('alert')
-    .filter({ hasText: 'couldn’t be saved yet, so the upload can’t start' });
+  page.getByRole('alert').filter({ hasText: 'Please try again' });
 
 test('the recorder fits the screen from the way in to the review, with 44 px targets', async ({
   page,
@@ -354,7 +364,7 @@ test.describe('behaviour', () => {
     // Back, then Leave: the step before.
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialog.getByRole('button', { name: 'Leave' }).click();
-    await step(page, 'Prepare your story');
+    await step(page, 'Give your story a title');
   });
 
   test('a recording whose upload can’t start stays at its review with the reason, still asked about before leaving, and “Use and upload this file” again sends it (REQ-SHR-145, REQ-SHR-152)', async ({
@@ -369,15 +379,7 @@ test.describe('behaviour', () => {
     const review = recorderScreen(page, 'review');
     await expect(review).toBeVisible();
     const use = page.getByRole('button', { name: 'Use and upload this file' });
-    // No title: the story can't be saved, so nothing can be sent yet.
-    await page.getByLabel('Title').fill('');
-    await use.click();
-    await expect(
-      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
-    ).toBeVisible();
-    await expect(review).toBeVisible();
     // api-user refuses the upload request (a fault on our side).
-    await page.getByLabel('Title').fill('Recorded in the page');
     const uploadUrl = /\/v1\/stories\/[^/]+\/upload-url$/;
     await page.route(uploadUrl, (route) =>
       route.fulfill({
@@ -491,12 +493,6 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(recorderScreen(page, 'review')).toBeVisible();
     await expect(next).toBeDisabled();
-    // Enter in the title doesn't go on either.
-    await page.getByLabel('Title').press('Enter');
-    await expect(recorderScreen(page, 'review')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Add some details' }),
-    ).toHaveCount(0);
 
     // Use and upload this file, with the upload held part way: still greyed out.
     await me.tus({ hold: true });
@@ -526,6 +522,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await imitate(page);
+    const links = await uploadRequests(page);
     await toUpload(page);
     await startRecording(page);
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -539,8 +536,8 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Pause' }).click();
     await expect(phase).toHaveAttribute('data-upload-phase', 'paused');
 
-    // Resume can't save the story, so the upload can't carry on yet.
-    await titleNotSaved(page);
+    // Resume needs a new link and can't have one, so the upload can't carry on yet.
+    links.refuse(true);
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(notSent(page)).toBeVisible();
     await expect(phase).toHaveAttribute('data-upload-phase', 'idle');
@@ -562,7 +559,7 @@ test.describe('behaviour', () => {
     await expect(dialog).toBeHidden();
     await expect(next).toBeDisabled();
 
-    // Try again before the story can be saved is refused the same way, and stays held.
+    // Try again before a link can be had is refused the same way, and stays held.
     const again = page.getByRole('button', { name: 'Try again', exact: true });
     // Marked, so the message seen next is this try's own and not the one Resume left.
     await notSent(page).evaluate((el) => el.setAttribute('data-earlier', ''));
@@ -571,17 +568,8 @@ test.describe('behaviour', () => {
     await expect(notSent(page)).toBeVisible();
     await expect(next).toBeDisabled();
 
-    // With no title, Try again says it needs one, and the recording is still held.
-    await page.getByLabel('Title').fill('');
-    await again.click();
-    await expect(
-      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
-    ).toBeVisible();
-    await expect(next).toBeDisabled();
-
-    // Once it can be saved, Try again carries the same recording on to the end.
-    await page.unroute(STORY);
-    await page.getByLabel('Title').fill('Recorded in the page');
+    // Once a link can be had, Try again carries the same recording on to the end.
+    links.refuse(false);
     await me.tus({ hold: false });
     await again.click();
     await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
@@ -601,6 +589,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await imitate(page);
+    const links = await uploadRequests(page);
     await toUpload(page);
     await startRecording(page);
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -609,7 +598,7 @@ test.describe('behaviour', () => {
       .getByRole('button', { name: 'Use and upload this file' })
       .click();
     await page.getByRole('button', { name: 'Pause' }).click();
-    await titleNotSaved(page);
+    links.refuse(true);
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(
       page.getByRole('button', { name: 'Try again', exact: true }),
@@ -631,6 +620,7 @@ test.describe('behaviour', () => {
   }, info) => {
     const me = await person(page, request);
     await imitate(page);
+    const links = await uploadRequests(page);
     await toUpload(page);
     await startRecording(page);
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -641,8 +631,8 @@ test.describe('behaviour', () => {
     const next = page.getByRole('button', { name: 'Continue', exact: true });
     await expect(next).toBeEnabled();
 
-    // The story can't be saved: another file can't be sent, so the panel is left idle.
-    await titleNotSaved(page);
+    // The upload requests fail: another file can't be sent, so the panel is left idle.
+    links.refuse(true);
     const path = info.outputPath('chosen.mp4');
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
     await page.getByLabel('Choose another file').setInputFiles(path);
@@ -657,13 +647,12 @@ test.describe('behaviour', () => {
     await expect(
       page.getByRole('button', { name: 'Try again', exact: true }),
     ).toHaveCount(0);
-    await page.unroute(STORY);
-    await page.getByLabel('Title').fill('Recorded in the page');
+    links.refuse(false);
     const { requests, videos } = await me.uploads();
     expect(requests).toBe(1);
     expect(videos).toMatchObject([{ done: true }]);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await step(page, 'Prepare your story');
+    await step(page, 'Give your story a title');
     await expect(
       page.getByRole('dialog', { name: 'Leave without your recording?' }),
     ).toHaveCount(0);
@@ -735,10 +724,11 @@ test.describe('behaviour', () => {
     expect(videos[0].received).toBe(videos[0].length);
   });
 
-  /** A recording held after its resume was refused (no save), then another file refused too. */
+  /** A recording held after its resume was refused, then another file refused too. */
   async function heldThenReplacementRefused(
     page: Page,
     me: Awaited<ReturnType<typeof person>>,
+    links: Awaited<ReturnType<typeof uploadRequests>>,
     path: string,
   ) {
     await startRecording(page);
@@ -748,13 +738,13 @@ test.describe('behaviour', () => {
       .getByRole('button', { name: 'Use and upload this file' })
       .click();
     await page.getByRole('button', { name: 'Pause' }).click();
-    await titleNotSaved(page);
+    links.refuse(true);
     await page.getByRole('button', { name: 'Resume' }).click();
     const held = page.getByText(
       'Your recording hasn’t finished uploading, and it’s only on this device until it has.',
     );
     await expect(held).toBeVisible();
-    // Another file, with the story still not saved: refused before anything is sent.
+    // Another file, with the requests still failing: refused before anything is sent.
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
     await page.getByLabel('Choose a file').setInputFiles(path);
     await expect(notSent(page)).toBeVisible();
@@ -782,20 +772,22 @@ test.describe('behaviour', () => {
   }, info) => {
     const me = await person(page, request);
     await imitate(page);
+    const links = await uploadRequests(page);
     await toUpload(page);
     const next = await heldThenReplacementRefused(
       page,
       me,
+      links,
       info.outputPath('chosen.mp4'),
     );
-    await page.unroute(STORY);
-    await page.getByLabel('Title').fill('Recorded in the page');
+    links.refuse(false);
     await me.tus({ hold: false });
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
     await expect(next).toBeEnabled();
     const { requests, videos } = await me.uploads();
-    expect(requests).toBe(1);
+    // The second is a new link for the same video.
+    expect(requests).toBe(2);
     expect(videos).toHaveLength(1);
     expect(videos[0]).toMatchObject({ done: true });
     expect(videos[0].received).toBe(videos[0].length);
@@ -807,10 +799,12 @@ test.describe('behaviour', () => {
   }, info) => {
     const me = await person(page, request);
     await imitate(page);
+    const links = await uploadRequests(page);
     await toUpload(page);
     const next = await heldThenReplacementRefused(
       page,
       me,
+      links,
       info.outputPath('chosen.mp4'),
     );
     await page.getByRole('button', { name: 'Cancel upload' }).click();
@@ -1194,7 +1188,7 @@ test.describe('the phone’s full-screen recorder', () => {
     await person(page, request);
     await imitate(page);
     await toUpload(page);
-    // The next save answers "restarting": the notice shows, with its reference and Copy.
+    // The next upload request answers "restarting": the notice shows, with its reference and Copy.
     let restarting = true;
     await page.route(`${STUB_USER_URL}/**`, async (route) => {
       const method = route.request().method();
@@ -1218,7 +1212,11 @@ test.describe('the phone’s full-screen recorder', () => {
         }),
       });
     });
-    await page.getByLabel('Title').fill('Recorded in the page, again');
+    await page.getByLabel('Choose a file').setInputFiles({
+      name: 'clip.mp4',
+      mimeType: 'video/mp4',
+      buffer: Buffer.alloc(1024, 7),
+    });
     const notice = page.locator('[data-restarting-notice]');
     await expect(notice).toContainText('Our compute is currently restarting');
     await page.getByRole('button', { name: 'Record now' }).click();

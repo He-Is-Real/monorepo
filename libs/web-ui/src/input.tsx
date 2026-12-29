@@ -11,20 +11,27 @@ export type InputProps = Omit<React.ComponentProps<'input'>, 'size'> & {
    * everywhere people type.
    */
   size?: FieldSize;
+  /** Glows teal before it is focused: the one box the page waits for (the share page's title). */
+  glow?: boolean;
 };
 
 /**
  * The site's text box. Inside a `Field` it takes the field's id, hint and error wiring
  * (`aria-describedby`, `aria-invalid`). Pass layout classes only (width, flex).
  */
-export function Input({ className, size = 'compact', ...props }: InputProps) {
+export function Input({
+  className,
+  size = 'compact',
+  glow,
+  ...props
+}: InputProps) {
   const control = useFieldControl(props);
   return (
     <input
       data-slot="input"
       {...props}
       {...control}
-      className={cn(fieldVariants({ size }), className)}
+      className={cn(fieldVariants({ size, glow }), className)}
     />
   );
 }

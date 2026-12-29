@@ -22,25 +22,27 @@ export function writeProblems(fields: {
   return p;
 }
 
-export interface MediaProblems {
-  title?: string;
-  problem?: string;
-}
+/** The Title step's (a video or audio story). */
+export const titleProblem = (title: string): string | null =>
+  title.trim() ? null : 'Give your story a title.';
 
-export function mediaProblems(
+/** The title went while the upload step was open (emptied in another tab, then Reload). */
+export const TITLE_GONE =
+  'Your story has no title. Give it one on the Title step first.';
+
+/** The upload step's. */
+export function mediaProblem(
   title: string,
   format: 'video' | 'audio',
   file: FileState,
-): MediaProblems {
+): string | null {
   const noun = NOUN[format];
-  if (!title.trim()) return { title: 'Give your story a title.' };
-  if (file === 'none') return { problem: `Choose your ${noun} to upload.` };
+  if (!title.trim()) return TITLE_GONE;
+  if (file === 'none') return `Choose your ${noun} to upload.`;
   if (file === 'unfinished') {
-    return {
-      problem: `Your ${noun} hasn’t finished uploading. Wait for it to finish, or pause it and come back later: your story is saved.`,
-    };
+    return `Your ${noun} hasn’t finished uploading. Wait for it to finish, or pause it and come back later: your story is saved.`;
   }
-  return {};
+  return null;
 }
 
 /** The rule submitting checks (themes plan v3), said before the review step. */
@@ -74,15 +76,14 @@ export interface StoryProgress {
 export function stepComplete(s: Step, p: StoryProgress): boolean {
   if (s === 'choose') return p.started;
   if (s === 'consent') return p.consented;
+  if (s === 'title') return !titleProblem(p.fields.title);
   if (s === 'write') {
     return p.format === 'written'
       ? isEmpty(writeProblems(p.fields)) && !p.picturePending()
-      : isEmpty(
-          mediaProblems(
-            p.fields.title,
-            p.format === 'audio' ? 'audio' : 'video',
-            p.file,
-          ),
+      : !mediaProblem(
+          p.fields.title,
+          p.format === 'audio' ? 'audio' : 'video',
+          p.file,
         ) && !p.picturePending();
   }
   if (s === 'details')

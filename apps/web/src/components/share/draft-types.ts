@@ -127,6 +127,8 @@ export interface Draft extends SavesByItself {
   setVersion: (version: number) => void;
   /** The draft's id and version now (after a save), not as of the last render. */
   current: () => { draftId: string | null; version: number | null };
+  /** A video or audio story without a title, now (after a load), not as of the last render. */
+  needsTitle: () => boolean;
   /**
    * The draft open now, for async work starting now (draft-token.ts): after each await, the work
    * asks `isCurrent` before it changes anything the page shows.

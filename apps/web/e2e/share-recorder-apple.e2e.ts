@@ -10,7 +10,6 @@ import {
   person,
   recorderScreen,
   startRecording,
-  step,
   timer,
   toUpload,
 } from './recorder';
@@ -316,16 +315,10 @@ test('permission refused again after a reload shows the camera-blocked screen; a
     (window as unknown as { __gumError: string }).__gumError =
       'NotAllowedError';
   });
-  // The share page starts again at Choose: a second story, consent already given.
-  await page
-    .locator('label')
-    .filter({ hasText: 'Upload a video file' })
-    .click();
-  await page.getByRole('button', { name: 'Share my video' }).click();
-  await step(page, 'Prepare your story');
-  await page.getByRole('button', { name: 'Upload my video' }).click();
-  await step(page, 'Upload your video');
-  await page.getByLabel('Title').fill('Recorded after a reload');
+  // The draft its title made is carried on at the upload step.
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Upload your video' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Record now' }).click();
   await page.getByRole('button', { name: 'Turn on camera' }).click();
   const blocked = recorderScreen(page, 'blocked');

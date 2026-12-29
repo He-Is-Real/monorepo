@@ -92,7 +92,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
 }
 
 /**
- * No word in a tag, a status badge or a table heading is split across lines, measured from each
+ * No word in a tag, a status badge, a table heading or the share page's steps is split across lines, measured from each
  * word's own line boxes. A word may break only when it is wider than its room: an equal share of its
  * table's width, or else its list, paragraph or card. (A narrow column is no excuse: the column is
  * what goes wrong.) A hyphen or slash is a fair place to break.
@@ -103,7 +103,7 @@ export async function expectWholeWords(page: Page, where: string) {
     const split: string[] = [];
     let words = 0;
     const labels = document.querySelectorAll(
-      'main [data-slot=tag], main [data-slot=status-badge], main th',
+      'main [data-slot=tag], main [data-slot=status-badge], main th, main nav[aria-label=Steps] button',
     );
     for (const label of Array.from(labels)) {
       if (label.getClientRects().length === 0) continue; // not displayed
@@ -112,7 +112,7 @@ export async function expectWholeWords(page: Page, where: string) {
       const room =
         table && inTable && getComputedStyle(inTable).display === 'table-cell'
           ? table.clientWidth / (inTable.parentElement?.children.length ?? 1)
-          : (label.parentElement?.closest('ul, p, dd, td, article')
+          : (label.parentElement?.closest('ul, ol, p, dd, td, article')
               ?.clientWidth ?? 0);
       const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
       for (let text = texts.nextNode(); text; text = texts.nextNode()) {

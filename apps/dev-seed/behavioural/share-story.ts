@@ -198,6 +198,7 @@ export async function startVideoStory(
   ).toBeVisible();
   await page.getByRole('button', { name: 'Upload my video' }).click();
   await page.getByLabel('Title').fill(title);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   const target = page.waitForResponse(
     (r) => r.url().startsWith(API_USER_URL) && r.url().endsWith('/upload-url'),
   );
