@@ -1,6 +1,7 @@
-# Adopts what Joel's "add a domain" in the Cloudflare dashboard made on 30 December 2026: the zone,
-# which the API token can't create (README, "Cloudflare"), and the records its scan found. Does
-# nothing once applied, so it can go in a later change.
+# Adopts the zone and records that already exist in Cloudflare. Joel added the zone in the dashboard on
+# 30 December 2026, because the API token can't create one (README, "Cloudflare"), and the records
+# were applied from this branch that day, then dropped from state so that no apply of main could
+# delete them before this merged. Does nothing once applied, so it can go in a later change.
 
 import {
   to = cloudflare_zone.domain
@@ -50,4 +51,19 @@ import {
 import {
   to = cloudflare_dns_record.google_site_verification
   id = "700fd12617ef5ce3f66b1da66496734b/d81152f051d9b85fef07de80e91bd367"
+}
+
+import {
+  to = cloudflare_dns_record.website["198.185.159.145"]
+  id = "700fd12617ef5ce3f66b1da66496734b/bf00a239f0b10c1fee0a9ead22174358"
+}
+
+import {
+  to = cloudflare_dns_record.website["198.185.159.144"]
+  id = "700fd12617ef5ce3f66b1da66496734b/1677492d1d3a9fe4bf0dddf4c74f882a"
+}
+
+import {
+  to = cloudflare_dns_record.website["198.49.23.144"]
+  id = "700fd12617ef5ce3f66b1da66496734b/4dc9c48db4ae16942618ab60b275ae24"
 }
