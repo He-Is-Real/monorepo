@@ -108,7 +108,8 @@ Every diagram of our tables and fields uses one format, on a decision page and w
 - When the owner decides, the decision is recorded in green with that question: the label "Decided", the date, the owner's exact words in quotes, and one sentence on what that means in practice.
 - A compacted answered line carries those four things itself. It replaces the expanded question and any separate box.
 - The label never contains a person's name.
-- An answer that asks something back is not a decision. The page answers it under the question, in plain words, with a revised recommendation, and the question stays open.
+- An answer that asks something back, or corrects the question, is not a decision. The question stays open and is rewritten in place: its text answers what the owner asked, its options are the current ones only, and its recommendation is revised. The owner's words are not quoted, no box says what was asked, and no line names an option or letter that is no longer offered ("old B", "the earlier A").
+  Why: the owner reads each question once, as it stands; a trail of earlier versions makes them re-read what they have already settled (owner, 30 December 2026).
 
 ## How to answer, and the footer
 
