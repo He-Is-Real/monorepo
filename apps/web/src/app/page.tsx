@@ -180,7 +180,7 @@ async function Home({ keep }: { keep: boolean }) {
           </Text>
           <div className="mt-10 flex flex-wrap justify-center gap-4 animate-in fade-in delay-500 duration-700 fill-mode-both">
             {/* The library's large buttons, in the hero's own colours: it is dark in
-                both themes. */}
+                both themes. Share's filling keeps the photo from showing through behind its words. */}
             {/* eslint-disable @heisreal/web-ui/no-text-look -- the hero's own button colours, dark in both themes (styling order, step 4) */}
             <Button
               asChild
@@ -195,7 +195,7 @@ async function Home({ keep }: { keep: boolean }) {
               size="lg"
               wrap
               variant="outline"
-              className="border-on-media/30 bg-transparent text-on-media hover:border-brand-bright hover:bg-on-media/5 hover:text-on-media dark:bg-transparent"
+              className="border-[1.5px] border-on-media/70 bg-hero/80 text-on-media hover:border-brand-bright hover:bg-hero hover:text-on-media dark:bg-hero/80 dark:hover:bg-hero"
             >
               <Link href={SHARE_HREF}>Share your story</Link>
             </Button>

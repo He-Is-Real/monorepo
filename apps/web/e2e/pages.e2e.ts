@@ -757,6 +757,39 @@ test.describe('story pages and failures the stub can stage', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('on Home’s photo, “Share your story” has a dark filling and a bright edge, in light and dark (REQ-BRW-094)', async ({
+    page,
+  }) => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/');
+      const look = await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Share your story' })
+        .evaluate((el) => {
+          // Any colour notation, as red, green, blue and opacity.
+          const rgba = (colour: string) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('no canvas');
+            context.fillStyle = colour;
+            context.fillRect(0, 0, 1, 1);
+            return [...context.getImageData(0, 0, 1, 1).data];
+          };
+          const css = getComputedStyle(el);
+          return {
+            filling: rgba(css.backgroundColor),
+            edge: rgba(css.borderTopColor),
+          };
+        });
+      expect(Math.max(...look.filling.slice(0, 3))).toBeLessThan(30);
+      expect(look.filling[3]).toBeGreaterThanOrEqual(0.79 * 255);
+      expect(Math.min(...look.edge.slice(0, 3))).toBeGreaterThan(250);
+      expect(look.edge[3]).toBeGreaterThanOrEqual(0.69 * 255);
+    }
+  });
+
   test('a story still shows when its related stories can’t load', async ({
     page,
   }) => {
