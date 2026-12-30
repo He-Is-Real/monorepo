@@ -96,7 +96,7 @@ sent anywhere else.
 - The header's bootstrap answer drives `src/components/consent/consent-prompts.tsx`, in the
   browser only: anyone who hasn't agreed to the latest terms of use (a new account, or the terms
   changed since) is sent to `/consent/terms?redirect_url=<this page>` (sign-in, the step itself,
-  `/privacy` and `/terms` stay open). Someone on an older testimony consent sees a banner under the
+  `/privacy`, `/terms` and `/testimony-consent` stay open). Someone on an older testimony consent sees a banner under the
   header leading to `/consent/testimony` (not on `/share`, which asks in the flow; someone who never
   agreed is asked before their first story). "Not now" lasts for the page load. A failed bootstrap
   blocks nothing.

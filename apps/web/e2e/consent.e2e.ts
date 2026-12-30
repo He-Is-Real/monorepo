@@ -554,6 +554,28 @@ test.describe('behaviour', () => {
     await expectNotFoundPage(page);
   });
 
+  test('someone who must agree to new terms can still read every version of the testimony consent (REQ-CON-045)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: 0 });
+    for (const [path, version] of [
+      ['/testimony-consent', '3'],
+      ['/testimony-consent/versions/1', '1'],
+    ] as const) {
+      // Whoever must agree is sent to the terms once this answer is in.
+      const account = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/v1/account' && r.ok(),
+      );
+      await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
+      await (await account).finished();
+      await expect(
+        page.getByRole('article', { name: 'Testimony consent' }),
+      ).toHaveAttribute('data-legal-version', version);
+      await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}${path}`);
+    }
+  });
+
   test('/admin/consent: edit, see the redline and preview, confirm, and save the next version (REQ-CON-029, REQ-CON-030)', async ({
     page,
     request,

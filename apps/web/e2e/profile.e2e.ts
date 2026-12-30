@@ -1001,7 +1001,7 @@ test.describe('behaviour', () => {
     await expect(text).toHaveAttribute('data-legal-version', '3');
   });
 
-  test('Your consent, before a first story: the testimony consent isn’t agreed to yet (REQ-PRO-049)', async ({
+  test('Your consent, before a first story: the testimony consent isn’t agreed to yet', async ({
     page,
     request,
   }) => {
