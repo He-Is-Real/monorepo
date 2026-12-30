@@ -327,6 +327,7 @@ test.describe('behaviour', () => {
     await expect(page.getByRole('main').getByRole('heading')).toHaveText([
       'My profile',
       'Your account',
+      'Stripe',
       'Your data',
       'Download my data',
       'Delete my account',
@@ -996,9 +997,12 @@ test.describe('behaviour', () => {
     await expect(card).toContainText('It withdraws your consent');
     // Nothing kept afterwards suggests consent: no "record of your consents" is promised.
     await expect(card).not.toContainText('record of the consents');
-    // A monthly gift is changed or stopped on Stripe's portal, linked here as on /donate.
+    // A monthly gift is changed or stopped on Stripe's portal, linked here as on /donate, under
+    // its own heading.
     await expect(
-      page.getByRole('link', { name: 'Change or stop your gift on Stripe' }),
+      page
+        .getByRole('region', { name: 'Stripe', exact: true })
+        .getByRole('link', { name: 'Change or stop your gift on Stripe' }),
     ).toHaveAttribute('href', STRIPE_E2E.donorPortalUrl);
   });
 

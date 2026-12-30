@@ -71,15 +71,22 @@ export default async function ProfilePage() {
                 by our sign-in provider, Clerk. Change them there.
               </Text>
               {manage}
-              {donorPortalUrl && (
-                <Text tone="quiet" className="mt-4">
-                  Give monthly?{' '}
-                  <TextLink href={donorPortalUrl} touch>
-                    Change or stop your gift on Stripe
-                  </TextLink>{' '}
-                  (Stripe emails you a sign-in link).
-                </Text>
-              )}
+            </Card>
+          </section>
+        )}
+        {donorPortalUrl && (
+          <section aria-labelledby="stripe" className="mb-12">
+            <Heading level={2} id="stripe" className="mb-5">
+              Stripe
+            </Heading>
+            <Card className="p-5 sm:p-6">
+              <Text tone="quiet">
+                Give monthly?{' '}
+                <TextLink href={donorPortalUrl} touch>
+                  Change or stop your gift on Stripe
+                </TextLink>{' '}
+                (Stripe emails you a sign-in link).
+              </Text>
             </Card>
           </section>
         )}
