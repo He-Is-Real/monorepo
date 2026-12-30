@@ -16,7 +16,7 @@ import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
 class NotKept extends Error {}
 
 /**
- * /privacy and /terms (plan 4e): the latest version from api-public-read, through the one saved
+ * /privacy, /terms and /testimony-consent (plan 4e): the latest version from api-public-read, through the one saved
  * read the header's privacy-notice banner shares (current-legal.ts), so a version an admin saves
  * shows within that row's time (page-cache.config.ts) on both. While the database restarts, the
  * restarting message with its countdown (REQ-ERR-020, REQ-ERR-031), never kept as the saved copy.
@@ -45,9 +45,10 @@ export async function CurrentDocument({
 const VERSION_PATH = {
   'privacy-notice': '/privacy/versions/[number]',
   'terms-of-use': '/terms/versions/[number]',
+  'testimony-consent': '/testimony-consent/versions/[number]',
 } as const;
 
-/** /privacy/versions/<n> and /terms/versions/<n> (from 0): one version, kept for ever. */
+/** /privacy/versions/<n>, and the same for the other two (from 0): one version, kept for ever. */
 export function DocumentVersion({
   document,
   number,

@@ -328,6 +328,9 @@ test.describe('behaviour', () => {
       'My profile',
       'Your account',
       'Stripe',
+      'Your consent',
+      'Testimony consent',
+      'Terms of use',
       'Your data',
       'Download my data',
       'Delete my account',
@@ -961,6 +964,54 @@ test.describe('behaviour', () => {
       'This story changed since the page loaded.',
     );
     expect(await me.stories()).toEqual([['c1', 'editing']]);
+  });
+
+  test('Your consent says which version of each text the person agreed to and when, with that version to read (REQ-PRO-048, REQ-CON-045)', async ({
+    page,
+    request,
+  }) => {
+    // An older version than the latest (3): what they agreed to, not what is in force.
+    await person(page, request, { testimony: 1 });
+    await page.goto(PROFILE);
+    const consent = page.getByRole('region', { name: 'Your consent' });
+    const testimony = consent.locator('[data-agreed="testimony-consent"]');
+    await expect(testimony).toContainText(
+      /You agreed to version 1 on \d{1,2} \w+ \d{4}\./,
+    );
+    await expect(consent.locator('[data-agreed="terms-of-use"]')).toContainText(
+      /You agreed to version 2 on \d{1,2} \w+ \d{4}\./,
+    );
+    await expect(
+      consent.getByRole('link', { name: 'Read version 2 of the terms of use' }),
+    ).toHaveAttribute('href', '/terms/versions/2');
+    // By role: the page before stays in the document, hidden, after a client-side navigation.
+    const text = page.getByRole('article', { name: 'Testimony consent' });
+    await testimony
+      .getByRole('link', { name: 'Read version 1 of the testimony consent' })
+      .click();
+    await expect(page).toHaveURL(/\/testimony-consent\/versions\/1$/);
+    await expect(text).toHaveAttribute('data-legal-version', '1');
+    await expect(page.getByRole('note')).toContainText(
+      'This is an earlier version',
+    );
+    await page
+      .getByRole('link', { name: /^Read the latest testimony consent/ })
+      .click();
+    await expect(page).toHaveURL(/\/testimony-consent$/);
+    await expect(text).toHaveAttribute('data-legal-version', '3');
+  });
+
+  test('Your consent, before a first story: the testimony consent isn’t agreed to yet (REQ-PRO-049)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {});
+    await page.goto(PROFILE);
+    const testimony = page.locator('[data-agreed="testimony-consent"]');
+    await expect(testimony).toContainText(
+      'You haven’t agreed to this yet. We’ll ask you before your first story.',
+    );
+    await expect(testimony.getByRole('link')).toHaveCount(0);
   });
 
   test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011, REQ-PRO-024, REQ-CON-022)', async ({
