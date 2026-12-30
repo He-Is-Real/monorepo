@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from './policy-watch';
 import {
+  accountButton,
+  openAccountMenu,
+  looksSignedIn,
   enlargeText,
   expectAllTargets,
   fontsLoaded,
@@ -62,10 +65,9 @@ for (const scheme of ['light', 'dark'] as const) {
     }, info) => {
       await page.goto(`${WEB_SIGNED_IN_URL}/`);
       // The design's compact control: avatar initial and first name; the full name is its
-      // accessible name and in the panel it opens.
-      const account = page.getByRole('button', {
-        name: `Account: ${SIGNED_IN_NAME}`,
-      });
+      // accessible name and in the panel it opens. On phones, the one menu button
+      // (phone-header.e2e.ts).
+      const account = accountButton(page);
       await expect(account).toBeVisible();
       // Before the checks, so a failing layout is on record too (on the 4 screenshot sizes).
       if (SCREENSHOT_DEVICES.includes(info.project.name))
@@ -79,8 +81,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectNoHorizontalOverflow(page);
       await expectAllTargets(page);
 
-      await account.click();
-      const panel = page.getByRole('dialog');
+      const panel = await openAccountMenu(page);
       await expect(panel).toContainText(`Signed in as ${SIGNED_IN_NAME}`);
       // Measured once the panel has finished opening: it zooms in from 95%, so mid-animation its
       // controls are briefly under 44 px.
@@ -90,6 +91,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectTarget(page, panel.getByRole('button', { name: 'Sign out' }));
       for (const name of ['My submissions', 'My profile'])
         await expectTarget(page, panel.getByRole('link', { name }));
+      await panel.evaluate((el) => el.scrollTo(0, 0));
       const box = await panel.boundingBox();
       const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
       expect(
@@ -99,7 +101,7 @@ for (const scheme of ['light', 'dark'] as const) {
         height + 0.5,
       );
       await page.keyboard.press('Escape');
-      await expect(panel).toHaveCount(0);
+      await expect(panel).toBeHidden();
       await expect(account).toBeFocused();
     });
 
@@ -107,12 +109,42 @@ for (const scheme of ['light', 'dark'] as const) {
       page,
     }) => {
       await page.goto('/');
-      await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+      const signIn = page.getByRole('link', { name: 'Sign in' });
+      await expect(signIn).toBeVisible();
       await expectActionsOnFirstRow(page);
+      // As wide as its words; in the two-row header it fills the account's room (144 px).
+      const width = page.viewportSize()?.width ?? 0;
+      const { width: wide = 0 } = (await signIn.boundingBox()) ?? {};
+      if (width >= 640 && width < 1280) expect(wide).toBeCloseTo(144, 0);
+      else expect(wide).toBeLessThan(100);
       await expectNoHorizontalOverflow(page);
     });
   });
 }
+
+// From 640 px (phones have it in their one menu, phone-header.e2e.ts).
+test('a link chosen in the account menu closes it, with focus back on its button (REQ-ACC-071)', async ({
+  page,
+}, info) => {
+  test.skip(
+    !['small-tablet-portrait', 'desktop-1280'].includes(info.project.name),
+    'one two-row header and one of one row; the test sets the first’s width',
+  );
+  if (info.project.name !== 'desktop-1280')
+    await page.setViewportSize({ width: 640, height: 960 });
+  await page.goto(`${WEB_SIGNED_IN_URL}/`);
+  for (const [name, path] of [
+    ['My submissions', '/my-submissions'],
+    ['My profile', '/account'],
+    ['My profile', '/account'], // the page already open
+  ]) {
+    const panel = await openAccountMenu(page);
+    await panel.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}${path}`);
+    await expect(panel).toHaveCount(0);
+    await expect(accountButton(page)).toBeFocused();
+  }
+});
 
 // From 640 px Share joins the first row, where there is least room for it: the actions fit beside
 // the logo from the first pixel, also with a computer's scrollbar taking 15 px of the window.
@@ -160,7 +192,7 @@ for (const [state, baseURL, resolved] of [
   [
     'signed in',
     WEB_SIGNED_IN_URL,
-    { role: 'button', name: `Account: ${SIGNED_IN_NAME}` },
+    { role: 'button', name: new RegExp(`ccount: ${SIGNED_IN_NAME}$`) },
   ],
 ] as const) {
   test(`${state}: Share and the theme toggle don't move when the account control resolves`, async ({
@@ -193,6 +225,10 @@ for (const [state, baseURL, resolved] of [
       baseURL: base,
       javaScriptEnabled: false,
     });
+    // The browser Clerk signed in holds its cookie (phone-header.e2e.ts has it without).
+    if (baseURL)
+      for (const context of [firstPaint, page.context()])
+        await looksSignedIn(context, baseURL);
     const before = await firstPaint.newPage();
     await before.goto(url);
     const placeholder = await positions(before);
@@ -279,7 +315,7 @@ for (const [state, baseURL, resolved] of [
   [
     'signed in',
     WEB_SIGNED_IN_URL,
-    { role: 'button', name: `Account: ${SIGNED_IN_NAME}` },
+    { role: 'button', name: new RegExp(`ccount: ${SIGNED_IN_NAME}$`) },
   ],
 ] as const) {
   test(`200% text, ${state}: every header control is on screen (REQ-LOOK-039)`, async ({
@@ -300,7 +336,10 @@ for (const [state, baseURL, resolved] of [
       theme: header.getByRole('button', { name: /theme/i }),
       account: header.getByRole(resolved.role, { name: resolved.name }),
       ...(width < 640
-        ? { menu: header.getByRole('button', { name: 'Menu' }) }
+        ? // Signed in, the menu button is the account's too.
+          baseURL
+          ? {}
+          : { menu: header.getByRole('button', { name: 'Menu' }) }
         : {
             share: header
               .locator('[data-header-actions]')

@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: `docs/db-permissions.md#people-schema-02-peoplesurql`
-Next id: REQ-ACC-070
+Next id: REQ-ACC-072
 
 ## Contents
 
@@ -30,6 +30,8 @@ Next id: REQ-ACC-070
 - **REQ-ACC-011** When a Signed-in person signs out, the system clears what the share page kept in the tab. [RQ-47]
 - **REQ-ACC-012** When an account is deleted, its sign-in account can never create an account again; signing up afresh with the same email makes a new, empty account. [D82]
 - **REQ-ACC-056** When the sign-in service says a person's sign-in is over, they are treated as signed out; when the sign-in service does not answer, they are asked to try again later. [DEC-T]
+- **REQ-ACC-070** Below 640 px, a Signed-in person's one menu holds, in order: whose account it is, My submissions, My profile, the site's links, "Admin" for staff, "Share your story" and Sign out. Signed out, it has no account part. [PH1]
+- **REQ-ACC-071** From 640 px, choosing a link in the account menu closes it, also for the page already open. [PH3]
 
 ## Roles
 

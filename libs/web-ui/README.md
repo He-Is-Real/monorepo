@@ -280,7 +280,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   icon or a control). `name` picks one: media (`play`, `pause`, `stop`, `record`, `microphone`,
   `camera`, `flip-camera`, `upload`), controls (`close`, `plus`, `minus`, `check`, `undo`,
   `arrow-left`, `chevron-left`/`-right`/`-up`/`-down`, `star`) and pictures beside words
-  (`document`, `globe`, `handshake`, `heart`, `graduation-cap`, `church`, `message`). One style: a 24-unit
+  (`document`, `sign-out`, `globe`, `handshake`, `heart`, `graduation-cap`, `church`, `message`). One style: a 24-unit
   grid, 2-unit round strokes in the current colour (`record` is a filled dot), 20 px unless the
   page passes a size class (`size-12`). `tone` colours it by meaning: `inherit` (default, the
   words' colour), `brand`, `quiet`, `faint`, `danger`, `media`. Always `aria-hidden`: the words

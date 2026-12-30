@@ -10,6 +10,7 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
+  accountButton,
   enlargeText,
   expectAllTargets,
   expectTarget,
@@ -2011,9 +2012,7 @@ test.describe('behaviour', () => {
       await page.clock.resume();
       // A page that may be read before agreeing: nobody is taken off it.
       await page.goto(`${WEB_SIGNED_IN_URL}/privacy`);
-      await expect(
-        page.getByRole('button', { name: /^Account:/ }),
-      ).toBeVisible();
+      await expect(accountButton(page)).toBeVisible();
       await nothingMore(page, saves, 1);
       await online(page);
       await nothingMore(page, saves, 1);
@@ -2061,9 +2060,7 @@ test.describe('behaviour', () => {
       const before = creates.sent;
       page.on('dialog', (d) => void d.accept());
       await page.goto(`${WEB_SIGNED_IN_URL}/about`);
-      await expect(
-        page.getByRole('button', { name: /^Account:/ }),
-      ).toBeVisible();
+      await expect(accountButton(page)).toBeVisible();
       await nothingMore(page, creates, before);
       await online(page);
       await nothingMore(page, creates, before);
@@ -2377,9 +2374,7 @@ test.describe('behaviour', () => {
       page.on('dialog', (d) => void d.accept());
       await page.clock.resume();
       await page.goto(`${WEB_SIGNED_IN_URL}/about`);
-      await expect(
-        page.getByRole('button', { name: /^Account:/ }),
-      ).toBeVisible();
+      await expect(accountButton(page)).toBeVisible();
       await nothingMore(page, saves, 1);
       await bodyIs(me, 'Theirs.');
     }
@@ -3404,7 +3399,7 @@ test.describe('behaviour', () => {
     const answerSaves = await savesUnanswered(page);
     await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
     await saysOffline(page);
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('link', { name: 'My submissions' }).click();
     await expect(page).toHaveURL(/\/my-submissions$/);
     // Listed, before anything changes it.
@@ -3658,7 +3653,7 @@ test.describe('behaviour', () => {
     await wrongly(page, '/v1/account', 'DELETE', { ok: true });
     // The account menu may still be open from the way here.
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('link', { name: 'My profile' }).click();
     await expect(page).toHaveURL(/\/account$/);
     const card = page.locator('[data-delete-account]');
@@ -3764,7 +3759,7 @@ test.describe('behaviour', () => {
       await stillKept();
 
       // Deleted from My submissions, which our server doesn't confirm.
-      await page.getByRole('button', { name: /^Account:/ }).click();
+      await accountButton(page).click();
       await page.getByRole('link', { name: 'My submissions' }).click();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete draft' }).click();
@@ -3821,7 +3816,7 @@ test.describe('behaviour', () => {
       asked = true;
       void d.dismiss();
     });
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('link', { name: 'My submissions' }).click();
     await expect(page).toHaveURL(/\/my-submissions$/);
     expect(asked).toBe(false);
@@ -3886,7 +3881,7 @@ test.describe('behaviour', () => {
     const notice = page.locator('[data-unsent]');
     await expect(notice).toBeVisible();
 
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('link', { name: 'My submissions' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete draft' }).click();

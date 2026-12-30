@@ -10,8 +10,14 @@ import {
   useState,
 } from 'react';
 import { isStaffPath, useStaffNavLinks } from '@/components/admin/admin-access';
+import {
+  ACCOUNT_LINKS,
+  Avatar,
+  type HeaderAccount,
+} from '@/components/auth/account-menu';
+import { useWidthChange } from '@/components/nav/width-change';
 import { SiteLink } from '@/components/nav/site-link';
-import { Button } from '@heisreal/web-ui';
+import { Button, Icon, Text } from '@heisreal/web-ui';
 
 // The site's sections (mockups' nav). The static pages are M1 step 6b-2; Donate shows Stripe's
 // Buy Buttons where they're set (M4), otherwise a placeholder. "Impact" from the mockups waits
@@ -91,18 +97,49 @@ export function NavLinks({ className = '' }: { className?: string }) {
 const MENU_BUTTON =
   // eslint-disable-next-line @heisreal/web-ui/no-text-look -- the menu button's icon colour, part of the site menu kept by decision (round 3)
   'inline-flex size-11 items-center justify-center rounded-md text-secondary-text hover:text-foreground';
-// The menu's focusable items, in order: the disclosure's and the button's are the same list.
-const DISCLOSURE_ITEMS = 'summary, a[href]';
+/** A signed-in person's menu button: the menu lines, then their letter, in one outlined pill. */
+const ONE_BUTTON =
+  // eslint-disable-next-line @heisreal/web-ui/no-text-look -- as MENU_BUTTON
+  'inline-flex min-h-11 items-center gap-2 rounded-full border pr-1.5 pl-3 text-foreground hover:border-brand';
+const ONE_BUTTON_EDGE = {
+  shut: 'border-border-hover bg-card',
+  open: 'border-brand bg-accent',
+};
+const buttonLook = (oneButton: boolean, open: boolean) =>
+  oneButton
+    ? `${ONE_BUTTON} ${ONE_BUTTON_EDGE[open ? 'open' : 'shut']}`
+    : MENU_BUTTON;
 const MENU_ITEMS = 'button, a[href]';
+// As tall as the screen has room for under the header (`--menu-top`, set below; the header's usual
+// height without JavaScript), then it scrolls. A swipe past its end stays in it, so the button never
+// scrolls away. On a screen the header nearly fills it keeps 120 px, and the page scrolls to the rest.
 const PANEL =
-  'absolute inset-x-0 top-full z-40 border-b border-border bg-background px-4 pb-6 shadow-lg';
+  'absolute inset-x-0 top-full z-40 max-h-[max(120px,calc(100dvh-var(--menu-top,4rem)))] overflow-y-auto overscroll-contain border-b border-border bg-background px-4 pb-6 shadow-lg';
 
-function MenuIcon({ open }: { open: boolean }) {
+/** What the menu button holds: its name, the lines (a cross while open) and the person's letter. */
+function ButtonFace({
+  account,
+  oneButton,
+  open,
+}: MobileNavProps & { open: boolean }) {
+  const name = account.status === 'signed-in' ? account.name : undefined;
+  return (
+    <>
+      <span className="sr-only">
+        {name === undefined ? 'Menu' : `Menu and account: ${name}`}
+      </span>
+      <MenuIcon open={open} className={oneButton ? 'size-5' : 'size-6'} />
+      {oneButton && <Avatar name={name} />}
+    </>
+  );
+}
+
+function MenuIcon({ open, className }: { open: boolean; className: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="size-6 fill-none stroke-current"
+      className={`${className} fill-none stroke-current`}
       strokeWidth="2"
       strokeLinecap="round"
     >
@@ -115,19 +152,91 @@ function MenuIcon({ open }: { open: boolean }) {
   );
 }
 
-/** The menu's links and its "Share your story" button. */
-function MenuLinks({
+/**
+ * Whose account it is, and their own pages. Until the page knows who is looking (`held`), it only
+ * keeps its room, unseen and out of reach, so the links under it don't move.
+ */
+function MenuAccount({
+  name,
+  held,
   pathname,
   onLink,
 }: {
+  name?: string;
+  held: boolean;
   pathname: string;
   onLink?: () => void;
 }) {
+  return (
+    <div className={held ? 'invisible' : undefined}>
+      <div className="flex items-center gap-3 border-b border-border py-2.5">
+        <Avatar name={name} />
+        <Text
+          size="small"
+          tone="quiet"
+          className="min-w-0 [overflow-wrap:anywhere]"
+        >
+          Signed in as{' '}
+          <Text as="span" tone="normal" weight="bold" className="block">
+            {name ?? '\u00a0'}
+          </Text>
+        </Text>
+      </div>
+      <nav aria-label="Account">
+        <ul>
+          {ACCOUNT_LINKS.map((l) => (
+            <li key={l.href} className="border-b border-border">
+              <SiteLink
+                href={l.href}
+                onClick={onLink}
+                aria-current={isCurrent(pathname, l.href) ? 'page' : undefined}
+                className={`${MENU_LINK} gap-3`}
+              >
+                {l.icon('size-5')}
+                {l.label}
+              </SiteLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+/**
+ * The menu: a signed-in person's account, the site's links, "Share your story" and Sign out.
+ * `onLink` runs when any of them is chosen.
+ */
+function MenuContents({
+  account,
+  oneButton,
+  pathname,
+  onLink,
+}: MobileNavProps & { pathname: string; onLink?: () => void }) {
   const { links: staff, known } = useStaffNavLinks();
+  const person = account.status === 'signed-in' ? account : undefined;
+  const signOut = (
+    <Button
+      variant="outline"
+      className={`mt-2.5 w-full${person ? '' : ' invisible'}`}
+      onClick={onLink}
+    >
+      <Icon name="sign-out" />
+      Sign out
+    </Button>
+  );
   return (
     <>
+      {oneButton && (
+        <MenuAccount
+          name={person?.name}
+          held={!person}
+          pathname={pathname}
+          onLink={onLink}
+        />
+      )}
       <nav aria-label="Menu" data-role-known={known ? '' : undefined}>
-        <ul>
+        <ul className={oneButton ? 'mt-4 border-t border-border' : undefined}>
           {NAV_LINKS.map((l) => (
             <li key={l.href} className="border-b border-border">
               <SiteLink
@@ -163,26 +272,42 @@ function MenuLinks({
           Share your story
         </SiteLink>
       </Button>
+      {oneButton && (person ? person.signOut(signOut) : signOut)}
     </>
   );
 }
 
+interface MobileNavProps {
+  account: HeaderAccount;
+  /** The button holds the person's letter and the menu their account (header-end.tsx). */
+  oneButton: boolean;
+}
+
+/** The items in `menu` that focus can reach, in order. */
+const reachable = (menu: Element, items: string) =>
+  Array.from(menu.querySelectorAll<HTMLElement>(items)).filter(
+    (el) => getComputedStyle(el).visibility !== 'hidden',
+  );
+
 /**
- * Phones (below 640 px): a menu button and the links in a panel under the header. In the
+ * Phones (below 640 px): one menu button and one menu, in a panel under the header: the site's
+ * links, and a signed-in person's account (PH1). In the
  * server's HTML (and so for visitors without JavaScript) it's a disclosure the browser opens
  * by itself; once React runs, the button below takes over, with its focus handling and Escape.
  * Both are the same size, so nothing moves when it swaps, and the button's menu starts as the
  * visitor left the disclosure: open if they opened it, focus on the item it was on.
  */
-export function MobileNav() {
+export function MobileNav({ account, oneButton }: MobileNavProps) {
   const [upgraded, setUpgraded] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
-  // The item focused in the disclosure when it was swapped (its place in the list), if any.
-  const focusedItem = useRef(-1);
+  // The item focused in the disclosure when it was swapped, if any: the address of its link (the
+  // account's links may arrive with the swap, so not its place in the list), or null for "Menu".
+  const focusedItem = useRef<string | null | undefined>(undefined);
   const pathname = usePathname() ?? '/';
   const [open, setOpen] = useState(false);
   const [shownFor, setShownFor] = useState(pathname);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const id = useId();
 
   // A new page closes the menu (adjusting state while rendering, not in an effect).
@@ -200,9 +325,9 @@ export function MobileNav() {
   useEffect(() => {
     const disclosure = details.current;
     if (!disclosure) return;
-    focusedItem.current = Array.from(
-      disclosure.querySelectorAll(DISCLOSURE_ITEMS),
-    ).indexOf(document.activeElement as Element);
+    const focused = document.activeElement;
+    if (focused && disclosure.contains(focused))
+      focusedItem.current = focused.getAttribute('href');
     setOpen(disclosure.open);
     swapped.current = disclosure;
     setUpgraded(true);
@@ -218,19 +343,54 @@ export function MobileNav() {
 
   // Focus goes back to the item it was on (the swap removed it), before the next paint.
   useLayoutEffect(() => {
-    if (!upgraded || focusedItem.current < 0) return;
-    wrapper.current
-      ?.querySelectorAll<HTMLElement>(MENU_ITEMS)
-      [focusedItem.current]?.focus();
-    focusedItem.current = -1;
+    if (!upgraded || focusedItem.current === undefined || !wrapper.current)
+      return;
+    const href = focusedItem.current;
+    reachable(wrapper.current, MENU_ITEMS)
+      .find((el) => el.getAttribute('href') === href)
+      ?.focus();
+    focusedItem.current = undefined;
   }, [upgraded]);
 
-  // Any link in the menu closes it, also one to the page already open (same pathname, so the
+  // The panel ends where the screen does, whatever height the header has (large text, a rotated
+  // phone): how far down the page it starts, for PANEL.
+  useLayoutEffect(() => {
+    const menu = panel.current;
+    const header = menu?.closest('header');
+    if (!open || !menu || !header) return;
+    const measure = () =>
+      menu.style.setProperty(
+        '--menu-top',
+        `${header.getBoundingClientRect().bottom + window.scrollY}px`,
+      );
+    measure();
+    // Opened again: from the top, not where it was left (unless focus is on an item in it).
+    if (!menu.contains(document.activeElement)) menu.scrollTop = 0;
+    const watch = new ResizeObserver(measure);
+    watch.observe(header);
+    return () => watch.disconnect();
+  }, [open]);
+
+  // Any link in the menu closes it (Sign out too), also one to the page already open (same pathname, so the
   // pathname check above can't), and focus goes back to the menu button.
   const closeAfterLink = () => {
     setOpen(false);
     button.current?.focus();
   };
+
+  // The window became wider than a phone's (a phone turned sideways): the menu closes, and focus
+  // in it goes on to the account, or to "Sign in".
+  useWidthChange(open, () => {
+    const header = wrapper.current?.closest('header');
+    // The browser may already have dropped focus to the page, as the menu is hidden by now.
+    const at = document.activeElement;
+    const focused = at === document.body || wrapper.current?.contains(at);
+    setOpen(false);
+    if (focused)
+      header
+        ?.querySelector<HTMLElement>('[data-account-slot] :is(button, a[href])')
+        ?.focus();
+  });
 
   // While open, Escape closes the menu wherever focus is, and gives focus back to the button.
   useEffect(() => {
@@ -248,9 +408,7 @@ export function MobileNav() {
   // to the button and back.
   const keepFocusInside = (e: KeyboardEvent) => {
     if (e.key !== 'Tab' || !open || !wrapper.current) return;
-    const items = Array.from(
-      wrapper.current.querySelectorAll<HTMLElement>(MENU_ITEMS),
-    );
+    const items = reachable(wrapper.current, MENU_ITEMS);
     const first = items[0];
     const last = items.at(-1);
     if (!e.shiftKey && document.activeElement === last) {
@@ -266,13 +424,16 @@ export function MobileNav() {
     return (
       <details ref={details} data-mobile-nav="" className="sm:hidden">
         <summary
-          className={`${MENU_BUTTON} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+          className={`${buttonLook(oneButton, false)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
         >
-          <span className="sr-only">Menu</span>
-          <MenuIcon open={false} />
+          <ButtonFace account={account} oneButton={oneButton} open={false} />
         </summary>
         <div className={PANEL}>
-          <MenuLinks pathname={pathname} />
+          <MenuContents
+            account={account}
+            oneButton={oneButton}
+            pathname={pathname}
+          />
         </div>
       </details>
     );
@@ -290,13 +451,17 @@ export function MobileNav() {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={MENU_BUTTON}
+        className={buttonLook(oneButton, open)}
       >
-        <span className="sr-only">Menu</span>
-        <MenuIcon open={open} />
+        <ButtonFace account={account} oneButton={oneButton} open={open} />
       </button>
-      <div id={id} hidden={!open} className={PANEL}>
-        <MenuLinks pathname={pathname} onLink={closeAfterLink} />
+      <div id={id} ref={panel} hidden={!open} className={PANEL}>
+        <MenuContents
+          account={account}
+          oneButton={oneButton}
+          pathname={pathname}
+          onLink={closeAfterLink}
+        />
       </div>
     </div>
   );

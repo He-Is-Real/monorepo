@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
+  accountButton,
   enlargeText,
   expectAllTargets,
   expectNoHorizontalOverflow,
@@ -544,7 +545,7 @@ test.describe('/admin/block-list', () => {
 
   // Signing out in the header stays on the page, as a sign-out in another tab does.
   async function signOut(page: Page) {
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.locator('[data-admin-refused]')).toHaveText(
       'Sign in with an admin account to use this page.',
@@ -625,7 +626,7 @@ test.describe('/admin/block-list', () => {
     const terms = `${WEB_SIGNED_IN_URL}/consent/terms?redirect_url=%2Fadmin%2Fblock-list`;
     await expect(page).toHaveURL(terms);
     // Signed out on the step, and in again: back at the page, which asks for the terms again.
-    await page.getByRole('button', { name: /^Account:/ }).click();
+    await accountButton(page).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByRole('link', { name: 'Sign in to continue' }).click();
     await expect(page.locator('[data-sign-in-fixture]')).toHaveAttribute(

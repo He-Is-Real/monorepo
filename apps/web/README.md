@@ -63,6 +63,14 @@ there and refuses every other `.cookies` or `.headers` use, `getAll` and the ses
 included. The flag is a hint, slightly high (a session that ended while the browser was closed
 still counts), and never decides access.
 
+**The fourth carve-out (PH2): `src/lib/signed-in-hint.ts`.** The header holds the right room on
+phones until the browser knows who is looking (`src/components/nav/header-end.tsx`), so its server
+part asks the same question as the proxy: does `__client_uat` hold a sign-in time? This one file may
+import `cookies` from `next/headers`, and lint allows exactly `signedIn({ cookies: await cookies() })`
+there: `src/lib/signed-in.ts` still does the reading, of its two names only. The answer only picks
+which empty room the page's HTML holds. It is a guess, never proof of who is looking: nothing
+personal, and nothing a person may see or do, depends on it.
+
 web's server also holds one secret now: the website key (`WEBSITE_KEY`, put in the environment by
 Cloud Run from Secret Manager), sent as `X-Website-Key` with its calls to api-public-read so they
 share one large allowance there (`websiteKey()` in `src/lib/config.ts`). It is never logged or

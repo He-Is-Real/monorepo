@@ -9,6 +9,8 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
+  accountButton,
+  openAccountMenu,
   countFetches,
   enlargeText,
   expectAllTargets,
@@ -202,15 +204,11 @@ test.describe('behaviour', () => {
       stories: EVERY_STATUS,
     });
     await page.goto(`${WEB_SIGNED_IN_URL}/about`);
-    await page.getByRole('button', { name: /^Account: / }).click();
-    // Both of the person's pages, on a phone and a desktop.
-    await expect(page.getByRole('dialog').getByRole('link')).toHaveText([
-      'My submissions',
-      'My profile',
-    ]);
-    await expect(
-      page.getByRole('dialog').getByRole('link').locator('svg'),
-    ).toHaveCount(2);
+    const menu = await openAccountMenu(page);
+    // Both of the person's pages, each with an icon; on a phone the site's links follow them.
+    const links = menu.getByRole('link').filter({ has: page.locator('svg') });
+    await expect(links).toHaveText(['My submissions', 'My profile']);
+    await expect(menu.getByRole('link').first()).toHaveText('My submissions');
     await page.getByRole('link', { name: 'My submissions' }).click();
     await expect(page).toHaveURL(SUBMISSIONS);
     await expect(
@@ -925,7 +923,7 @@ test.describe('behaviour', () => {
     await later.getByRole('button', { name: 'Delete' }).click();
     const answered = page.waitForResponse(`${STUB_USER_URL}/v1/stories/o2`);
     await later.getByRole('button', { name: 'Delete draft' }).click();
-    await page.getByRole('button', { name: /^Account: / }).click();
+    await accountButton(page).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(
       page.getByRole('link', { name: 'Sign in' }).first(),

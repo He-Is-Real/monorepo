@@ -1,5 +1,6 @@
 import { expect, type Page, type Request, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
+import { openAccountMenu } from './helpers';
 import { SIGNED_IN_NAME, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // The account bootstrap (M2): once a page loads signed in, the browser calls api-user's
@@ -22,15 +23,10 @@ const isBootstrap = (r: Request) =>
 
 /** The account control, after a click on it has been handled (React has run every effect). */
 async function openAccount(page: Page) {
-  const account = page.getByRole('button', {
-    name: `Account: ${SIGNED_IN_NAME}`,
-  });
-  await account.click();
-  await expect(page.getByRole('dialog')).toContainText(
-    `Signed in as ${SIGNED_IN_NAME}`,
-  );
+  const menu = await openAccountMenu(page);
+  await expect(menu).toContainText(`Signed in as ${SIGNED_IN_NAME}`);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(menu).toBeHidden();
 }
 
 test('signed in, the header calls the account bootstrap once per page load', async ({

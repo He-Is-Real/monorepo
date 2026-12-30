@@ -10,7 +10,7 @@ import {
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
-import { browseFilters } from './helpers';
+import { accountButton, openAccountMenu, browseFilters } from './helpers';
 import {
   FAKE_MEDIA,
   imitate,
@@ -20,7 +20,6 @@ import {
   toUpload,
 } from './recorder';
 import {
-  SIGNED_IN_NAME,
   STUB_USER_URL,
   WEB_DOWN_URL,
   WEB_LIVE_URL,
@@ -494,13 +493,9 @@ for (const scheme of ['light', 'dark'] as const) {
         'God Stories',
         STORY_CARDS,
       );
-      const account = page.getByRole('button', {
-        name: `Account: ${SIGNED_IN_NAME}`,
-      });
-      await expect(account).toBeVisible();
+      await expect(accountButton(page)).toBeVisible();
       await expectAccessible(page);
-      await account.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await openAccountMenu(page);
       await expectAccessible(page);
     });
 
