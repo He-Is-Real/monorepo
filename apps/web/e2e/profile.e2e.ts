@@ -1002,7 +1002,7 @@ test.describe('behaviour', () => {
     await expect(
       page
         .getByRole('region', { name: 'Stripe', exact: true })
-        .getByRole('link', { name: 'Change or stop your gift on Stripe' }),
+        .getByRole('link', { name: 'Manage monthly gift' }),
     ).toHaveAttribute('href', STRIPE_E2E.donorPortalUrl);
   });
 
