@@ -901,7 +901,7 @@ state, so every token is made by hand (the three tokens: `docs/tooling-and-accou
 | First setup: adopt the dataset  | let `tofu-apply.yml` plan and apply `axiom` (or `tf.sh axiom apply`): the plan imports `heisreal-dev` and changes nothing else                                                                                                                                                                                             |
 | Rotate the OpenTofu token       | make a new advanced token as above, add it as a new version (same command), then delete the old token in Axiom                                                                                                                                                                                                             |
 
-## Cloudflare (worker shell)
+## Cloudflare (worker shell and domain)
 
 `live/dev/cloudflare` with `modules/cloudflare` (CWA-22, CWA-6 D; how the shell works:
 [docs/runbooks/worker-os.md](../../docs/runbooks/worker-os.md), "Shell"). All on Cloudflare's
@@ -932,6 +932,12 @@ plan.
   ("Warp Login App") itself when Zero Trust was turned on, the first apply fails with a
   duplicate: adopt it with an `import` block (ids from
   `cf zero-trust identity-providers list` and `cf zero-trust access applications list`).
+- **The domain** `heisreal.today` (`domain.tf`): its zone, on the free plan, and every DNS record.
+  Cloudflare answers for it only once the registrar uses the two name servers in the
+  `domain_name_servers` output. The API token can't create a zone (403,
+  `com.cloudflare.api.account.zone.create`, even with Zone: Edit), so Joel added it in the
+  dashboard and `imports.tf` adopted it. Never remove `cloudflare_zone.domain` from the code: the
+  next apply would delete the zone, and the website and email would stop.
 
 **Joel's steps, once** (nothing here is paid):
 
@@ -945,9 +951,9 @@ plan.
    leaves. Account permissions on the He Is Real account only, all Edit (the dashboard may split
    Access into Apps, Policies, Identity Providers, Organizations and Groups): Cloudflare Tunnel;
    Zero Trust; Access: Apps and Policies; Access: Organizations, Identity Providers, and Groups.
-   No zone permissions, no IP filter (tf-deployer runs from GitHub and developers' machines), no
-   expiry. Done for dev on 2026-12-10 (Joel); bootstrap and the cloudflare root applied the same
-   day.
+   A second policy for the domain, scope All Domains, all Edit: Zone; DNS; Zone Settings (Joel,
+   2026-12-30). No IP filter (tf-deployer runs from GitHub and developers' machines), no expiry.
+   Done for dev on 2026-12-10 (Joel); bootstrap and the cloudflare root applied the same day.
 3. Apply bootstrap (`TF_SH_IDENTITY=self`, as always), then add the token as the secret's first
    version without it touching the shell history:
    `read -rsp 'Cloudflare token: ' k && printf %s "$k" | gcloud secrets versions add cloudflare-api-token --project heisreal-dev --data-file=- && unset k`.
