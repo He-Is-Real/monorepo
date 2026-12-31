@@ -182,10 +182,11 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>The contact form offers a choice of request type</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>AI moderation</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>AI helps staff check stories before they go public</td></tr>
-<tr><td colspan="4"><details><summary>1 to do</summary><table>
+<tr><td nowrap><b>AI moderation</b></td><td nowrap>🟡 Being built</td><td>50%</td><td>AI helps staff check stories before they go public</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 1 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Decide what AI moderation does</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Sharing Principles: a versioned text Admins edit on the consent page</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Phone sign-in</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Sign in on a phone by scanning a QR code on the computer</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
