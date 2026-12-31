@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { AdminPage } from '@/components/admin/admin-page';
-import { AdminConsent } from '@/components/admin/admin-consent';
+import { AdminTexts } from '@/components/admin/admin-texts';
 import { apiAdminUrl } from '@/lib/config';
+import { CONSENT_DOCUMENTS } from '@/lib/legal-text';
 import { pageMetadata } from '@/lib/seo';
 
 /** Never indexed: it's for staff. */
@@ -40,7 +41,7 @@ export default async function AdminConsentPage() {
         </>
       }
     >
-      <AdminConsent apiAdminUrl={apiAdminUrl()} />
+      <AdminTexts apiAdminUrl={apiAdminUrl()} documents={CONSENT_DOCUMENTS} />
     </AdminPage>
   );
 }

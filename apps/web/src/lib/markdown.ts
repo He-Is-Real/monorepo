@@ -4,7 +4,7 @@ import { proseClasses } from '@heisreal/web-ui';
 // Joel, 2026-10-30; plan 4e: the one Markdown renderer for the legal texts: the privacy
 // notice and terms of use on /privacy and /terms (and their earlier versions), the testimony and
 // social media sharing consents where people agree to them, and the admin's live preview at
-// /admin/consent, so what an admin previews is exactly what everyone reads. markdown-it with raw HTML off: headings, paragraphs, **bold**,
+// /admin/consent, and the Get ready page's texts, so what an admin previews is exactly what everyone reads. markdown-it with raw HTML off: headings, paragraphs, **bold**,
 // *italic*, lists, "> " notes, links, tables and `code`. No images, and links only to https:,
 // mailto: and this site. Admins are trusted (vetted staff), so nothing else is scanned.
 // Browser-safe: the admin's preview renders in the browser, the pages on the server.
@@ -235,6 +235,40 @@ export function renderLegalMarkdown(
 ): string {
   instance ??= create();
   return instance.render(markdown, { ...options });
+}
+
+/** A text split on its `##` headings. */
+export interface MarkdownSections {
+  /** The Markdown before the first `##` heading; empty when there is none. */
+  intro: string;
+  /** Each `##` heading's plain words, and the Markdown under it. */
+  sections: { heading: string; body: string }[];
+}
+
+/** Splits a text on its `##` headings, as the renderer reads them (never one inside a code block). */
+export function markdownSections(markdown: string): MarkdownSections {
+  instance ??= create();
+  const lines = markdown.split('\n');
+  const tokens = instance.parse(markdown, {});
+  // The renderer moves a text's top headings to the page's level, so the level is read from the
+  // mark itself: `##`, or a line of dashes under the words.
+  const heads = tokens.flatMap((t, i) =>
+    t.type === 'heading_open' &&
+    t.level === 0 &&
+    t.map &&
+    (t.markup === '##' || t.markup === '-')
+      ? [{ heading: plain(tokens[i + 1]).trim(), from: t.map[0], to: t.map[1] }]
+      : [],
+  );
+  const between = (from: number, to?: number) =>
+    lines.slice(from, to).join('\n').trim();
+  return {
+    intro: between(0, heads[0]?.from),
+    sections: heads.map(({ heading, to }, i) => ({
+      heading,
+      body: between(to, heads[i + 1]?.from),
+    })),
+  };
 }
 
 /** One block of a legal text as plain words (lib/redline.ts compares these). */

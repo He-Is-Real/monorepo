@@ -2,13 +2,13 @@
 
 Who: Moderator, Admin, Visitor and Signed-in person (the navigation link, reading themes, and their own limits).
 Data: `docs/db-permissions.md` ("Themes", "Settings and limits").
-Next id: REQ-ADM-046
+Next id: REQ-ADM-047
 
 ## Header and navigation
 
 - **REQ-ADM-001** On every admin and moderation page, the staff menu, the page's title and its description are centred in the site's 1200 px container, so they stay in the same place when switching pages, on every screen size. [OQ-4]
 - **REQ-ADM-002** In the staff menu, the current page is bold with a teal line under it, like the site navigation's current page. [J-2026-11-21-ADM]
-- **REQ-ADM-003** Below the header, each admin page's content keeps its own width, centred: 800 px for Staff, Themes, Block list and a story under review; 1200 px for Limits; wider on big screens for Consent texts and the moderation list, with no single column over 1200 px. [OQ-4]
+- **REQ-ADM-003** Below the header, each admin page's content keeps its own width, centred: 800 px for Staff, Themes, Block list and a story under review; 1200 px for Limits; wider on big screens for Consent texts, Get ready texts and the moderation list, with no single column over 1200 px. [GR3]
 - **REQ-ADM-004** Text inside cards and tables on admin pages stays left-aligned. [OQ-4]
 - **REQ-ADM-005** Admin and moderation pages always keep room for the scrollbar, so a page that scrolls does not shift sideways from one that does not. [J-2026-11-17-ADM]
 - **REQ-ADM-006** A story's review page has the staff menu in the same place but no page title or description: its heading is the story's own title, inside the story exactly as the public will see it. [OQ-3]
@@ -54,6 +54,7 @@ Next id: REQ-ADM-046
 
 ## Other admin views
 
+- **REQ-ADM-046** On the Get ready texts page an Admin publishes new versions of the preparation guidelines and the questions to guide you, in the consent texts page's editor (REQ-CON-029, REQ-CON-030, REQ-CON-033, REQ-ADM-041). Their versions are kept as the legal texts' are (REQ-CON-002). [GR3]
 - **REQ-ADM-028** Admins can read every story in every status, drafts included, with each story's history and files: the moderators' list and story page show them every story. [R15]
 - **REQ-ADM-030** Before an Admin removes someone on the Staff page, the page asks "Remove …? They become a User.". [RQ-103]
 - **REQ-ADM-031** The Block list page (Admins) lists blocked emails and IP addresses newest first, each with its note (or "No note yet"), who blocked it and when. [BN-2]

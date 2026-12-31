@@ -50,9 +50,9 @@ const SEEDS = [
   '0001-submission-settings',
   '0002-legal-texts',
   '0003-theme-category-other',
-  '0004-sharing-principles',
+  '0004-get-ready-and-sharing-principles',
 ];
-/** The versions of the four legal texts and the sharing principles, as the migrator sees them. */
+/** The versions of the four legal texts, the sharing principles and the Get ready texts, as the migrator sees them. */
 const legalRows = async (db: Surreal) =>
   Object.fromEntries(
     await Promise.all(

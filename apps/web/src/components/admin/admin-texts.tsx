@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { AdminAccess } from '@/components/admin/admin-access';
 import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
+import { Guidelines } from '@/components/get-ready/guidelines';
 import { LegalMarkdown } from '@/components/legal/legal-markdown';
 import { Redline } from '@/components/legal/redline';
 import {
@@ -31,7 +32,7 @@ import {
   DOCUMENT_NAMES,
   DOCUMENT_TITLES,
   documentVersionHref,
-  LEGAL_DOCUMENTS,
+  isPublicDocument,
   type LegalDocumentName,
   shortDate,
 } from '@/lib/legal-text';
@@ -51,10 +52,12 @@ interface VersionList {
 /** A text's current version, as its tab says it. */
 type Current = { version: number; releaseDate: string };
 
-/** The text in the page's address (`?text=`); anything else is the terms of use. */
+/** The text in the page's address (`?text=`); anything else is the page's first. */
 const TEXT_PARAM = 'text';
-const textFrom = (value: string | null): LegalDocumentName =>
-  LEGAL_DOCUMENTS.find((d) => d === value) ?? 'terms-of-use';
+const textFrom = (
+  documents: LegalDocumentName[],
+  value: string | null,
+): LegalDocumentName => documents.find((d) => d === value) ?? documents[0];
 
 /** "14 Nov", or "14 Nov 2025" outside this year (UK time), for the tabs' second line. */
 export const tabDate = (iso: string): string => {
@@ -88,18 +91,25 @@ const WHO_SEES: Partial<Record<LegalDocumentName, (n: number) => string>> = {
 };
 
 /**
- * /admin/consent (plan 4e; 8b P6 mockup), Admin and above (api-admin checks it too): the four
- * texts people read and agree to, and the sharing principles. Pick one; see its current version and every earlier one; edit
- * the latest text as Markdown in a plain text box, with what changes (the same redline people see
- * when they re-agree) and a preview as people will see it; then save it, after a confirmation, as
- * the next version, in force at once. A saved version can never be changed: a mistake is fixed by
- * saving another. If another admin saved that number meanwhile, api-admin refuses (409
- * `document_changed`) and the page asks to reload.
+ * The editor of versioned texts, on /admin/consent (plan 4e; 8b P6 mockup) and /admin/get-ready,
+ * Admin and above (api-admin checks it too). Pick one of `documents`; see its current version and
+ * every earlier one; edit the latest text as Markdown in a plain text box, with what changes (the
+ * same redline people see when they re-agree) and a preview as people will see it; then save it,
+ * after a confirmation, as the next version, in force at once. A saved version can never be
+ * changed: a mistake is fixed by saving another. If another admin saved that number meanwhile,
+ * api-admin refuses (409 `document_changed`) and the page asks to reload.
  */
-export function AdminConsent({ apiAdminUrl }: { apiAdminUrl?: string }) {
+export function AdminTexts({
+  apiAdminUrl,
+  documents,
+}: {
+  apiAdminUrl?: string;
+  /** The texts this page edits, in the order of their tabs. */
+  documents: LegalDocumentName[];
+}) {
   return (
     <AdminAccess apiAdminUrl={apiAdminUrl}>
-      {(client) => <ConsentTexts client={client} />}
+      {(client) => <Texts client={client} documents={documents} />}
     </AdminAccess>
   );
 }
@@ -107,10 +117,16 @@ export function AdminConsent({ apiAdminUrl }: { apiAdminUrl?: string }) {
 /** What failed, when a text can't be shown. */
 const LOAD_FAILED = 'The versions couldn’t be loaded.';
 
-function ConsentTexts({ client }: { client: ApiUser }) {
+function Texts({
+  client,
+  documents,
+}: {
+  client: ApiUser;
+  documents: LegalDocumentName[];
+}) {
   // Joel, 2026-11-17: the chosen text is in the address, so a link opens it and Back
   // returns to the text before.
-  const document = textFrom(useSearchParams().get(TEXT_PARAM));
+  const document = textFrom(documents, useSearchParams().get(TEXT_PARAM));
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   /** Each text's current version and date, for its tab; absent while loading. */
   const [currents, setCurrents] = useState<
@@ -140,7 +156,7 @@ function ConsentTexts({ client }: { client: ApiUser }) {
 
   // Every tab's current version, once (the chosen text's comes with its list too).
   useEffect(() => {
-    for (const which of LEGAL_DOCUMENTS)
+    for (const which of documents)
       client
         .get<VersionList>(`/v1/admin/legal-documents/${which}/versions`)
         .then(
@@ -149,7 +165,7 @@ function ConsentTexts({ client }: { client: ApiUser }) {
           },
           () => undefined, // the tab's second line stays empty
         );
-  }, [client, setCurrent]);
+  }, [client, documents, setCurrent]);
 
   const refresh = useCallback(
     (which: LegalDocumentName) => {
@@ -205,7 +221,7 @@ function ConsentTexts({ client }: { client: ApiUser }) {
         value={document}
         onValueChange={choose}
         data-text-tabs=""
-        items={LEGAL_DOCUMENTS.map((d) => ({
+        items={documents.map((d) => ({
           value: d,
           label: DOCUMENT_TITLES[d],
           detail: (
@@ -371,12 +387,18 @@ function EditVersion({
                 key={v.version}
                 data-version={v.version}
               >
-                <TextLink
-                  kind="standalone"
-                  href={documentVersionHref(document, v.version)}
-                >
-                  Version {v.version}
-                </TextLink>
+                {isPublicDocument(document) ? (
+                  <TextLink
+                    kind="standalone"
+                    href={documentVersionHref(document, v.version)}
+                  >
+                    Version {v.version}
+                  </TextLink>
+                ) : (
+                  <Text as="span" size="inherit" tone="normal" weight="bold">
+                    Version {v.version}
+                  </Text>
+                )}
                 , in force since {shortDate(v.releaseDate)}
                 {v.version === current.version ? ' (current)' : ''}
               </Text>
@@ -426,7 +448,11 @@ function EditVersion({
                 className="rounded-xl border border-border bg-background px-4 py-4 sm:px-6"
                 data-preview=""
               >
-                <LegalMarkdown text={shown} topLevel={3} />
+                {document === 'preparation-guidelines' ? (
+                  <Guidelines text={shown} />
+                ) : (
+                  <LegalMarkdown text={shown} topLevel={3} />
+                )}
               </div>
             </div>
           </div>

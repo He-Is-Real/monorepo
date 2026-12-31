@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-096
+Next id: REQ-BRW-098
 
 ## Contents
 
@@ -82,15 +82,17 @@ Next id: REQ-BRW-096
 - **REQ-BRW-044** Sharing links show the site's brand picture, not the story's. [RQ-100]
 - **REQ-BRW-045** Video, audio and pictures load only through signed links that expire, after 6 to 7 hours on dev. [D64]
 - **REQ-BRW-046** The About and Next Steps pages play the founder's videos. [J-2026-10-29-BRW]
-- **REQ-BRW-095** The Get ready page shows the preparation guidelines, the starter topics and the questions to guide you as text on the page: the guidelines open by subject, the topics and questions always show. [J-2026-12-31b]
+- **REQ-BRW-095** The Get ready page shows the latest preparation guidelines, opening by subject, and the latest questions to guide you, both texts Admins edit (REQ-ADM-046). Its starter topics are the highlighted themes. [GR3]
+- **REQ-BRW-096** The Get ready page introduces the preparation guidelines as tips on recording, not on writing or uploading. [GR2]
+- **REQ-BRW-097** The Get ready page has no audio of its guides. [GR6]
 
 ## How fresh public pages are
 
 - **REQ-BRW-090** "At once" in a rule means in the database; public pages follow within the times below. [KC-7]
 - **REQ-BRW-047** A story that is taken down to edit, deleted, hidden, new or edited can take up to 30 seconds to disappear or appear on a story page. [PC-2]
 - **REQ-BRW-048** Browsers and caches between us and the reader never keep a public answer past REQ-BRW-047's 30 seconds, and never keep anything personal. [PC-2]
-- **REQ-BRW-050** Pages that change only with a new release (FAQs, Greatest story, Get ready, Contact, Donate) are kept until the next release, in dev and production. [PC-1]
-- **REQ-BRW-051** Home, Stories, About, Next steps, Privacy and Terms (and their earlier versions) are not kept in dev and are kept 30 seconds in production. [PC-2]
+- **REQ-BRW-050** Pages that change only with a new release (FAQs, Greatest story, Contact, Donate) are kept until the next release, in dev and production. [GR3]
+- **REQ-BRW-051** Home, Stories, About, Next steps, Get ready, Privacy and Terms (and their earlier versions) are not kept in dev and are kept 30 seconds in production. [GR3]
 - **REQ-BRW-052** In production, a story that is taken down can show for up to 60 seconds in total on Home and Stories, and up to 30 seconds on its story page. [PC-2]
 - **REQ-BRW-053** Single story pages are never kept. Signed-in, staff, moderation, account, share, consent and sign-in pages can never be kept. [PC-1]
 - **REQ-BRW-054** A saved page is never shown after its time, even if making a fresh one fails: the Visitor gets the "try again later" message instead. [PC-1]

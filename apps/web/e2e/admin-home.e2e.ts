@@ -48,6 +48,7 @@ test.describe('/admin', () => {
     await expect(menu(page).getByRole('link')).toHaveText([
       'Moderation',
       'Consent & legal',
+      'Get ready texts',
       'Submission limits',
       'Themes',
       'Staff',

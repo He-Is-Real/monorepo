@@ -254,6 +254,7 @@ test.describe('/admin/staff', () => {
       '/admin/themes',
       '/admin/limits',
       '/admin/consent',
+      '/admin/get-ready',
       '/admin/staff',
     ]) {
       await page.goto(`${WEB_SIGNED_IN_URL}${path}`);

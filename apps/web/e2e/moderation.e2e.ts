@@ -1972,6 +1972,7 @@ test.describe('moderation', () => {
     ).toHaveText([
       'Moderation',
       'Consent & legal',
+      'Get ready texts',
       'Submission limits',
       'Themes',
       'Staff',

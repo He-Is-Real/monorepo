@@ -15,6 +15,7 @@ const PAGES = [
   ['/admin', 'Admin'],
   ['/admin/limits', 'Submission limits'],
   ['/admin/consent', 'Consent & legal'],
+  ['/admin/get-ready', 'Get ready texts'],
   ['/admin/themes', 'Themes'],
   ['/admin/staff', 'Staff'],
   ['/admin/block-list', 'Block list'],

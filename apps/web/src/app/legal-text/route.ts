@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import {
   getLegalDocumentVersion,
-  LEGAL_DOCUMENTS,
   legalRestartWait,
+  PUBLIC_DOCUMENTS,
 } from '@/lib/legal';
 import { renderLegalMarkdown } from '@/lib/markdown';
 import { routeAnswer } from '@/lib/route-answers';
@@ -15,7 +15,7 @@ import { routeAnswer } from '@/lib/route-answers';
  */
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
-  const document = LEGAL_DOCUMENTS.find((d) => d === sp.get('document'));
+  const document = PUBLIC_DOCUMENTS.find((d) => d === sp.get('document'));
   const version = sp.get('version') ?? '';
   if (!document || !/^(0|[1-9]\d{0,8})$/.test(version))
     return routeAnswer.badRequest();

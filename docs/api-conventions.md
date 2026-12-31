@@ -7,11 +7,11 @@ brackets).
 
 ## Services and who calls them
 
-| Service           | Serves                                                                                                                                                                                 | Auth                                | In the database                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
-| `api-public-read` | Anonymous public queries: published stories, themes, the four legal texts (terms of use, testimony consent, sharing consent, privacy notice) and the sharing principles, every version | None                                | Its own login; sees only public tables     |
-| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks                                | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token |
-| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e) and the sharing principles                                                         | Clerk JWT, role Moderator or higher | Its own login                              |
+| Service           | Serves                                                                                                                                                                                                      | Auth                                | In the database                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `api-public-read` | Anonymous public queries: published stories, themes, the four legal texts (terms of use, testimony consent, sharing consent, privacy notice), the sharing principles and the Get ready texts, every version | None                                | Its own login; sees only public tables     |
+| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks                                                     | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token |
+| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e), the sharing principles and the Get ready texts                                                         | Clerk JWT, role Moderator or higher | Its own login                              |
 
 - **Anything personal goes to `api-user`; anything public goes to `api-public-read`.**
   `api-public-read` has no auth code at all.
@@ -107,7 +107,7 @@ brackets).
   copy. Theme renames need nothing (themes are fetched by reference); deleting a theme
   removes it from every story in the same transaction (`theme_delete` event).
 - **Anonymous queries read only published stories** (and reference data: `theme`,
-  `themeCategory` and the versions of the four legal texts and the sharing principles), and ask for approved stories themselves
+  `themeCategory` and the versions of the four legal texts, the sharing principles and the Get ready texts), and ask for approved stories themselves
   too. Personal queries read the person's own rows, as the person. Moderation and the
   Admins' story view read `story` on `api-admin`.
 - `story` and `storyStatusLog` hold Art 9 data: they are on the erasure checklist.

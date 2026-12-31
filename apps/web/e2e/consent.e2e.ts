@@ -22,10 +22,10 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
 // Plan 4e: agreeing to the terms of use and the testimony consent, and the admins' page that
-// saves new versions of the four legal texts and the sharing principles, on the signed-in server against the stub api-user
+// saves new versions of the four legal texts, the sharing principles and the Get ready texts, on the signed-in server against the stub api-user
 // (stub-api-user.mjs, checked against the contracts in contract.e2e.ts). The texts and their
 // versions are legal-fixtures.mjs: terms of use 0–2, testimony consent 0–3, social media sharing
-// 0–1, privacy notice 0–1, sharing principles 0. What the database records and refuses is api-user's integration tests.
+// 0–1, privacy notice 0–1, sharing principles 0, guidelines 0, questions 0–1. What the database records and refuses is api-user's integration tests.
 
 /** A new person for this test: their session in the stub, and in the page's storage. */
 async function person(
@@ -747,6 +747,40 @@ test.describe('behaviour', () => {
     expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 3 : 1);
   });
 
+  test('/admin/get-ready: the guidelines and the questions are edited as the consent texts are, with the subjects opening in the preview (REQ-ADM-046, REQ-CON-029)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {}, 'admin');
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/get-ready`);
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toContainText(/^Preparation guidelinesv0 · /);
+    await expect(tabs.nth(1)).toContainText(/^Questions to guide youv1 · /);
+    const preview = page.locator('[data-preview]');
+    const text = page.getByLabel('New text (version 1) · Markdown');
+    await text.fill('First words.\n\n## Lighting\n\n- **A tip.** Its text.');
+    await expect(preview.getByText('First words.')).toBeVisible();
+    await expect(preview.getByText('Its text.')).toBeHidden();
+    await preview.getByText('Lighting', { exact: true }).click();
+    await expect(preview.getByText('Its text.')).toBeVisible();
+
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(/\?text=guiding-questions$/);
+    const questions = page.getByLabel('New text (version 2) · Markdown');
+    await questions.fill('1. Only this one?');
+    await expect(preview.locator('ol > li')).toHaveText(['Only this one?']);
+    await page.getByRole('button', { name: 'Save as version 2…' }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Save' })
+      .click();
+    await expect(page.locator('[data-publish-status="done"]')).toHaveText(
+      'Saved version 2. It’s in force now.',
+    );
+    await expect(tabs.nth(1)).toContainText('v2 · ');
+  });
+
   test('/admin/consent: another admin saved first, so nothing is saved and it asks to reload (REQ-SAV-001, REQ-ADM-041)', async ({
     page,
     request,
@@ -831,12 +865,13 @@ test.describe('layout', () => {
     ['changed terms', { terms: 0 }, '/consent/terms', ''],
     ['testimony consent', { testimony: 1 }, '/consent/testimony', ''],
     ['admin consent', {}, '/admin/consent', 'admin'],
+    ['admin get ready', {}, '/admin/get-ready', 'admin'],
   ] as const) {
     test(`${name}: fits, with its targets`, async ({ page, request }) => {
       await person(page, request, seed, prefix);
       await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      if (path === '/admin/consent') {
+      if (path.startsWith('/admin/')) {
         await expect(page.locator('[data-preview]')).toBeVisible();
       } else {
         await expect(page.locator('[data-agreement]')).toBeVisible();

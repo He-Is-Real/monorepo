@@ -422,6 +422,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
   ],
   [
     'admin-',
+    '/admin/get-ready',
+    'Get ready texts',
+    (p) => p.locator('[data-preview]'),
+  ],
+  [
+    'admin-',
     '/admin/staff',
     'Staff',
     (p) => p.locator('[data-staff-member="joel@heisreal.today"]'),

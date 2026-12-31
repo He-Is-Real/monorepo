@@ -109,8 +109,9 @@ function parsePublish(body: unknown): PublishInput {
 const iso = (d: string) => new Date(d).toISOString();
 
 /**
- * api-admin.yaml, tag LegalDocuments (plan 4e): the four legal texts and the sharing principles, each a series of immutable
- * versions numbered from 0, for Admins at /admin/consent. An admin edits the
+ * api-admin.yaml, tag LegalDocuments (plan 4e): the four legal texts, the sharing principles and
+ * the Get ready texts, each a series of immutable versions numbered from 0, for Admins at
+ * /admin/consent and /admin/get-ready. An admin edits the
  * latest version's Markdown and saves the result as the next number, in force at once. Nothing
  * here changes or deletes a version: the database refuses that anyway, whoever asks.
  */

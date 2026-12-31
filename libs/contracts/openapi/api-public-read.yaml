@@ -5,7 +5,7 @@ info:
   description: |
     **Anonymous public queries only**. No authentication, no personal reads: anything that
     needs to know who you are is on `api-user`. Reads only read models and reference data
-    (approved stories' published fields in `story`, `theme`, `themeCategory`, and the versions of the four legal texts, plan 4e, and the sharing principles), through a database
+    (approved stories' published fields in `story`, `theme`, `themeCategory`, and the versions of the four legal texts, plan 4e, the sharing principles and the Get ready texts), through a database
     login that sees nothing else. Scales on its own.
 
     - Called by the browser, and server-side by `web` to prerender pages.
@@ -45,7 +45,7 @@ tags:
   - name: Themes
     description: 'Theme categories and themes.'
   - name: Legal
-    description: 'The four legal texts (terms of use, testimony consent, social media sharing consent, privacy notice) and the sharing principles, with their numbered versions (plan 4e).'
+    description: 'The four legal texts (terms of use, testimony consent, social media sharing consent, privacy notice), the sharing principles and the Get ready texts, with their numbered versions (plan 4e).'
   - name: Site
     description: 'Media that is part of the site itself, not stories.'
 
@@ -264,7 +264,8 @@ paths:
       summary: A legal text's latest version, with its words, and every version
       description: |
         Plan 4e: one of the four legal texts (`terms-of-use`, `testimony-consent`,
-        `social-media-sharing-consent`, `privacy-notice`) or `sharing-principles`: the latest version (the one in force: a saved
+        `social-media-sharing-consent`, `privacy-notice`), `sharing-principles`, `preparation-guidelines` or
+        `guiding-questions`: the latest version (the one in force: a saved
         version takes effect at once) with its Markdown, and every version, newest first, without words
         (the "Previous versions" lists). A page that asks someone to agree shows `latest` and sends its
         `version` back (api-user `POST /v1/account/agreements/{agreement}`, or the submission's

@@ -5,7 +5,7 @@ import { connection } from 'next/server';
 import {
   type LegalDocument,
   LegalUnavailableError,
-  type LegalDocumentName,
+  type PublicDocument,
   readLegalDocument,
 } from '@/lib/legal';
 import { pageCacheLife, type PageCacheLife } from '@/lib/page-cache';
@@ -33,7 +33,7 @@ class NotKept extends Error {}
  * saved reads of one key that both fail left the page's answer unfinished.
  */
 export const currentLegalDocument = cache(async function currentLegalDocument(
-  document: LegalDocumentName,
+  document: PublicDocument,
 ): Promise<LegalDocument | LegalUnavailableError> {
   await connection();
   const life = pageCacheLife(CURRENT_PATH[document]);
@@ -48,7 +48,7 @@ export const currentLegalDocument = cache(async function currentLegalDocument(
 
 async function savedLegalDocument(
   life: PageCacheLife,
-  document: LegalDocumentName,
+  document: PublicDocument,
 ): Promise<LegalDocument> {
   'use cache';
   cacheLife(life);

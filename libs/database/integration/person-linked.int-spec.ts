@@ -65,6 +65,8 @@ const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   socialMediaSharingConsent: 'none',
   privacyNotice: 'none',
   sharingPrinciples: 'none',
+  preparationGuidelines: 'none',
+  guidingQuestions: 'none',
   service: 'none',
   _migration: 'none',
   _migrationRun: 'none', // the migration fencing token

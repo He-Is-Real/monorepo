@@ -32,6 +32,7 @@ const atLeast = (role: Role | undefined, min: StaffRole) =>
 const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
   { href: '/moderation', label: 'Moderation', min: 'Moderator' },
   { href: '/admin/consent', label: 'Consent & legal', min: 'Admin' },
+  { href: '/admin/get-ready', label: 'Get ready texts', min: 'Admin' },
   { href: '/admin/limits', label: 'Submission limits', min: 'Admin' },
   { href: '/admin/themes', label: 'Themes', min: 'Admin' },
   { href: '/admin/staff', label: 'Staff', min: 'Admin' },

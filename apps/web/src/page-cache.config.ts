@@ -16,7 +16,6 @@ export const PAGE_CACHE = {
   // Pages that only change with a new release.
   '/faqs': { dev: 'release', prod: 'release' },
   '/greatest-story': { dev: 'release', prod: 'release' },
-  '/get-ready': { dev: 'release', prod: 'release' },
   '/contact': { dev: 'release', prod: 'release' },
   '/accessibility': { dev: 'release', prod: 'release' },
   // Its Stripe buttons are the deployment's settings: a new setting is a new deploy.
@@ -26,9 +25,10 @@ export const PAGE_CACHE = {
   '/': { dev: 'off', prod: 30 },
   '/stories': { dev: 'off', prod: 30 },
 
-  // Content admins can change: the founder's videos and the legal texts.
+  // Content admins can change: the founder's videos, the guides and the legal texts.
   '/about': { dev: 'off', prod: 30 },
   '/next-steps': { dev: 'off', prod: 30 },
+  '/get-ready': { dev: 'off', prod: 30 },
   '/privacy': { dev: 'off', prod: 30 },
   '/privacy/versions/[number]': { dev: 'off', prod: 30 },
   '/terms': { dev: 'off', prod: 30 },

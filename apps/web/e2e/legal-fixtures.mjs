@@ -1,11 +1,14 @@
-// The versions of the four legal texts (plan 4e) and the sharing principles both stubs serve:
+// The versions of the four legal texts (plan 4e), the sharing principles and the Get ready texts both stubs serve:
 // version 0 of each is the database's own seed (libs/database/schema/data, 0002-legal-texts.surql
-// and 0004-sharing-principles.surql, read here so the words stay the same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
+// and 0004-get-ready-and-sharing-principles.surql, read here so the words stay the same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
 // "Previous versions" lists have something to show. The latest is the highest number.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const SEED = ['0002-legal-texts.surql', '0004-sharing-principles.surql']
+const SEED = [
+  '0002-legal-texts.surql',
+  '0004-get-ready-and-sharing-principles.surql',
+]
   .map((file) =>
     readFileSync(
       resolve(import.meta.dirname, '../../../libs/database/schema/data', file),
@@ -89,6 +92,16 @@ export const LEGAL_VERSIONS = {
   ],
   'sharing-principles': [
     { content: seed('sharingPrinciples'), releaseDate: day(28) },
+  ],
+  'preparation-guidelines': [
+    { content: seed('preparationGuidelines'), releaseDate: day(28) },
+  ],
+  'guiding-questions': [
+    { content: seed('guidingQuestions'), releaseDate: day(28) },
+    {
+      content: `${seed('guidingQuestions')}\n6. Who would you like to tell first?`,
+      releaseDate: day(29),
+    },
   ],
 };
 

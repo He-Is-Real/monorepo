@@ -289,18 +289,24 @@ test('200% text: the opened terms still lines up under its words, as at normal t
   ).toBeLessThanOrEqual(0.5);
 });
 
-test('200% text: /admin/consent (admin consent) fits on a 320 px phone', async ({
-  page,
-  request,
-}) => {
-  await asPerson(page, request, 'admin-text-zoom-consent', {});
-  await page.goto(`${WEB_SIGNED_IN_URL}/admin/consent`);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByRole('textbox').fill('A new version.');
-  await page.getByRole('button', { name: /^Save as version/ }).click();
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-});
+for (const path of ['/admin/consent', '/admin/get-ready'])
+  test(`200% text: ${path} fits on a 320 px phone`, async ({
+    page,
+    request,
+  }) => {
+    await asPerson(
+      page,
+      request,
+      `admin-text-zoom${path.replaceAll('/', '-')}`,
+      {},
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('textbox').fill('A new version.');
+    await page.getByRole('button', { name: /^Save as version/ }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
 
 // The same texts inside Share: the testimony consent before a first story, and the optional
 // sharing box on the Review step (REQ-SHR-142), opened at 200% text on the smallest phone and a

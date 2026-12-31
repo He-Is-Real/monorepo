@@ -108,7 +108,7 @@ test('the founder’s video routes fit the contract', async ({ request }) => {
   expect((await check(request, '/v1/site-videos/contact')).status).toBe(404);
 });
 
-test('the four legal texts, the sharing principles and their versions fit the contract (plan 4e)', async ({
+test('the four legal texts, the sharing principles, the Get ready texts and their versions fit the contract (plan 4e)', async ({
   request,
 }) => {
   for (const document of [
@@ -117,6 +117,8 @@ test('the four legal texts, the sharing principles and their versions fit the co
     'social-media-sharing-consent',
     'privacy-notice',
     'sharing-principles',
+    'preparation-guidelines',
+    'guiding-questions',
   ]) {
     const { status, body } = await check(
       request,

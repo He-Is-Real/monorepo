@@ -49,7 +49,8 @@ const notFound = (what: string) =>
   );
 
 /**
- * api-public-read.yaml, tag Legal (plan 4e): the four legal texts and the sharing principles, each a series of versions
+ * api-public-read.yaml, tag Legal (plan 4e): the four legal texts, the sharing principles and the Get
+ * ready texts, each a series of versions
  * numbered from 0 and kept for ever, unchanged. The latest is in force (a saved version takes
  * effect at once). Reference data anyone may read; never who saved a version (the audit log is
  * api-admin's).

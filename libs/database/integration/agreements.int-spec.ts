@@ -131,7 +131,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       },
     );
 
-    it('nobody changes or deletes a saved version, the migrator included (REQ-CON-002, REQ-CON-062)', async () => {
+    it('nobody changes or deletes a saved version, the migrator included (REQ-CON-002, REQ-CON-062, REQ-ADM-046)', async () => {
       for (const table of LEGAL_TABLES) {
         for (const db of [admin, migrator]) {
           for (const sql of [

@@ -9,7 +9,7 @@ import {
   documentHref,
   documentVersionHref,
   longDate,
-  type LegalDocumentName,
+  type PublicDocument,
 } from '@/lib/legal-text';
 import { Heading, Notice, Text } from '@heisreal/web-ui';
 
@@ -25,7 +25,7 @@ export function LegalDocumentPage({
   latest,
   versions,
 }: {
-  document: LegalDocumentName;
+  document: PublicDocument;
   /** The version shown; null when it can't be read. */
   version: LegalVersion | null;
   text: string | null;

@@ -148,12 +148,12 @@ SELECT id, title, fn::story::status_of($this) AS status, submitter,
 SELECT id, status, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
   FROM user WHERE testimonyConsent != NONE LIMIT 2;
 SELECT VALUE fn::story::status_of($this) FROM story;
-SELECT id, release_date FROM termsOfUseAgreement, testimonyConsent, socialMediaSharingConsent, privacyNotice, sharingPrinciples;
+SELECT id, release_date FROM termsOfUseAgreement, testimonyConsent, socialMediaSharingConsent, privacyNotice, sharingPrinciples, preparationGuidelines, guidingQuestions;
 EOF
 ```
 
 Expect: the story with its file rows, people with consent pointers and dates, stories in their
-states, the legal texts and the sharing principles.
+states, the legal texts, the sharing principles and the Get ready texts.
 
 ### 7. Replay erasures since the backup
 

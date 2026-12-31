@@ -1908,13 +1908,15 @@ components:
     LegalDocumentName:
       type: string
       description: |
-        Plan 4e's four legal texts and the sharing principles, each a series of immutable versions numbered from 0 (the latest is in
-        force): `terms-of-use` (people agree before using their account; it says they must be 18 or over),
+        Plan 4e's four legal texts, the sharing principles and the Get ready page's two texts, each a series
+        of immutable versions numbered from 0 (the latest is in force): `terms-of-use` (people agree before using their account; it says they must be 18 or over),
         `testimony-consent` (agreed before a person's first story and again for a newer version; covers every
         story they submit), `social-media-sharing-consent` (the optional box at the end of an upload, per
-        story), `privacy-notice` (shown on the site with its past versions; nobody agrees to it) and
+        story), `privacy-notice` (shown on the site with its past versions; nobody agrees to it),
         `sharing-principles` (not a legal text: the principles a story is expected to honour; Admins edit
-        it, nobody agrees to it and no public page shows it).
+        it, nobody agrees to it and no public page shows it), and `preparation-guidelines` and
+        `guiding-questions` (not legal texts: Admins edit them, `/get-ready` shows the latest of each to
+        everyone, and nobody agrees to them).
       enum:
         [
           terms-of-use,
@@ -1922,6 +1924,8 @@ components:
           social-media-sharing-consent,
           privacy-notice,
           sharing-principles,
+          preparation-guidelines,
+          guiding-questions,
         ]
 
     LegalDocumentVersion:
@@ -1994,7 +1998,7 @@ components:
 
     AdminLegalDocumentVersionList:
       type: object
-      description: 'For `/admin/consent`: the latest version with its Markdown, and every version, newest first.'
+      description: 'For `/admin/consent` and `/admin/get-ready`: the latest version with its Markdown, and every version, newest first.'
       required: [document, latest, data]
       additionalProperties: false
       properties:

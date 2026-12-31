@@ -129,6 +129,24 @@ test('a failed video lookup is never saved: the next visit plays the video (REQ-
   }
 });
 
+test('Get ready without its guides is never saved: it says so, and the next visit shows them (REQ-BRW-055, REQ-ERR-020)', async ({
+  page,
+}) => {
+  await hook(page, 'fail?restarting');
+  try {
+    await page.goto('/get-ready');
+    await expect(
+      page.getByRole('main').locator('[data-restarting]'),
+    ).toContainText('Our compute is currently restarting.');
+  } finally {
+    await hook(page, 'recover');
+  }
+  await page.goto('/get-ready');
+  await expect(
+    page.getByRole('main').getByText('Lighting', { exact: true }),
+  ).toBeVisible();
+});
+
 test('while the database restarts, the privacy notice and terms say so with the countdown, and that page is never kept (REQ-ERR-020, REQ-ERR-031)', async ({
   page,
 }) => {

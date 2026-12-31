@@ -1,10 +1,14 @@
 import { cacheLife } from 'next/cache';
+import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
+import { Guidelines } from '@/components/get-ready/guidelines';
+import { LegalMarkdown } from '@/components/legal/legal-markdown';
 import { ButtonLink } from '@/components/page/button-link';
-import { Card, Disclosure, Heading, Tag, Text } from '@heisreal/web-ui';
+import { Card, Heading, Tag, Text } from '@heisreal/web-ui';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
+import { RestartingMessage } from '@/components/restarting/restarting-message';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
+import { type Guides, readGuides } from './guides';
 import { pageMetadata } from '@/lib/seo';
-import { GUIDELINES, QUESTIONS, STARTER_TOPICS } from './guides';
 
 /** Per request: URLs come from SITE_URL (seo.ts). */
 export function generateMetadata() {
@@ -15,38 +19,6 @@ export function generateMetadata() {
     path: '/get-ready',
   });
 }
-
-const RESOURCES = [
-  {
-    title: 'Preparation guidelines',
-    text: 'Practical tips on recording or writing a testimony with clarity and authenticity.',
-    content: <Guidelines />,
-  },
-  {
-    title: 'Starter topics',
-    text: 'Not sure where to begin? Ideas to spark your thinking about what to share.',
-    content: (
-      <ul className="flex flex-wrap gap-2">
-        {STARTER_TOPICS.map((topic) => (
-          <li key={topic} className="max-w-full">
-            <Tag className="py-1">{topic}</Tag>
-          </li>
-        ))}
-      </ul>
-    ),
-  },
-  {
-    title: 'Questions to guide you',
-    text: 'Meaningful prompts to help you find and frame your story.',
-    content: (
-      <Text as="ol" className="flex list-decimal flex-col gap-2 pl-6">
-        {QUESTIONS.map((question) => (
-          <li key={question}>{question}</li>
-        ))}
-      </Text>
-    ),
-  },
-];
 
 const TIPS = [
   {
@@ -67,22 +39,70 @@ const TIPS = [
   },
 ];
 
-function Guidelines() {
-  return GUIDELINES.map(({ title, tips }) => (
-    <Disclosure key={title} summary={title}>
-      <ul className="flex flex-col gap-3">
-        {tips.map((tip) => (
-          <li key={tip.title}>
-            <Text weight="bold">{tip.title}</Text>
-            <Text tone="quiet">{tip.text}</Text>
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
-  ));
+/** The three guides, each in its card. */
+function GuideCards({ guidelines, questions, topics }: Guides) {
+  const cards = [
+    {
+      title: 'Preparation guidelines',
+      text: 'Practical tips on recording a testimony with clarity and authenticity.',
+      content: <Guidelines text={guidelines} />,
+    },
+    // With no theme highlighted there is nothing to list.
+    ...(topics.length > 0
+      ? [
+          {
+            title: 'Starter topics',
+            text: 'Not sure where to begin? Ideas to spark your thinking about what to share.',
+            content: (
+              <ul className="flex flex-wrap gap-2" data-starter-topics="">
+                {topics.map((topic) => (
+                  <li key={topic.id} className="max-w-full">
+                    <Tag className="py-1">{topic.name}</Tag>
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
+        ]
+      : []),
+    {
+      title: 'Questions to guide you',
+      text: 'Meaningful prompts to help you find and frame your story.',
+      content: <LegalMarkdown text={questions} topLevel={4} />,
+    },
+  ];
+  return (
+    <ul className="flex flex-col gap-5">
+      {cards.map((card) => (
+        <li key={card.title}>
+          <Card className="p-6 sm:px-8 sm:py-7">
+            <Heading level={3} className="mb-2">
+              {card.title}
+            </Heading>
+            <Text tone="quiet" className="mb-4">
+              {card.text}
+            </Text>
+            {card.content}
+          </Card>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-function GetReadyContent() {
+/** What shows in the guides' place when they can't be read; the rest of the page still helps. */
+function GuidesUnavailable({ seconds }: { seconds?: number }) {
+  return seconds === undefined ? (
+    <TryAgainLaterNotice data-guides-problem="" />
+  ) : (
+    <RestartingMessage seconds={seconds} variant="inline" />
+  );
+}
+
+/** The page; `keep` for its saved copy, which is never one missing its guides. */
+async function GetReady({ keep }: { keep: boolean }) {
+  const guides = await readGuides();
+  if (keep && 'unavailable' in guides) throw new Error('guides unavailable');
   return (
     <main id="main" className="flex-1 py-12 sm:py-20">
       <NarrowColumn>
@@ -96,21 +116,11 @@ function GetReadyContent() {
           <h2 id="resources" className="sr-only">
             Resources
           </h2>
-          <ul className="flex flex-col gap-5">
-            {RESOURCES.map((r) => (
-              <li key={r.title}>
-                <Card className="p-6 sm:px-8 sm:py-7">
-                  <Heading level={3} className="mb-2">
-                    {r.title}
-                  </Heading>
-                  <Text tone="quiet" className="mb-4">
-                    {r.text}
-                  </Text>
-                  {r.content}
-                </Card>
-              </li>
-            ))}
-          </ul>
+          {'unavailable' in guides ? (
+            <GuidesUnavailable seconds={guides.restartingSeconds} />
+          ) : (
+            <GuideCards {...guides} />
+          )}
         </section>
 
         <Card className="mb-14 flex flex-col items-start gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8">
@@ -171,11 +181,12 @@ function GetReadyContent() {
 
 /** Per request, or this page's saved copy (page-cache.config.ts). */
 export default function GetReadyPage() {
-  return cachedPage('/get-ready', savedPage, () => <GetReadyContent />);
+  return cachedPage('/get-ready', savedPage, () => <GetReady keep={false} />);
 }
 
 async function savedPage(life: PageCacheLife) {
   'use cache';
   cacheLife(life);
-  return <GetReadyContent />;
+  // Called, not rendered, so a failed read rejects here and nothing is kept.
+  return GetReady({ keep: true });
 }
