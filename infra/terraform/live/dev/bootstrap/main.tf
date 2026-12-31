@@ -44,7 +44,7 @@ module "bootstrap" {
   project_name    = "He Is Real dev"
   environment     = "dev"
   org_id          = "463617123121"
-  billing_account = "01803E-B00849-FA2416"
+  billing_account = "0128EC-B02643-050B16"
   region          = "europe-west2"
 
   github_repository    = "He-Is-Real/monorepo"
@@ -52,6 +52,7 @@ module "bootstrap" {
 
   budget_amount          = 15
   budget_alert_fractions = [0.2, 0.5] # emails at 3 and 7.50 (15 is always added)
+  budget_alert_email     = "info@heisreal.today"
 
   developers = [
     "user:joel@heisreal.today",
