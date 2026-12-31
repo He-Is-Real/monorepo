@@ -29,6 +29,7 @@ variables {
   github_repository_id   = "1"
   budget_amount          = 15
   budget_alert_fractions = [0.2]
+  budget_alert_email     = "budget@example.com"
   developers             = ["user:dev@heisreal.today"]
 }
 

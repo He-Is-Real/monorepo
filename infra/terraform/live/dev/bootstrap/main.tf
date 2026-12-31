@@ -52,6 +52,7 @@ module "bootstrap" {
 
   budget_amount          = 15
   budget_alert_fractions = [0.2, 0.5] # emails at 3 and 7.50 (15 is always added)
+  budget_alert_email     = "info@heisreal.today"
 
   developers = [
     "user:joel@heisreal.today",

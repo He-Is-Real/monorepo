@@ -69,3 +69,8 @@ variable "default_service_accounts_disabled" {
     error_message = "Only Google's own default service accounts, \"compute\" and \"app_engine\", can be set here."
   }
 }
+
+variable "budget_alert_email" {
+  description = "Address that gets the budget alert emails, as well as the project's owners."
+  type        = string
+}
