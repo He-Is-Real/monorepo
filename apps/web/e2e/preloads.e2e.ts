@@ -90,7 +90,7 @@ test('the logo, the staff menu’s links and the Admin link are not fetched when
   const preloads = watchPreloads(page);
   await page.goto(`${WEB_SIGNED_IN_URL}/admin`);
   const staffMenu = page.getByRole('navigation', { name: 'Admin pages' });
-  await expect(staffMenu.getByRole('link')).toHaveCount(6);
+  await expect(staffMenu.getByRole('link')).toHaveCount(7);
   await comeIntoViewAll(staffMenu.getByRole('link'));
   await comeIntoView(
     (await openMenu(page)).getByRole('link', { name: 'Admin' }),
