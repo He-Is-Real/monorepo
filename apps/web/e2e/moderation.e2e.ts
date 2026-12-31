@@ -160,6 +160,11 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043,
   await expect(page.locator('[data-sender-email]')).toContainText(
     'It stays until an Admin removes it.',
   );
+  // And the social media consent's words open.
+  await page.getByText('Read what they agreed to (version 0)').click();
+  await expect(
+    page.locator('[data-review-sharing] [data-legal-text]'),
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
 });
@@ -1972,6 +1977,36 @@ test.describe('moderation', () => {
       'Staff',
       'Block list',
     ]);
+  });
+
+  test('an admin, never a moderator, sees whether a story may be shared on social media, with the version agreed to (REQ-MOD-191)', async ({
+    page,
+  }) => {
+    const sharing = page.locator('[data-review-sharing]');
+    await useSession(page, 'moderator-no-sharing');
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
+    await expect(page.locator('[data-history-entry]').first()).toBeVisible();
+    await expect(sharing).toHaveCount(0);
+
+    await useSession(page, fresh('admin-sharing'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
+    await expect(sharing).toContainText('Social media: allowed');
+    await expect(sharing).toContainText(
+      'The person agreed on 10 Nov 2026 to us sharing this story on social media. Only admins see this.',
+    );
+    // Version 0, not the latest: only version 1 names WhatsApp.
+    await sharing.getByText('Read what they agreed to (version 0)').click();
+    const text = sharing.getByRole('region', {
+      name: 'The social media sharing consent, version 0',
+    });
+    await expect(text).toContainText('YouTube, Instagram, TikTok and Facebook');
+    await expect(text).not.toContainText('WhatsApp');
+
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    await expect(sharing).toContainText('Social media: not allowed');
+    await expect(sharing).toContainText(
+      'The person hasn’t agreed to this, so don’t share this story on social media.',
+    );
   });
 
   test('an admin, never a moderator, sees the email and address a story was sent with, and blocks each on the page (EM-1, EM-2) (REQ-ACC-046, REQ-ACC-050, REQ-ACC-051, REQ-ACC-052, REQ-ACC-053, REQ-MOD-022)', async ({

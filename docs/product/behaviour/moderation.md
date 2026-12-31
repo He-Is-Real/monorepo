@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-191
+Next id: REQ-MOD-192
 
 ## Contents
 
@@ -89,6 +89,8 @@ Next id: REQ-MOD-191
 - **REQ-MOD-047** Each timeline step shows what happened, whether the owner, a Moderator (by email) or the system made it, when, and any note a Moderator left. [EM-1]
   Example: sent, sent again, sent back with the note, taken down to edit, approved, rejected, taken down with the reason, shown again, a new file or picture, words changed, a file that can't be used.
 - **REQ-MOD-048** Any story on the list opens, and a published one; a draft never sent opens for Admins only. [MD-3]
+- **REQ-MOD-191** On a story that was sent, the review page says above the story whether its owner allowed sharing on social media, when, and the version agreed to, which opens in place. Admins only; Moderators never see it. [J-2026-12-31]
+  Why: Moderators don't need it to review a story.
 - **REQ-MOD-051** Until the video host has processed a video or audio file, the page says it is still being processed instead of playing it. [J-2026-11-09-MOD]
 - **REQ-MOD-188** While the list has a story under "Processing / cooldown" (REQ-MOD-170), its review page says "Processing / cooldown", and a warning before the story starts "This story can't be approved yet." [J-2026-12-29m]
 - **REQ-MOD-189** That warning gives the list's reason (REQ-MOD-172) as a sentence: "It can be approved from 14:20.", "Its video is being processed." or "Its transcript is being made." It includes REQ-MOD-051's words when both are about the same file. [J-2026-12-29m]

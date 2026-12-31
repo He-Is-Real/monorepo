@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-205
+Next id: REQ-SHR-206
 
 ## Contents
 
@@ -67,6 +67,7 @@ Next id: REQ-SHR-205
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]
 - **REQ-SHR-017** The preview page shows the public story page's own parts, with a banner "Only you can see this preview", and no heart, share or related stories. Only the story's owner can open it. [J-2026-11-10-SHRb]
+- **REQ-SHR-205** On a story that was sent, the preview page says above the story whether its owner allowed sharing on social media and when. The consent version they agreed to, or the latest one if they did not allow it, opens in place. [J-2026-12-31]
 - **REQ-SHR-019** The links to the person's own video, audio and picture are signed only when that one story is read (never in the list, never publicly). [J-2026-11-10-SHRb]
 - **REQ-SHR-021** "Review and submit" shows the answers as aligned rows: label, answer and its link on one line on wider screens; on phones the label and link share the top line and the answer sits under them. [RP-1]
 - **REQ-SHR-022** Each link on "Review and submit" keeps its 44 px tap area and its full name, for example "Change title". [RP-1]

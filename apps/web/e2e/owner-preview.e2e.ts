@@ -127,7 +127,57 @@ async function drawn(page: Page, width: number, height: number) {
 const preview = (page: Page) =>
   page.getByRole('link', { name: /See your story preview/ });
 
+test('the preview of a story not allowed on social media says so, with the latest words; a draft says nothing (REQ-SHR-205)', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(!BEHAVIOUR_DEVICES.includes(info.project.name), 'behaviour');
+  const choice = page.locator('[data-sharing-choice]');
+  await person(page, request, transcribed());
+  await page.goto(PREVIEW);
+  await expect(choice).toContainText(
+    'You haven’t allowed us to share this story on social media.',
+  );
+  await choice.getByText('Read the sharing consent (version 1)').click();
+  await expect(choice.locator('[data-legal-text]')).toContainText('WhatsApp');
+
+  await person(page, request, videoDraft(true));
+  await page.goto(PREVIEW);
+  await expect(page.locator('[data-preview-banner]')).toBeVisible();
+  await expect(choice).toHaveCount(0);
+});
+
 test.describe('the preview page fits every screen', () => {
+  test('with the social media sharing consent open: the version agreed to (REQ-SHR-205)', async ({
+    page,
+    request,
+  }) => {
+    await person(
+      page,
+      request,
+      transcribed({
+        socialMediaSharingConsent: {
+          version: 0,
+          agreedAt: '2026-06-01T10:00:00.000Z',
+        },
+      }),
+    );
+    await page.goto(PREVIEW);
+    const choice = page.locator('[data-sharing-choice]');
+    await expect(choice).toContainText(
+      'You allowed us to share this story on social media on 1 Jun 2026.',
+    );
+    await choice.getByText('Read what you agreed to (version 0)').click();
+    // Version 0, not the latest: only version 1 names WhatsApp.
+    const text = choice.getByRole('region', {
+      name: 'The social media sharing consent, version 0',
+    });
+    await expect(text).toContainText('YouTube, Instagram, TikTok and Facebook');
+    await expect(text).not.toContainText('WhatsApp');
+    await expectNoHorizontalOverflow(page);
+    await expectAllTargets(page);
+  });
+
   for (const ready of [true, false]) {
     test(`with the video ${ready ? 'ready' : 'still with Bunny'}, with 44 px targets`, async ({
       page,

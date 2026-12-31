@@ -7,7 +7,12 @@ import {
   type StoryFilters,
   type StoryFormat,
 } from '@heisreal/story-filters';
-import { ApiUserProblem, NotSignedIn, StaleVersion } from '@/lib/api-user';
+import {
+  type Agreement,
+  ApiUserProblem,
+  NotSignedIn,
+  StaleVersion,
+} from '@/lib/api-user';
 import type {
   MediaPlayback,
   PublicStory,
@@ -276,6 +281,11 @@ export interface ModerationStory {
   senderEmail: string | null;
   /** Whether `senderEmail` is on the block list; null when `senderEmail` is. */
   senderEmailBlocked: boolean | null;
+  /**
+   * The social media sharing consent its owner ticked for it, or null. Admins only: always null
+   * for a Moderator. Missing from an api-admin older than this page (during a deploy).
+   */
+  socialMediaSharingConsent?: Agreement | null;
   /** What a decision names in `If-Match`. */
   reviewTag: string;
   statusLog: StatusEntry[];

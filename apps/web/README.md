@@ -96,7 +96,7 @@ sent anywhere else.
 - The header's bootstrap answer drives `src/components/consent/consent-prompts.tsx`, in the
   browser only: anyone who hasn't agreed to the latest terms of use (a new account, or the terms
   changed since) is sent to `/consent/terms?redirect_url=<this page>` (sign-in, the step itself,
-  `/privacy`, `/terms` and `/testimony-consent` stay open). Someone on an older testimony consent sees a banner under the
+  and the legal texts' own pages stay open). Someone on an older testimony consent sees a banner under the
   header leading to `/consent/testimony` (not on `/share`, which asks in the flow; someone who never
   agreed is asked before their first story). "Not now" lasts for the page load. A failed bootstrap
   blocks nothing.
@@ -137,10 +137,13 @@ stub session (localStorage `e2e-session`), so parallel tests never share hearts.
 
 ## Legal documents (plan 4e)
 
-- `/privacy`, `/terms` and `/testimony-consent` read the document from api-public-read on the
+- `/privacy`, `/terms`, `/testimony-consent` and `/social-media-sharing-consent` read the document from api-public-read on the
   server, per request, and show the latest version in the site's own formatting, with its number
   and the earlier versions; `/versions/<n>` under each shows any version. If api-public-read can't
   answer, they say so.
+- A story's social media sharing consent (My submissions, the owner's preview, and the review page for
+  Admins) opens in place at the version agreed to: the browser reads it from web's `GET /legal-text`
+  when it is opened (`src/components/legal/version-text.tsx`).
 - Every legal text (those pages, the agreement steps, the submit flow and the admin preview) goes
   through one renderer, `src/lib/markdown.ts` (markdown-it, raw HTML off, links only to https:,
   mailto: and this site): headings, lists, tables, links, bold and inline `code`.

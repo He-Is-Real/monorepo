@@ -290,6 +290,8 @@ const PUBLIC: [string, string | RegExp, ((page: Page) => Locator)?][] = [
   ['/terms/versions/1', 'Terms of use'],
   ['/testimony-consent', 'Testimony consent'],
   ['/testimony-consent/versions/1', 'Testimony consent'],
+  ['/social-media-sharing-consent', 'Social media sharing consent'],
+  ['/social-media-sharing-consent/versions/0', 'Social media sharing consent'],
   ['/accessibility', 'Accessibility'],
   ['/share', 'Share your story'],
   ['/no-such-page', 'We couldn’t find that page'],

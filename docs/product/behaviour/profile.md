@@ -2,7 +2,7 @@
 
 Who: Signed-in person, Moderator, the system.
 Data: `docs/db-permissions.md#person-linked-tables`
-Next id: REQ-PRO-049
+Next id: REQ-PRO-050
 
 ## The two pages
 
@@ -21,6 +21,7 @@ Next id: REQ-PRO-049
 - **REQ-PRO-004** When a Moderator took a story down, its owner sees "Taken down by our team" with the reason under "What our team said", never "back by itself". [MD-2]
 - **REQ-PRO-005** Drafts and stories being edited or sent back have "Continue" ("Continue editing" once sent before), and each says the date after which the nightly clean-up deletes it if nobody touches it; each rejected story says the date the nightly clean-up deletes it. [G3]
 - **REQ-PRO-006** Every story that isn't on the site has "Preview", the person's own "see it as others will" page; a published one has "View" instead. [J-2026-11-10-PRO]
+- **REQ-PRO-049** Each story that was sent says whether its owner allowed sharing on social media, and if so when, with the consent version they agreed to opening in place. [J-2026-12-31]
 
 ## Needs a new file
 

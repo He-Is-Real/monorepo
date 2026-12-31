@@ -5,16 +5,16 @@ import { NarrowColumn } from '@/components/page/page-header';
 import { TextLink } from '@/components/page/text-link';
 import type { LegalVersion } from '@/lib/legal';
 import {
-  DOCUMENT_TITLES,
+  DOCUMENT_NAMES,
   documentHref,
   documentVersionHref,
   longDate,
-  type PublicDocument,
+  type LegalDocumentName,
 } from '@/lib/legal-text';
 import { Heading, Notice, Text } from '@heisreal/web-ui';
 
 /**
- * A legal text's page (plan 4e): /privacy, /terms and /testimony-consent show the latest version,
+ * A legal text's page (plan 4e): /privacy, /terms and the others show the latest version,
  * and `/versions/<n>` under each any version from 0, in the site's own formatting, with its number and date and the other versions. Every version is kept
  * for ever, so a person can read exactly what they agreed to, or were told.
  */
@@ -25,7 +25,7 @@ export function LegalDocumentPage({
   latest,
   versions,
 }: {
-  document: PublicDocument;
+  document: LegalDocumentName;
   /** The version shown; null when it can't be read. */
   version: LegalVersion | null;
   text: string | null;
@@ -35,7 +35,8 @@ export function LegalDocumentPage({
   versions: LegalVersion[];
 }) {
   const inForce = latest;
-  const title = DOCUMENT_TITLES[document];
+  const name = DOCUMENT_NAMES[document];
+  const title = `${name[0].toUpperCase()}${name.slice(1)}`;
   const others = versions.filter((v) => v.version !== version?.version);
   return (
     <main id="main" className="flex-1 py-12 sm:py-20">
@@ -65,7 +66,7 @@ export function LegalDocumentPage({
                 <Text as="span" size="small">
                   This is an earlier version, kept so you can see what it said.{' '}
                   <TextLink href={documentHref(document)} touch>
-                    Read the latest {title.toLowerCase()} (version {inForce})
+                    Read the latest {name} (version {inForce})
                   </TextLink>
                 </Text>
               </Notice>

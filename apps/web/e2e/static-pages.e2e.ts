@@ -31,6 +31,10 @@ const PAGES = [
   { path: '/privacy', h1: 'Privacy notice' },
   { path: '/terms', h1: 'Terms of use' },
   { path: '/testimony-consent', h1: 'Testimony consent' },
+  {
+    path: '/social-media-sharing-consent',
+    h1: 'Social media sharing consent',
+  },
   { path: '/accessibility', h1: 'Accessibility' },
 ] as const;
 

@@ -31,7 +31,6 @@ import {
   DOCUMENT_NAMES,
   DOCUMENT_TITLES,
   documentVersionHref,
-  isPublicDocument,
   LEGAL_DOCUMENTS,
   type LegalDocumentName,
   shortDate,
@@ -372,18 +371,12 @@ function EditVersion({
                 key={v.version}
                 data-version={v.version}
               >
-                {isPublicDocument(document) ? (
-                  <TextLink
-                    kind="standalone"
-                    href={documentVersionHref(document, v.version)}
-                  >
-                    Version {v.version}
-                  </TextLink>
-                ) : (
-                  <Text as="span" size="inherit" tone="normal" weight="bold">
-                    Version {v.version}
-                  </Text>
-                )}
+                <TextLink
+                  kind="standalone"
+                  href={documentVersionHref(document, v.version)}
+                >
+                  Version {v.version}
+                </TextLink>
                 , in force since {shortDate(v.releaseDate)}
                 {v.version === current.version ? ' (current)' : ''}
               </Text>

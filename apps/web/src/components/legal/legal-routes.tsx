@@ -7,7 +7,7 @@ import {
   getLegalDocumentVersion,
   legalRestartWait,
   LegalUnavailableError,
-  type PublicDocument,
+  type LegalDocumentName,
 } from '@/lib/legal';
 import { currentLegalDocument } from '@/lib/current-legal';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
@@ -16,7 +16,7 @@ import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
 class NotKept extends Error {}
 
 /**
- * /privacy, /terms and /testimony-consent (plan 4e): the latest version from api-public-read, through the one saved
+ * Each text's own page, /privacy, /terms… (plan 4e): the latest version from api-public-read, through the one saved
  * read the header's privacy-notice banner shares (current-legal.ts), so a version an admin saves
  * shows within that row's time (page-cache.config.ts) on both. While the database restarts, the
  * restarting message with its countdown (REQ-ERR-020, REQ-ERR-031), never kept as the saved copy.
@@ -24,7 +24,7 @@ class NotKept extends Error {}
 export async function CurrentDocument({
   document,
 }: {
-  document: PublicDocument;
+  document: LegalDocumentName;
 }) {
   const read = await currentLegalDocument(document);
   const seconds = legalRestartWait(read);
@@ -46,14 +46,16 @@ const VERSION_PATH = {
   'privacy-notice': '/privacy/versions/[number]',
   'terms-of-use': '/terms/versions/[number]',
   'testimony-consent': '/testimony-consent/versions/[number]',
+  'social-media-sharing-consent':
+    '/social-media-sharing-consent/versions/[number]',
 } as const;
 
-/** /privacy/versions/<n>, and the same for the other two (from 0): one version, kept for ever. */
+/** /privacy/versions/<n>, and the same for the others (from 0): one version, kept for ever. */
 export function DocumentVersion({
   document,
   number,
 }: {
-  document: PublicDocument;
+  document: LegalDocumentName;
   number: string;
 }) {
   if (!/^(0|[1-9][0-9]{0,8})$/.test(number)) notFound();
@@ -66,7 +68,7 @@ export function DocumentVersion({
 
 async function savedVersion(
   life: PageCacheLife,
-  document: PublicDocument,
+  document: LegalDocumentName,
   number: string,
 ) {
   'use cache';
@@ -75,7 +77,7 @@ async function savedVersion(
 }
 
 async function renderVersion(
-  document: PublicDocument,
+  document: LegalDocumentName,
   number: string,
   keep: boolean,
 ) {

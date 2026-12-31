@@ -13,6 +13,7 @@ import { RequiresRole } from '@heisreal/roles';
 import type { Response } from 'express';
 import { isCursorTime } from '../cursor-time';
 import { AllStoriesStore, type SummaryRow } from './all-stories.store';
+import { sharingConsentOf } from './sharing-consent';
 
 type Opt<T> = T | null | undefined;
 
@@ -142,13 +143,7 @@ export class AllStoriesController {
             processing: or(s.image.processing),
           }
         : null,
-      socialMediaSharingConsent:
-        s.sharingVersion != null && s.sharingAt
-          ? {
-              version: s.sharingVersion,
-              agreedAt: iso(s.sharingAt) as string,
-            }
-          : null,
+      socialMediaSharingConsent: sharingConsentOf(s),
       statusLog: log.map((e) => ({
         id: recordKey(e.id),
         status: e.status,

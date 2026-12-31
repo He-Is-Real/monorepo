@@ -7,6 +7,7 @@ import {
   type UnusableReason,
   unusableWords,
 } from '@/components/share/media-file';
+import { VersionText } from '@/components/legal/version-text';
 import { previewHref } from '@/components/share/own-media';
 import {
   Button,
@@ -203,14 +204,27 @@ export function StoryRow({
         )}
         <StateNote story={story} label={label} limits={limits} />
         {shared && (
+          <div className="mb-3">
+            <Text data-shared-on-social="" size="small" tone="quiet">
+              You allowed us to share it on social media (on{' '}
+              {shortDate(shared.agreedAt)}).
+            </Text>
+            <VersionText
+              document="social-media-sharing-consent"
+              version={shared.version}
+              summary={`Read what you agreed to (version ${shared.version})`}
+              className="mt-2"
+            />
+          </div>
+        )}
+        {shared === null && story.submittedAt && (
           <Text
-            data-shared-on-social=""
+            data-not-shared-on-social=""
             size="small"
             tone="quiet"
             className="mb-3"
           >
-            You allowed us to share it on social media (on{' '}
-            {shortDate(shared.agreedAt)}).
+            You haven’t allowed us to share it on social media.
           </Text>
         )}
 

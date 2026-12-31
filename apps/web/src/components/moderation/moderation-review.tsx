@@ -25,6 +25,7 @@ import {
 } from './moderation-api';
 import { Decisions, type ReviewNotice } from './review-decisions';
 import { Sender } from './review-sender';
+import { ReviewSharing } from './review-sharing';
 
 type Loaded =
   | { status: 'loading' }
@@ -321,6 +322,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
         story={story}
         client={client}
       />
+      <ReviewSharing story={story} />
       <WaitNote story={story} wait={wait} />
       <MediaNote story={story} wait={wait} processed={processed} />
       <StoryArticle

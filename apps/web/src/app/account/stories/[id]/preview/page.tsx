@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { OwnStoryPreview } from '@/components/account/own-story-preview';
 import { pageMetadata } from '@/lib/seo';
+import { getShareLegal } from '@/lib/share-legal';
 import { Card } from '@heisreal/web-ui';
 
 type Props = { params: Promise<{ id: string }> };
@@ -38,7 +39,7 @@ export default async function OwnStoryPreviewPage({ params }: Props) {
           </p>
         </Card>
       </noscript>
-      <OwnStoryPreview id={id} />
+      <OwnStoryPreview id={id} sharing={getShareLegal()} />
     </main>
   );
 }
