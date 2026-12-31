@@ -13,6 +13,7 @@ import { pageCacheLife, type PageCacheLife } from '@/lib/page-cache';
 const CURRENT_PATH = {
   'privacy-notice': '/privacy',
   'terms-of-use': '/terms',
+  'testimony-consent': '/testimony-consent',
 } as const;
 
 /**
@@ -23,7 +24,7 @@ class NotKept extends Error {}
 
 /**
  * A public text's latest version and its list, from api-public-read: one saved read, kept for the
- * time its page's row gives (page-cache.config.ts: /privacy, /terms), shared by the page and the
+ * time its page's row gives (page-cache.config.ts), shared by the page and the
  * header's privacy-notice banner, so both see the same latest version. Not kept, or not
  * readable from the saved read: read fresh. A {@link LegalUnavailableError} when it can't be read.
  *

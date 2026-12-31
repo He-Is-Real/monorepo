@@ -14,9 +14,8 @@ import {
 import { Heading, Notice, Text } from '@heisreal/web-ui';
 
 /**
- * A legal text's page (plan 4e): /privacy and /terms show the latest version (the privacy notice,
- * the terms of use), /privacy/versions/<n> and /terms/versions/<n> any version from 0, in the
- * site's own formatting, with its number and date and the other versions. Every version is kept
+ * A legal text's page (plan 4e): /privacy, /terms and /testimony-consent show the latest version,
+ * and `/versions/<n>` under each any version from 0, in the site's own formatting, with its number and date and the other versions. Every version is kept
  * for ever, so a person can read exactly what they agreed to, or were told.
  */
 export function LegalDocumentPage({

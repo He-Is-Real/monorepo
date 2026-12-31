@@ -30,6 +30,7 @@ const PAGES = [
   { path: '/contact', h1: 'Get in touch', cta: 'Email info@heisreal.today' },
   { path: '/privacy', h1: 'Privacy notice' },
   { path: '/terms', h1: 'Terms of use' },
+  { path: '/testimony-consent', h1: 'Testimony consent' },
   { path: '/accessibility', h1: 'Accessibility' },
 ] as const;
 

@@ -27,18 +27,19 @@ export const TESTIMONY_CONSENT_PATH = '/consent/testimony';
 
 /**
  * Pages a person who hasn't agreed to the latest terms of use may stay on: the step itself,
- * sign-in, and the privacy notice and terms they may want to read first (with their numbered
- * versions).
+ * sign-in, and the privacy notice, terms and testimony consent they may want to read first (with
+ * their numbered versions).
  */
 const OPEN_BEFORE_TERMS = [
   TERMS_AGREEMENT_PATH,
   SIGN_IN_PATH,
   '/privacy',
   '/terms',
+  '/testimony-consent',
 ];
 /** `/privacy/versions/3`, `/terms/versions/0`: one numbered version, nothing else. */
 const LEGAL_DOCUMENT_VERSION =
-  /^\/(privacy|terms)\/versions\/(0|[1-9][0-9]{0,8})$/;
+  /^\/(privacy|terms|testimony-consent)\/versions\/(0|[1-9][0-9]{0,8})$/;
 
 /**
  * The step at `path` with `redirect_url` set to where the person is now (`here`); on a step

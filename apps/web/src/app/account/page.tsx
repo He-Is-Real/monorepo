@@ -5,6 +5,7 @@ import {
   FixtureManageAccount,
 } from '@/components/account/manage-account';
 import { OldSubmissionsLink } from '@/components/account/old-submissions-link';
+import { YourConsent } from '@/components/account/your-consent';
 import { ClerkYourData, FixtureYourData } from '@/components/account/your-data';
 import { ButtonLink } from '@/components/page/button-link';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
@@ -90,6 +91,7 @@ export default async function ProfilePage() {
             </Card>
           </section>
         )}
+        {manage && <YourConsent />}
         {e2eFixtures() ? (
           <FixtureYourData />
         ) : clerkPublishableKey() ? (

@@ -23,18 +23,20 @@ export const LEGAL_DOCUMENTS: LegalDocumentName[] = [
 /** What a person agrees to on their account (`AgreementName`). */
 export type AgreementName = 'terms-of-use' | 'testimony-consent';
 
-/** The texts with their own public pages: /terms and /privacy. */
-export type PublicDocument = 'terms-of-use' | 'privacy-notice';
+/** The texts with their own public pages: /terms, /testimony-consent and /privacy. */
+export type PublicDocument =
+  'terms-of-use' | 'testimony-consent' | 'privacy-notice';
 
 const PATHS: Record<PublicDocument, string> = {
   'terms-of-use': '/terms',
+  'testimony-consent': '/testimony-consent',
   'privacy-notice': '/privacy',
 };
 
 export const isPublicDocument = (d: LegalDocumentName): d is PublicDocument =>
   d in PATHS;
 
-/** Where web shows a public text's latest version: `/terms`, `/privacy`. */
+/** Where web shows a public text's latest version: `/terms`, `/testimony-consent`, `/privacy`. */
 export const documentHref = (document: PublicDocument): string =>
   PATHS[document];
 
