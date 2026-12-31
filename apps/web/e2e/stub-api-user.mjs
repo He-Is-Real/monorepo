@@ -715,6 +715,10 @@ const SENDER_EMAIL = {
   mod_video: 'robin.test@example.com',
   mod_written: 'spammer@example.com',
 };
+/** What each story's owner let us share on social media (an older version than the latest). */
+const SHARING_CONSENT = {
+  mod_video: { version: 0, agreedAt: '2026-11-10T12:00:00.000Z' },
+};
 /** The staff member a session's decision names. */
 const staffEmailOf = (token) =>
   roleOf(token) === 'Admin'
@@ -3077,6 +3081,9 @@ async function handle(req, res) {
       senderEmail,
       senderEmailBlocked: senderEmail
         ? blocks.emails.some((b) => b.email === senderEmail)
+        : null,
+      socialMediaSharingConsent: admin
+        ? (SHARING_CONSENT[story.id] ?? null)
         : null,
       statusLog: story.statusLog.map((e) => ({
         unusableReason: null,

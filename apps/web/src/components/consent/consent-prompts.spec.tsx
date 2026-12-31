@@ -39,6 +39,8 @@ describe('someone who must agree to new terms', () => {
     '/terms/versions/1',
     '/testimony-consent',
     '/testimony-consent/versions/1',
+    '/social-media-sharing-consent',
+    '/social-media-sharing-consent/versions/1',
   ])('can still read %s (REQ-CON-045)', (path) => {
     open(path);
     expect(replace).not.toHaveBeenCalled();

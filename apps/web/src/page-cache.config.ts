@@ -35,6 +35,8 @@ export const PAGE_CACHE = {
   '/terms/versions/[number]': { dev: 'off', prod: 30 },
   '/testimony-consent': { dev: 'off', prod: 30 },
   '/testimony-consent/versions/[number]': { dev: 'off', prod: 30 },
+  '/social-media-sharing-consent': { dev: 'off', prod: 30 },
+  '/social-media-sharing-consent/versions/[number]': { dev: 'off', prod: 30 },
 } as const satisfies Record<
   string,
   Record<PageCacheEnvironment, PageCacheTime>

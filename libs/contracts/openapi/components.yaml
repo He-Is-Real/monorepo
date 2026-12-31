@@ -1084,6 +1084,7 @@ components:
           senderIpBlocked,
           senderEmail,
           senderEmailBlocked,
+          socialMediaSharingConsent,
           reviewTag,
           statusLog,
         ]
@@ -1179,6 +1180,14 @@ components:
           type: [boolean, 'null']
           description: |
             Whether `senderEmail` is on the block list. `null` whenever `senderEmail` is.
+        socialMediaSharingConsent:
+          description: |
+            The social media sharing consent its owner ticked for this story, and when; `null` if
+            the box wasn't ticked. Admins only: always `null` for a Moderator, who doesn't need it
+            to review the story.
+          oneOf:
+            - $ref: '#/components/schemas/Agreement'
+            - type: 'null'
         statusLog:
           type: array
           description: |

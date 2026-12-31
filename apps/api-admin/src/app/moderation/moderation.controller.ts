@@ -31,6 +31,7 @@ import { MediaUrls } from '@heisreal/story-cards';
 import { checkStoryFilters, STORY_FORMATS } from '@heisreal/story-filters';
 import type { Request, Response } from 'express';
 import { isCursorTime } from '../cursor-time';
+import { sharingConsentOf } from '../stories/sharing-consent';
 import {
   type Decision,
   type Reviewed,
@@ -506,6 +507,8 @@ export class ModerationController {
         senderIpBlocked: senderIp ? blocked.ip : null,
         senderEmail,
         senderEmailBlocked: senderEmail ? blocked.email : null,
+        // Moderators don't need it to review a story.
+        socialMediaSharingConsent: admin ? sharingConsentOf(s) : null,
         reviewTag: tag,
         statusLog: log.map((e) => ({
           action: e.action,

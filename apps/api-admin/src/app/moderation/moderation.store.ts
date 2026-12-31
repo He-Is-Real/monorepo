@@ -248,7 +248,8 @@ function formatCountsSql({ state, drafts }: ListQuery): string {
  * One story under review (task 3.2): what the public would see, its files' processing state, the
  * transcript of the file it uses now (never the captions, REQ-TRN-021), and its status log with moderators' notes and, on a moderator's entry, the staff member's email
  * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
- * only what an Admin gets: the email and IP address it was sent with (block list). Last, why it
+ * only what an Admin gets: the email and IP address it was sent with (block list) and whether
+ * they let us share it on social media. Last, why it
  * can't be approved yet, when the list has it under `processing` (HELD_LET). One transaction, so
  * its state and that wait are of one moment.
  */
@@ -269,7 +270,9 @@ const STORY_SQL = `BEGIN TRANSACTION;
       object::extend(image.file.{ width, height, processing },
         { path: record::id(image.file) })
     } AS image,
-    IF mediaFile != NONE { mediaFile.transcript } AS transcript
+    IF mediaFile != NONE { mediaFile.transcript } AS transcript,
+    IF socialMediaSharingConsent != NONE { record::id(socialMediaSharingConsent) } AS sharingVersion,
+    socialMediaSharingConsentAgreedAt AS sharingAt
   FROM $s;
   SELECT id, action, status, actor, comment, unusableReason, staffEmail, at,
     IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
@@ -332,6 +335,9 @@ export interface StoryRow {
     processing?: Opt<string>;
   }>;
   transcript?: Opt<TranscriptParagraph[]>;
+  /** The social media sharing consent ticked for it (Admins only), and when. */
+  sharingVersion?: Opt<number>;
+  sharingAt?: Opt<string>;
 }
 
 export interface EntryRow {

@@ -867,6 +867,30 @@ describe('moderation, the read side (api-admin)', () => {
     }
   });
 
+  it('shows an Admin, never a Moderator, the social media sharing consent a story was sent with (REQ-MOD-191)', async () => {
+    await draft(ann, 'ann_social');
+    await run(
+      ann,
+      `BEGIN TRANSACTION;
+       UPDATE story:ann_social SET
+         socialMediaSharingConsent = fn::legal::latest('socialMediaSharingConsent'),
+         socialMediaSharingConsentAgreedAt = time::now();
+       CREATE storyStatusLog CONTENT { story: story:ann_social, action: 'sent' };
+       COMMIT TRANSACTION;`,
+    );
+    const asAdmin = { role: 'Admin', sub: 'user_mod' };
+    const consent = async (id: string, who = {}) =>
+      (await get(`/v1/moderation/stories/${id}`, who)).body
+        .socialMediaSharingConsent;
+    expect(await consent('ann_social', asAdmin)).toEqual({
+      version: 0,
+      agreedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+    });
+    expect(await consent('ann_social')).toBe(null);
+    // The box wasn't ticked.
+    expect(await consent('ann_video', asAdmin)).toBe(null);
+  });
+
   // Part 1a (Joel, 2026-11-10, 2026-11-14): a waiting story, or one the site took
   // off itself, whose file's check gave up on our side after the nightly housekeeping's 3 new
   // checks, says so in the list; every other says nothing.

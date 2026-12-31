@@ -681,6 +681,8 @@ test.describe('behaviour', () => {
       'You allowed us to share it on social media (on 31 Oct 2026).',
     );
     await expect(page.locator('[data-shared-on-social]')).toHaveCount(1);
+    // A draft was never asked.
+    await expect(page.locator('[data-not-shared-on-social]')).toHaveCount(0);
     await page.goto(PROFILE);
     const card = page.locator('[data-download-data]');
     const saving = page.waitForEvent('download');
@@ -999,6 +1001,52 @@ test.describe('behaviour', () => {
       .click();
     await expect(page).toHaveURL(/\/testimony-consent$/);
     await expect(text).toHaveAttribute('data-legal-version', '3');
+  });
+
+  test('My submissions opens the sharing consent a story was sent with, says when there is none, and tries again when the words can’t be read (REQ-PRO-049)', async ({
+    page,
+    request,
+  }) => {
+    const sent = {
+      status: 'approved',
+      submittedAt: '2026-10-31T12:00:00.000Z',
+    };
+    await person(page, request, {
+      testimony: 3,
+      stories: [
+        {
+          id: 's1',
+          title: 'Shared widely',
+          slug: 'shared-widely',
+          ...sent,
+          socialMediaSharingConsent: {
+            version: 0,
+            agreedAt: '2026-10-31T12:00:00.000Z',
+          },
+        },
+        { id: 's2', title: 'Only here', slug: 'only-here', ...sent },
+      ],
+    });
+    let fail = true;
+    await page.route('**/legal-text?*', (route) => {
+      if (!fail) return route.continue();
+      fail = false;
+      return route.fulfill({ status: 503 });
+    });
+    await page.goto(SUBMISSIONS);
+    await expect(row(page, 'Only here')).toContainText(
+      'You haven’t allowed us to share it on social media.',
+    );
+    const shared = row(page, 'Shared widely');
+    await expect(shared).not.toContainText('You haven’t allowed us');
+    await shared.getByText('Read what you agreed to (version 0)').click();
+    await shared.getByRole('button', { name: 'Try again' }).click();
+    // Version 0, not the latest: only version 1 names WhatsApp.
+    const text = shared.getByRole('region', {
+      name: 'The social media sharing consent, version 0',
+    });
+    await expect(text).toContainText('YouTube, Instagram, TikTok and Facebook');
+    await expect(text).not.toContainText('WhatsApp');
   });
 
   test('Your consent, before a first story: the testimony consent isn’t agreed to yet', async ({

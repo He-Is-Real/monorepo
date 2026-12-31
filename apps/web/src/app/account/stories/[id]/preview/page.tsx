@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { OwnStoryPreview } from '@/components/account/own-story-preview';
 import { pageMetadata } from '@/lib/seo';
+import { getShareLegal } from '@/lib/share-legal';
 import { Card } from '@heisreal/web-ui';
 
 type Props = { params: Promise<{ id: string }> };
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function OwnStoryPreviewPage({ params }: Props) {
   await connection();
   const { id } = await params;
+  const { sharing } = await getShareLegal();
   return (
     // As the story page: the article sets its own widths inside the page's padding.
     <main id="main" className="w-full flex-1 px-4 py-8 sm:px-10 sm:py-12">
@@ -38,7 +40,7 @@ export default async function OwnStoryPreviewPage({ params }: Props) {
           </p>
         </Card>
       </noscript>
-      <OwnStoryPreview id={id} />
+      <OwnStoryPreview id={id} sharing={sharing} />
     </main>
   );
 }

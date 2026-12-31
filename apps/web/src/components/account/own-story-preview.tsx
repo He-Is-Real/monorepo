@@ -7,6 +7,8 @@ import { type MyStory, readMyStory } from '@/components/share/share-api';
 import { published, StoryArticle } from '@/components/stories/story-view';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import { signInHref } from '@/lib/return-path';
+import type { SharingConsent } from '@/lib/share-legal';
+import { SharingChoice } from './sharing-choice';
 import { useOwnData } from './use-own-data';
 import {
   Card,
@@ -27,7 +29,14 @@ type Read = { story: MyStory } | { gone: true };
  * says to check back later. Its transcript shows once it has one and there is a player for its
  * times to start (REQ-TRN-026).
  */
-export function OwnStoryPreview({ id }: { id: string }) {
+export function OwnStoryPreview({
+  id,
+  sharing,
+}: {
+  id: string;
+  /** The latest social media sharing consent, read by the page's server; null if unreadable. */
+  sharing: SharingConsent | null;
+}) {
   const read = useCallback(
     async (api: ApiUser): Promise<Read> => {
       try {
@@ -108,6 +117,12 @@ export function OwnStoryPreview({ id }: { id: string }) {
           </TextLink>
         </div>
       </Notice>
+      {story.submittedAt && story.socialMediaSharingConsent !== undefined && (
+        <SharingChoice
+          agreed={story.socialMediaSharingConsent}
+          latest={sharing}
+        />
+      )}
       <PreviewLater story={story} className="mx-auto mb-6 max-w-measure" />
       <StoryArticle
         story={ownStoryContent(story)}
