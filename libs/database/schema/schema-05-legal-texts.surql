@@ -1,5 +1,5 @@
 -- schema-05-legal-texts.surql: the versions of the four legal texts, the sharing principles and the
--- Get ready page's two texts, and the rules on agreeing to the legal texts.
+-- Get ready page's two texts, and the rules on agreeing to them.
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
@@ -15,8 +15,7 @@
 --   privacyNotice: shown on the site with its past versions; nothing points to it and nobody
 --     agrees to it (no ticks, no approvals, no view logs)
 --   sharingPrinciples: not a legal text: the five principles a person's story is expected to
---     honour, versioned so that later work can name the version a story was checked against;
---     nobody agrees to it and nothing points to it yet
+--     honour, agreed per person beside the testimony consent (SP1); user.sharingPrinciples
 --   preparationGuidelines, guidingQuestions: not legal texts: the preparation guidelines and the
 --     questions to guide you, shown to everyone on /get-ready; nobody agrees to them
 -- id = the version, an int from 0 (testimonyConsent:0, :1...); content = the full Markdown text as
@@ -137,8 +136,9 @@ DEFINE FUNCTION OVERWRITE fn::legal::latest($table: string) {
   LET $n = math::max(SELECT VALUE record::id(id) FROM type::table($table));
   RETURN IF $n = NONE { NONE } ELSE { type::record($table, $n) };
 };
--- The pointers (user.termsOfUse, user.testimonyConsent, story.socialMediaSharingConsent), each
--- with its agreed-at time; one rule for all three, called by the owning row's event:
+-- The pointers (user.termsOfUse, user.testimonyConsent, user.sharingPrinciples,
+-- story.socialMediaSharingConsent), each with its agreed-at time; one rule for all four, called
+-- by the owning row's event:
 --   * the pointer and its time travel together: both NONE or both set, changed in the same write
 --     (the time's VALUE is the database's clock whenever a write sends one);
 --   * only the person's own session moves a pointer ($owner: the user, or the story's
@@ -175,7 +175,8 @@ DEFINE FUNCTION OVERWRITE fn::legal::check_pointer($table: string, $owner: any, 
 };
 -- Joel, 2026-11-01: "agree first", enforced here on the person's own writes. A signed-in
 -- write needs the terms of use at the latest version; a story write (create, edit, submit) and
--- an upload need the testimony consent at the latest version too. Messages start with a code
+-- an upload need the testimony consent and the sharing principles (SP1) at the latest version
+-- too. Messages start with a code
 -- api-user answers 403 with, so the page shows the redline and asks again.
 DEFINE FUNCTION OVERWRITE fn::legal::require_terms($user: any) {
   LET $u = (SELECT termsOfUse FROM ONLY $user);
@@ -183,10 +184,20 @@ DEFINE FUNCTION OVERWRITE fn::legal::require_terms($user: any) {
     THROW 'terms_agreement_required: agree to the latest terms of use first (plan 4e)';
   };
 };
+DEFINE FUNCTION OVERWRITE fn::legal::require_principles($user: any) {
+  LET $u = (SELECT sharingPrinciples FROM ONLY $user);
+  IF $u.sharingPrinciples = NONE OR $u.sharingPrinciples != fn::legal::latest('sharingPrinciples') {
+    THROW 'sharing_principles_required: agree to the latest sharing principles first (SP1)';
+  };
+};
+-- Everything a story write or an upload needs, checked in this order: the terms of use, the
+-- testimony consent, the sharing principles. One function, so no caller can ask for one without
+-- the other, and api-user calls the name main's database has too (WORK-033).
 DEFINE FUNCTION OVERWRITE fn::legal::require_testimony($user: any) {
   fn::legal::require_terms($user);
   LET $u = (SELECT testimonyConsent FROM ONLY $user);
   IF $u.testimonyConsent = NONE OR $u.testimonyConsent != fn::legal::latest('testimonyConsent') {
     THROW 'testimony_consent_required: agree to the latest testimony consent first (plan 4e)';
   };
+  fn::legal::require_principles($user);
 };

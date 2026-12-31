@@ -37,7 +37,8 @@ export async function readAccount(
     role,
     createdAt: new Date(user.createdAt).toISOString(),
     // Plan 4e: whether the person must agree to the terms of use before using the account,
-    // and to the testimony consent before their next story (the database's own pointers).
+    // and to the testimony consent and the sharing principles before their next story (the
+    // database's own pointers).
     ...(await readAgreements(person)),
   };
 }
@@ -49,21 +50,34 @@ interface RawAgreements {
   testimony?: number | null;
   testimonyAt?: string | null;
   testimonyLatest?: number | null;
+  principles?: number | null;
+  principlesAt?: string | null;
+  principlesLatest?: number | null;
 }
 
-/** The person's two pointers and the latest version of each text, read in their own session. */
+/**
+ * The person's three pointers and the latest version of each text, read in their own session.
+ * fn::legal::latest fails on a table that isn't there, so the sharing principles' own is asked
+ * first: this server may be live before the database has them (WORK-033).
+ */
 const AGREEMENTS_SQL = `
-  LET $u = (SELECT termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
-    FROM ONLY $auth);
+  LET $u = (SELECT termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt,
+    sharingPrinciples, sharingPrinciplesAgreedAt FROM ONLY $auth);
   LET $tl = fn::legal::latest('termsOfUseAgreement');
   LET $cl = fn::legal::latest('testimonyConsent');
+  LET $pl = IF record::exists(type::record('sharingPrinciples', 0)) {
+    fn::legal::latest('sharingPrinciples')
+  };
   RETURN {
     terms: IF $u.termsOfUse != NONE { record::id($u.termsOfUse) },
     termsAt: $u.termsOfUseAgreedAt,
     termsLatest: IF $tl != NONE { record::id($tl) },
     testimony: IF $u.testimonyConsent != NONE { record::id($u.testimonyConsent) },
     testimonyAt: $u.testimonyConsentAgreedAt,
-    testimonyLatest: IF $cl != NONE { record::id($cl) }
+    testimonyLatest: IF $cl != NONE { record::id($cl) },
+    principles: IF $u.sharingPrinciples != NONE { record::id($u.sharingPrinciples) },
+    principlesAt: $u.sharingPrinciplesAgreedAt,
+    principlesLatest: IF $pl != NONE { record::id($pl) }
   };`;
 
 function stateOf(
@@ -71,7 +85,7 @@ function stateOf(
   at: string | null | undefined,
   latest: number | null | undefined,
 ): AgreementState {
-  // Every environment has version 0 of each text (data/0002); fail closed without one.
+  // Every environment has version 0 of each legal text (data/0002); fail closed without one.
   if (typeof latest !== 'number') {
     throw new Error('A legal text has no version to agree to');
   }
@@ -83,12 +97,19 @@ function stateOf(
   };
 }
 
-/** Where the person stands with the terms of use and the testimony consent (`Account`). */
+/** Where the person stands with each text they agree to on their account (`Account`). */
 async function readAgreements(person: SurrealQueryable): Promise<Agreements> {
   const r = (await runQuery(person, AGREEMENTS_SQL)).at(-1) as RawAgreements;
   return {
     termsOfUse: stateOf(r.terms, r.termsAt, r.termsLatest),
     testimonyConsent: stateOf(r.testimony, r.testimonyAt, r.testimonyLatest),
+    ...(typeof r.principlesLatest === 'number' && {
+      sharingPrinciples: stateOf(
+        r.principles,
+        r.principlesAt,
+        r.principlesLatest,
+      ),
+    }),
   };
 }
 
@@ -128,6 +149,7 @@ export async function agree(
   } catch (err) {
     throw agreementRefusalOf(err) ?? err;
   }
-  const state = await readAgreements(person);
-  return name === 'terms-of-use' ? state.termsOfUse : state.testimonyConsent;
+  const state = (await readAgreements(person))[pointer];
+  if (!state) throw new Error(`No ${table} to agree to`);
+  return state;
 }

@@ -86,6 +86,8 @@ type Loaded =
 const WHO_SEES: Partial<Record<LegalDocumentName, (n: number) => string>> = {
   'testimony-consent': (n) =>
     `People whose consent is on version ${n} will see this redline and re-agree before their next story.`,
+  'sharing-principles': (n) =>
+    `People who agreed to version ${n} will see this redline and agree again before their next story.`,
   'terms-of-use': (n) =>
     `People who agreed to version ${n} will see this redline and agree again before they next use their account.`,
 };

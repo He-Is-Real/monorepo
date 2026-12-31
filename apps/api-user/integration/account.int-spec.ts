@@ -76,8 +76,8 @@ async function startApiUser() {
     pointers: (clerkUserId: string) =>
       rows(
         migrator,
-        `SELECT termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
-           FROM user WHERE clerkUserId = $c`,
+        `SELECT termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt,
+           sharingPrinciples, sharingPrinciplesAgreedAt FROM user WHERE clerkUserId = $c`,
         { c: clerkUserId },
       ),
     usersFor: (clerkUserId: string) =>
@@ -120,6 +120,7 @@ describe('GET /v1/account, the account bootstrap', () => {
       // Nothing agreed yet: the site shows the terms (version 0 from the migration) first.
       termsOfUse: { agreed: null, latestVersion: 0, upToDate: false },
       testimonyConsent: { agreed: null, latestVersion: 0, upToDate: false },
+      sharingPrinciples: { agreed: null, latestVersion: 0, upToDate: false },
     });
 
     const again = await api.get(api.as('user_firstvisit'));
@@ -209,45 +210,44 @@ describe('GET /v1/account, the account bootstrap', () => {
       await fresh?.close();
     });
 
-    it('asks again after a newer version is saved, and refuses the old one with 409', async () => {
-      await fresh.get(fresh.as('user_reagrees'));
-      await fresh.agree('user_reagrees', 'testimony-consent', { version: 0 });
-      const version = await publishVersion(fresh.t, 'testimonyConsent');
-      expect(version).toBe(1);
+    it.each([
+      ['testimony-consent', 'testimonyConsent'],
+      ['sharing-principles', 'sharingPrinciples'],
+    ] as const)(
+      'asks again after a newer version of the %s is saved, and refuses the old one with 409 (REQ-CON-018, REQ-CON-061)',
+      async (agreement, field) => {
+        const who = `user_reagrees${field}`;
+        await fresh.get(fresh.as(who));
+        await fresh.agree(who, agreement, { version: 0 });
+        const version = await publishVersion(fresh.t, field);
+        expect(version).toBe(1);
 
-      const account = await (await fresh.get(fresh.as('user_reagrees'))).json();
-      expect(account.testimonyConsent).toMatchObject({
-        agreed: { version: 0 },
-        latestVersion: 1,
-        upToDate: false,
-      });
+        const account = await (await fresh.get(fresh.as(who))).json();
+        expect(account[field]).toMatchObject({
+          agreed: { version: 0 },
+          latestVersion: 1,
+          upToDate: false,
+        });
 
-      // The page showed version 0: a newer one was saved meanwhile.
-      const stale = await fresh.agree('user_reagrees', 'testimony-consent', {
-        version: 0,
-      });
-      expect(stale.status).toBe(409);
-      expect(await stale.json()).toMatchObject({
-        code: 'agreement_version_changed',
-      });
-      const unknown = await fresh.agree('user_reagrees', 'testimony-consent', {
-        version: 7,
-      });
-      expect(unknown.status).toBe(409);
-      expect(
-        (await fresh.pointers('user_reagrees'))[0]['testimonyConsent'],
-      ).toBe('testimonyConsent:0');
+        // The page showed version 0: a newer one was saved meanwhile.
+        const stale = await fresh.agree(who, agreement, { version: 0 });
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({
+          code: 'agreement_version_changed',
+        });
+        const unknown = await fresh.agree(who, agreement, { version: 7 });
+        expect(unknown.status).toBe(409);
+        expect((await fresh.pointers(who))[0][field]).toBe(`${field}:0`);
 
-      const ok = await fresh.agree('user_reagrees', 'testimony-consent', {
-        version: 1,
-      });
-      expect(ok.status).toBe(200);
-      expect(await ok.json()).toMatchObject({
-        agreed: { version: 1 },
-        latestVersion: 1,
-        upToDate: true,
-      });
-    });
+        const ok = await fresh.agree(who, agreement, { version: 1 });
+        expect(ok.status).toBe(200);
+        expect(await ok.json()).toMatchObject({
+          agreed: { version: 1 },
+          latestVersion: 1,
+          upToDate: true,
+        });
+      },
+    );
   });
 
   it('gives staff their row too, with their role from the token', async () => {

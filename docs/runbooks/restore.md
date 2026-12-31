@@ -145,7 +145,8 @@ LET $s = (SELECT VALUE story FROM storyFile WHERE format = 'video' LIMIT 1)[0];
 SELECT id, title, fn::story::status_of($this) AS status, submitter,
   (SELECT id, format, sizeBytes, storyVersion FROM storyFile WHERE story = $parent.id) AS files
   FROM ONLY $s;
-SELECT id, status, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
+SELECT id, status, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt,
+  sharingPrinciples, sharingPrinciplesAgreedAt
   FROM user WHERE testimonyConsent != NONE LIMIT 2;
 SELECT VALUE fn::story::status_of($this) FROM story;
 SELECT id, release_date FROM termsOfUseAgreement, testimonyConsent, socialMediaSharingConsent, privacyNotice, sharingPrinciples, preparationGuidelines, guidingQuestions;

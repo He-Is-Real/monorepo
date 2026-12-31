@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
 } from 'react';
+import { type Asked, storyAgreed } from '@/lib/agreements';
 import type { Account } from '@/lib/api-user';
 import type {
   MyStory,
@@ -54,6 +55,8 @@ export type Loaded =
       themes: ThemeCategory[];
       drafts: MyStory[];
       askConsent: boolean;
+      /** What the consent step asks for: kept once agreed, so the step stays while a draft opens. */
+      asking: Asked[];
       /**
        * The address's draft is still being read: "Loading" stays, so the first step never shows
        * before the draft (REQ-SHR-171). What is read again meanwhile (limits, themes, the
@@ -76,12 +79,13 @@ export function nameInAddress(id: string | null) {
 }
 
 /**
- * What a visit with a draft in the address (`id`) starts with: the testimony consent when its latest
- * version isn't agreed, else the draft. Null: no draft, or the terms of use come first.
+ * What a visit with a draft in the address (`id`) starts with: the consent step when the latest
+ * testimony consent or sharing principles aren't agreed, else the draft. Null: no draft, or the
+ * terms of use come first.
  */
 export const resumeWith = (id: string | null, account: Account) => {
   if (!id || !account.termsOfUse.upToDate) return null;
-  return account.testimonyConsent.upToDate ? 'draft' : 'consent';
+  return storyAgreed(account) ? 'draft' : 'consent';
 };
 
 /** The address's draft has been read (or isn't there): the page shows. */

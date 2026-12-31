@@ -18,6 +18,8 @@ import {
   expectWholeWords,
   referenceOfTrace,
   shots,
+  STORY_BOXES,
+  tickStoryBoxes,
   withReference,
 } from './helpers';
 import { sentReference, shownReference } from './no-answer';
@@ -35,13 +37,16 @@ const SHARE = `${WEB_SIGNED_IN_URL}/share`;
 const TEXT =
   'I was lost for years, and I did not think anyone could reach me. '.repeat(5);
 /** The testimony consent's box (plan 4e), before a first story. */
-const ART9 = /I agree to the testimony consent/;
 
 interface Seed {
   settings?: Record<string, number>;
-  /** Plan 4e: the versions agreed (default: the latest terms, no testimony consent). */
+  /**
+   * Plan 4e, SP1: the versions agreed (default: the latest terms, no testimony consent; the latest
+   * sharing principles for someone with a testimony consent, else none).
+   */
   terms?: number | null;
   testimony?: number | null;
+  principles?: number | null;
   /** Texts whose next agreement answers 409 `agreement_version_changed` once. */
   staleOnce?: string[];
   /** The only sharing consent version the sharing box is accepted at (default: the latest). */
@@ -72,7 +77,11 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
         ).json()
       ).requests as { document: string; version: number }[],
     /** Where the person stands with the agreements, changed while the page is open. */
-    agreements: async (set: { terms?: number; testimony?: number }) =>
+    agreements: async (set: {
+      terms?: number;
+      testimony?: number;
+      principles?: number;
+    }) =>
       expect(
         (
           await request.post(
@@ -169,7 +178,7 @@ async function toWrite(page: Page) {
   await page.goto(SHARE);
   await page.getByRole('button', { name: 'Write my story' }).click();
   await step(page, 'Your story and your data');
-  await tick(page, ART9);
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Prepare your story');
   await page.getByRole('button', { name: 'Start writing' }).click();
@@ -475,7 +484,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Write my story' }).click();
       await step(page, 'Your story and your data');
       await fits('consent');
-      await tick(page, ART9);
+      await tickStoryBoxes(page);
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Prepare your story');
       await fits('prepare');
@@ -562,8 +571,9 @@ test('at 200% text on a 320 px phone, the testimony consent and sharing boxes ke
   await page.goto(SHARE);
   await page.getByRole('button', { name: 'Continue “Almost there”' }).click();
   await step(page, 'Your story and your data');
-  await readable(ART9);
-  await tick(page, ART9);
+  await readable(STORY_BOXES.consent);
+  await readable(STORY_BOXES.principles);
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Write your story');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -1352,31 +1362,47 @@ test.describe('behaviour', () => {
       await expect(themes.getByText('Hope', { exact: true })).toHaveCount(0);
     });
 
-    test('a newer testimony consent is asked for first, then the draft opens with its words', async ({
-      page,
-      request,
-    }) => {
-      const me = await person(page, request, SIGNED_UP);
-      const { refuse, open } = await backWhileSaving(page);
-      await me.agreements({ testimony: 1 });
-      const again = page.waitForResponse(`${STUB_USER_URL}/v1/account`);
-      refuse(problem(403, 'testimony_consent_required', 'Forbidden'));
-      await (await again).finished();
-      open();
+    for (const [text, code, older, box] of [
+      [
+        'testimony consent',
+        'testimony_consent_required',
+        { testimony: 1 },
+        /I agree to version 3 of the testimony consent/,
+      ],
+      [
+        'sharing principles',
+        'sharing_principles_required',
+        { principles: 0 },
+        /I have read and will follow version 1 of the sharing principles/,
+      ],
+    ] as const)
+      test(`a newer version of the ${text} is asked for first, then the draft opens with its words (REQ-CON-024)`, async ({
+        page,
+        request,
+      }) => {
+        const me = await person(page, request, SIGNED_UP);
+        const { refuse, open } = await backWhileSaving(page);
+        await me.agreements(older);
+        const again = page.waitForResponse(`${STUB_USER_URL}/v1/account`);
+        refuse(problem(403, code, 'Forbidden'));
+        await (await again).finished();
+        open();
 
-      await expect(
-        page.getByRole('heading', {
-          level: 2,
-          name: 'Our testimony consent has changed',
-        }),
-      ).toBeVisible();
-      await tick(page, /I agree to version 3 of the testimony consent/);
-      await page.getByRole('button', { name: 'Continue', exact: true }).click();
-      await step(page, 'Write your story');
-      await expect(field(page, 'Title')).toHaveValue('Still writing it');
-      await saved(page);
-      expect((await me.stories())[0].title).toBe('Still writing it');
-    });
+        await expect(
+          page.getByRole('heading', {
+            level: 2,
+            name: new RegExp(`^Our ${text} ha(s|ve) changed$`),
+          }),
+        ).toBeVisible();
+        await tick(page, box);
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        await step(page, 'Write your story');
+        await expect(field(page, 'Title')).toHaveValue('Still writing it');
+        await saved(page);
+        expect((await me.stories())[0].title).toBe('Still writing it');
+      });
 
     test('sent for review elsewhere meanwhile: “Thank you”, never the editor', async ({
       page,
@@ -4375,7 +4401,7 @@ test.describe('behaviour', () => {
     await headerLink(page, 'Share your story');
     await page.getByRole('button', { name: 'Write my story' }).click();
     await step(page, 'Your story and your data');
-    await tick(page, ART9);
+    await tickStoryBoxes(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Prepare your story');
     await page.getByRole('button', { name: 'Start writing' }).click();
@@ -5764,7 +5790,7 @@ test.describe('behaviour', () => {
       'store, review and publish every story you submit',
     );
     await expect(
-      consent.getByRole('link', { name: 'privacy notice' }),
+      page.getByRole('main').getByRole('link', { name: 'privacy notice' }),
     ).toHaveAttribute('href', '/privacy');
     // One box, unticked; Continue without it stores and sends nothing.
     await expect(consent.getByRole('checkbox')).toHaveCount(1);
@@ -5774,12 +5800,110 @@ test.describe('behaviour', () => {
     await expect(consent.getByRole('checkbox')).toBeFocused();
     expect(await me.agreed()).toEqual([]);
     expect(await me.stories()).toEqual([]);
-    await tick(page, ART9);
+    await tickStoryBoxes(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Prepare your story');
     expect(await me.agreed()).toEqual([
       { document: 'testimony-consent', version: 3 },
+      { document: 'sharing-principles', version: 1 },
     ]);
+  });
+
+  test('the sharing principles are asked for beside the testimony consent: a second unticked box, and Continue needs both (REQ-CON-012, REQ-CON-052, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await page.goto(SHARE);
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Your story and your data');
+    // Under the testimony consent, in the same step.
+    await expect(page.locator('[data-agreement]')).toHaveCount(2);
+    const principles = page.locator('[data-agreement]').last();
+    await expect(principles).toHaveAttribute(
+      'data-agreement',
+      'sharing-principles',
+    );
+    await expect(principles).toHaveAttribute('data-agreement-version', '1');
+    const text = principles.locator(
+      '[data-legal-document="sharing-principles"]',
+    );
+    await expect(text).toBeHidden();
+    await principles
+      .getByText('Read the sharing principles (version 1)')
+      .click();
+    await expect(text).toContainText('Biblical Integrity');
+    await expect(principles.getByRole('checkbox')).not.toBeChecked();
+    await tick(page, STORY_BOXES.consent);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(
+      principles.getByText('Tick the box to continue.'),
+    ).toBeVisible();
+    await expect(principles.getByRole('checkbox')).toBeFocused();
+    expect(await me.agreed()).toEqual([]);
+    expect(await me.stories()).toEqual([]);
+    await tick(page, STORY_BOXES.principles);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Prepare your story');
+    expect(await me.agreed()).toEqual([
+      { document: 'testimony-consent', version: 3 },
+      { document: 'sharing-principles', version: 1 },
+    ]);
+  });
+
+  test('someone already on the latest testimony consent is asked only for the sharing principles (REQ-CON-012, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, {
+      ...SIGNED_UP,
+      testimony: 3,
+      principles: null,
+    });
+    await page.goto(SHARE);
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Our sharing principles');
+    await expect(page.locator('[data-agreement]')).toHaveCount(1);
+    await tick(page, STORY_BOXES.principles);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Prepare your story');
+    expect(await me.agreed()).toEqual([
+      { document: 'sharing-principles', version: 1 },
+    ]);
+  });
+
+  test('newer sharing principles saved while reading them: the testimony consent stays ticked, and only the principles are read again (REQ-CON-018, REQ-CON-056, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, {
+      ...SIGNED_UP,
+      staleOnce: ['sharing-principles'],
+    });
+    await page.goto(SHARE);
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Your story and your data');
+    await tickStoryBoxes(page);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const popUp = page.getByRole('dialog', {
+      name: 'Our sharing principles have changed',
+    });
+    await expect(popUp).toContainText(
+      'We updated the sharing principles while you were reading. Please read version 1, then tick the box to agree.',
+    );
+    await popUp.getByRole('button', { name: 'OK' }).click();
+    await expect(popUp).toBeHidden();
+    const box = (document: string) =>
+      page.locator(`[data-agreement="${document}"]`).getByRole('checkbox');
+    await expect(box('sharing-principles')).not.toBeChecked();
+    await expect(box('testimony-consent')).toBeChecked();
+    await tick(page, STORY_BOXES.principles);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Prepare your story');
+    expect((await me.agreed()).at(-1)).toEqual({
+      document: 'sharing-principles',
+      version: 1,
+    });
   });
 
   test('someone on an older testimony consent sees everything that changed since their version, then agrees to the latest (REQ-CON-023)', async ({
@@ -5838,7 +5962,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Write my story' }).click();
     await step(page, 'Your story and your data');
     await page.getByText('Read the testimony consent (version 3)').click();
-    await tick(page, ART9);
+    await tickStoryBoxes(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const popUp = page.getByRole('dialog', {
       name: 'Our testimony consent has changed',
@@ -5852,22 +5976,24 @@ test.describe('behaviour', () => {
     await expect(
       page.getByRole('heading', { name: 'Your story and your data' }),
     ).toBeVisible();
-    await expect(page.locator('[data-folded-text]')).not.toHaveAttribute(
+    const consent = page.locator('[data-agreement="testimony-consent"]');
+    await expect(consent.locator('[data-folded-text]')).not.toHaveAttribute(
       'open',
     );
-    await expect(page.locator('[data-folded-text] summary')).toBeFocused();
+    await expect(consent.locator('[data-folded-text] summary')).toBeFocused();
     await expect(page.locator('[data-agreement-problem]')).toHaveCount(0);
-    await expect(page.getByRole('checkbox')).not.toBeChecked();
+    await expect(consent.getByRole('checkbox')).not.toBeChecked();
     await page.getByText('Read the testimony consent (version 3)').click();
     await expect(page.getByRole('switch')).toHaveCount(0);
     // Sent once, and not again on its own.
     expect(await me.agreed()).toHaveLength(1);
-    await tick(page, ART9);
+    await tick(page, STORY_BOXES.consent);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Prepare your story');
     expect(await me.agreed()).toEqual([
       { document: 'testimony-consent', version: 3 },
       { document: 'testimony-consent', version: 3 },
+      { document: 'sharing-principles', version: 1 },
     ]);
   });
 

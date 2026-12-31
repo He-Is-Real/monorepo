@@ -467,7 +467,7 @@ export class Uploads {
 
   /**
    * Before a picture's PUT is signed again (a replay): the database's own check that the person
-   * has the latest terms of use and testimony consent (plan 4e), as its upload had (403).
+   * has the latest terms of use, testimony consent and sharing principles, as its upload had (403).
    */
   private async requireAgreements(user: RecordId) {
     try {

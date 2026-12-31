@@ -360,6 +360,8 @@ test('the stub api-user’s submit flow answers fit the contract', async ({
   expect((await create()).status).toBe(403);
   expect((await agree('terms-of-use', 2)).status).toBe(200);
   expect((await agree('testimony-consent', 3)).status).toBe(200);
+  expect((await create()).status).toBe(403);
+  expect((await agree('sharing-principles', 1)).status).toBe(200);
   // A refusal with field errors (the form reads their pointers).
   expect((await create({ title: ' ' })).status).toBe(400);
   const created = await create();

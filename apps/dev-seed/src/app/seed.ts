@@ -12,15 +12,15 @@ import { TEST_STAFF_SUFFIX } from './staff';
  * still runs: the story types and shapes, the status log's steps and the approval
  * gate all hold, exactly as for the services. A system user names who added each status
  * entry (person or moderator), and when, so the log reads as if they had. Agreements are real (plan 4e): every
- * fixture person has agreed to the latest terms of use and testimony consent (their pointers on
+ * fixture person has agreed to the latest terms of use, testimony consent and sharing principles (their pointers on
  * the user row; a system user may set them), so the published stories pass the real rules. A
  * pointer is moved only when it isn't on the latest version already, so a reset keeps the time
  * they agreed. No fixture story has the social media sharing consent: no dummy story may be
  * shared beyond the dev site.
  *
  * dev's Clerk test accounts (the dataset's testAccounts) are marked trusted submitters
- * and, like the fixture people, agree to the latest terms of use and testimony consent.
- * Its newcomer accounts (newcomerAccounts) get a new row that has agreed to neither, so their
+ * and, like the fixture people, agree to the latest of each text.
+ * Its newcomer accounts (newcomerAccounts) get a new row that has agreed to nothing, so their
  * next sign-in meets the terms step, marked as dev-seed's so the nightly housekeeping never erases
  * them as accounts that never agreed (RQ-58). Its staff test accounts (staff.ts) are treated like
  * test accounts and are on the staff list.
@@ -45,8 +45,9 @@ IF $setting.environment != 'dev' {
 };
 LET $terms = fn::legal::latest('termsOfUseAgreement');
 LET $testimony = fn::legal::latest('testimonyConsent');
-IF $terms = NONE OR $testimony = NONE {
-  THROW 'dev-seed: this database has no terms of use or testimony consent (data/0002), so nothing was changed';
+LET $principles = fn::legal::latest('sharingPrinciples');
+IF $terms = NONE OR $testimony = NONE OR $principles = NONE {
+  THROW 'dev-seed: this database has no terms of use, testimony consent (data/0002) or sharing principles (data/0004), so nothing was changed';
 };
 
 DELETE story RETURN NONE;
@@ -58,7 +59,8 @@ LET $fixtures = array::concat($people, [$moderator]);
 DELETE user WHERE string::starts_with(<string> record::id(id), 'seed_')
   AND record::id(id) NOT IN $fixtures RETURN NONE;
 
--- Plan 4e: each fixture person has agreed to the latest terms of use and testimony consent.
+-- Plan 4e, SP1: each fixture person has agreed to the latest terms of use, testimony consent and
+-- sharing principles.
 FOR $u IN $fixtures {
   LET $user = type::record('user', $u);
   -- Every person has a Clerk id; a fixture's is made up ('fixture_' + its id: Clerk's ids start
@@ -68,6 +70,8 @@ FOR $u IN $fixtures {
     WHERE termsOfUse != $terms RETURN NONE;
   UPDATE $user SET testimonyConsent = $testimony, testimonyConsentAgreedAt = time::now()
     WHERE testimonyConsent != $testimony RETURN NONE;
+  UPDATE $user SET sharingPrinciples = $principles, sharingPrinciplesAgreedAt = time::now()
+    WHERE sharingPrinciples != $principles RETURN NONE;
 };
 -- D112: dev's Clerk test accounts are trusted submitters (no open-drafts or weekly limit), so the
 -- limits don't interfere with testing. Their account row is made here if they haven't signed in
@@ -80,12 +84,14 @@ FOR $clerk IN $testAccounts {
   };
   UPSERT type::record('submitterLimits', record::id($u))
     SET user = $u, trusted = true, devSeed = true RETURN NONE;
-  -- C1 (Joel, 2026-11-01): they have agreed to the latest terms of use and testimony consent
+  -- C1 (Joel, 2026-11-01): they have agreed to the latest of each text
   -- too, so the behavioural suites work after every reset.
   UPDATE $u SET termsOfUse = $terms, termsOfUseAgreedAt = time::now()
     WHERE termsOfUse != $terms RETURN NONE;
   UPDATE $u SET testimonyConsent = $testimony, testimonyConsentAgreedAt = time::now()
     WHERE testimonyConsent != $testimony RETURN NONE;
+  UPDATE $u SET sharingPrinciples = $principles, sharingPrinciplesAgreedAt = time::now()
+    WHERE sharingPrinciples != $principles RETURN NONE;
 };
 -- Plan 4e: dev's newcomer test accounts have agreed to nothing, on every run. Each reset remakes
 -- the account's row, so it is new (createdAt now) and has agreed to nothing, and marks it as

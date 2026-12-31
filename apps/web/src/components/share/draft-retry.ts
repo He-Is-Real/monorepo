@@ -4,7 +4,8 @@ import {
   ApiUserUnavailable,
   isInputRefusal,
 } from '@/lib/api-user';
-import type { AgreementName } from '@/lib/legal-text';
+import { agreementFor } from '@/lib/agreements';
+import { AGREEMENT_KEY, type AgreementName } from '@/lib/legal-text';
 import { MAX_TRIES } from '@/lib/retries';
 import type { ShareHold } from '@/lib/share-storage';
 import {
@@ -26,6 +27,8 @@ import {
  * (REQ-ERR-038): it is kept in this tab (draft-storage.ts), so neither a page load nor being back
  * online sends it, until the person types, presses something that saves, or agrees.
  */
+
+const AGREEMENT_NAMES = Object.keys(AGREEMENT_KEY) as AgreementName[];
 
 /** How long after the first failed try the second goes, then after the second the third. */
 const WAITS_MS = [30_000, 120_000];
@@ -54,13 +57,6 @@ const keyOf = (owner: string, id: string | null) => `${owner}\n${id ?? ''}`;
 export const passesByItself = (err: unknown): boolean =>
   err instanceof ApiUserUnavailable ||
   (err instanceof ApiUserProblem && err.status >= 500);
-
-/** The agreement a refused write waits for, if that is why (plan 4e). */
-export const agreementFor = (err: unknown): AgreementName | null => {
-  const code = err instanceof ApiUserProblem ? err.code : undefined;
-  if (code === 'testimony_consent_required') return 'testimony-consent';
-  return code === 'terms_agreement_required' ? 'terms-of-use' : null;
-};
 
 /** Takes that draft's tries out, its timer stopped. */
 function take(owner: string, id: string | null): Tries {
@@ -112,8 +108,8 @@ export function agreedTo(owner: string, agreement: AgreementName) {
 
 /** `owner`'s account as just read: what they agreed to, here or in another tab, counts. */
 export function noteAgreed(owner: string, account: Account) {
-  if (account.termsOfUse.upToDate) agreedTo(owner, 'terms-of-use');
-  if (account.testimonyConsent.upToDate) agreedTo(owner, 'testimony-consent');
+  for (const document of AGREEMENT_NAMES)
+    if (account[AGREEMENT_KEY[document]]?.upToDate) agreedTo(owner, document);
 }
 
 /** New typing, "Try again" or the browser back online (REQ-SAV-010): that draft's next save is a first try. */

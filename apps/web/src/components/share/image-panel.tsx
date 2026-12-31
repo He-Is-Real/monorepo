@@ -85,7 +85,7 @@ export { pictureName, type PictureState } from './picture-state';
  *   reads the story first and shows its picture as it is: one whose file never arrived stays
  *   unfinished, with "Try again" to upload it again when this tab still has it.
  *
- * A request refused until the person agrees to a newer terms of use or testimony consent (plan
+ * A request refused until the person agrees to a newer version of a text (plan
  * 4e) opens the flow's agree-again screen (`AgreeAgain`); once they agree, the picture is asked
  * for again, and if they go back it stays to add, with the reason.
  */

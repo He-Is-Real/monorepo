@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AgreementStep } from '@/components/consent/agreement-step';
-import type { Account, Agreement, ApiUser } from '@/lib/api-user';
+import {
+  type AgreedStates,
+  AgreementStep,
+} from '@/components/consent/agreement-step';
+import { type Asked, storyAgreementsNeeded } from '@/lib/agreements';
+import type { Account, ApiUser } from '@/lib/api-user';
 import type { AgreementName } from '@/lib/legal-text';
 import type { ShareApi } from './share-api';
 import type { HeadingRef } from './share-steps';
 import { Actions, secondary, StepHeading } from './step-layout';
 
-/** The account's field for each text a person agrees to. */
-export const AGREEMENT_KEY = {
-  'terms-of-use': 'termsOfUse',
-  'testimony-consent': 'testimonyConsent',
-} as const satisfies Record<AgreementName, keyof Account>;
+/** What `account` still has to agree to, now `which` was refused: a story's texts go together. */
+const askedFor = (which: AgreementName, account: Account): Asked[] =>
+  which !== 'terms-of-use'
+    ? storyAgreementsNeeded(account)
+    : account.termsOfUse.upToDate
+      ? []
+      : [{ document: which, agreed: account.termsOfUse.agreed }];
 
-/** The text asked for, and the version the person agreed to (read when it was asked). */
-export interface Agreeing {
-  which: AgreementName;
-  agreed: Agreement | null;
-}
+/** Tells one step's texts and versions from another's, so a step starts afresh for new ones. */
+export const askedKey = (asked: Asked[]): string =>
+  asked.map((a) => `${a.document} ${a.agreed?.version ?? 'none'}`).join();
 
 /**
  * An upload refused until the person agrees (upload-request.ts, `AgreeAgain`): the same
@@ -26,7 +30,7 @@ export interface Agreeing {
  * takes focus when it opens, and the step's (`heading`) again when it closes.
  */
 export function useAgreeAgain(calls: ShareApi, heading: HeadingRef) {
-  const [agreeing, setAgreeing] = useState<Agreeing | null>(null);
+  const [agreeing, setAgreeing] = useState<Asked[] | null>(null);
   const waiting = useRef<((agreed: boolean) => void)[]>([]);
   const agreeHeading = useRef<HTMLHeadingElement>(null);
   /** Answers every panel waiting: agreed, or not (Back). */
@@ -47,14 +51,12 @@ export function useAgreeAgain(calls: ShareApi, heading: HeadingRef) {
       }
       // Agreed meanwhile (another tab): ask for the upload again at once. The page's account
       // changes only once they agree, so the step underneath stays as it is.
-      const state = account[AGREEMENT_KEY[which]];
-      if (state.upToDate) return true;
+      const asked = askedFor(which, account);
+      if (asked.length === 0) return true;
       return new Promise<boolean>((resolve) => {
         waiting.current.push(resolve);
         setAgreeing((open) =>
-          open?.which === 'terms-of-use'
-            ? open
-            : { which, agreed: state.agreed },
+          open?.[0].document === 'terms-of-use' ? open : asked,
         );
       });
     },
@@ -80,18 +82,17 @@ export function AgreeAgainScreen({
   onAgreed,
   onBack,
 }: {
-  agreeing: Agreeing;
+  agreeing: Asked[];
   heading: HeadingRef;
   owner: string;
   api: ApiUser;
-  onAgreed: (state: Account['termsOfUse']) => void;
+  onAgreed: (states: AgreedStates) => void;
   onBack: () => void;
 }) {
   return (
     <AgreementStep
-      key={agreeing.which}
-      document={agreeing.which}
-      agreed={agreeing.agreed}
+      key={askedKey(agreeing)}
+      asked={agreeing}
       userId={owner}
       api={api}
       heading={(text) => <StepHeading heading={heading}>{text}</StepHeading>}

@@ -8,7 +8,11 @@ import {
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
-import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
+import {
+  expectAllTargets,
+  expectNoHorizontalOverflow,
+  tickStoryBoxes,
+} from './helpers';
 import { fromPrepare, giveTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
@@ -19,7 +23,6 @@ import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
 /** The testimony consent's box (plan 4e), before a first story. */
-const ART9 = /I agree to the testimony consent/;
 /** Text a photo's metadata carries here, which must never leave the browser. */
 const MARKERS = ['HEISREAL-EXIF-MARKER', 'HEISREAL-GPS-MARKER'];
 
@@ -45,7 +48,11 @@ async function person(
     window.localStorage.setItem('e2e-session', session);
   }, id);
   /** A newer version is saved after the page loaded: the person's is older than the latest. */
-  const agreements = async (set: { terms?: number; testimony?: number }) =>
+  const agreements = async (set: {
+    terms?: number;
+    testimony?: number;
+    principles?: number;
+  }) =>
     expect(
       (
         await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}/agreements`, {
@@ -172,7 +179,7 @@ async function toVideo(page: Page) {
     .filter({ hasText: 'Upload a video file' })
     .click();
   await page.getByRole('button', { name: 'Share my video' }).click();
-  await page.locator('label').filter({ hasText: ART9 }).click();
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await fromPrepare(page);
   await giveTitle(page, 'Twenty years of searching');
@@ -266,7 +273,7 @@ async function toWrite(page: Page) {
   await page.goto(SHARE);
   await page.getByRole('button', { name: 'Write my story' }).click();
   await step(page, 'Your story and your data');
-  await page.locator('label').filter({ hasText: ART9 }).click();
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Prepare your story');
   await page.getByRole('button', { name: 'Start writing' }).click();
@@ -1458,9 +1465,10 @@ test.describe('behaviour', () => {
     });
   }
 
-  // Plan 4e: a newer testimony consent or terms of use saved while the person was writing makes
-  // api-user refuse the picture's upload request (403): the same agree-again screen a refused save
-  // opens (Joel, 2026-11-01, option B), and the picture is added once they agree.
+  // Plan 4e: a newer testimony consent, sharing principles or terms of use saved while the person
+  // was writing makes api-user refuse the picture's upload request (403): the same agree-again
+  // screen a refused save opens (Joel, 2026-11-01, option B), and the picture is added once they
+  // agree.
   const AGAIN = [
     {
       code: 'testimony_consent_required',
@@ -1468,6 +1476,13 @@ test.describe('behaviour', () => {
       heading: 'Our testimony consent has changed',
       box: /I agree to version 3 of the testimony consent/,
       text: 'testimony consent',
+    },
+    {
+      code: 'sharing_principles_required',
+      older: { principles: 0 },
+      heading: 'Our sharing principles have changed',
+      box: /I have read and will follow version 1 of the sharing principles/,
+      text: 'sharing principles',
     },
     {
       code: 'terms_agreement_required',

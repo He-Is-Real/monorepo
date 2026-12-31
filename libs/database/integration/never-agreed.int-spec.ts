@@ -113,7 +113,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
       expect(
         await notApplied(
           `UPDATE type::record('user', $id) SET status = 'deleted', clerkUserId = NONE,
-             termsOfUse = NONE, testimonyConsent = NONE`,
+             termsOfUse = NONE, testimonyConsent = NONE, sharingPrinciples = NONE`,
           { id },
         ),
       ).toEqual([]);

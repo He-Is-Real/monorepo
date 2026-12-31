@@ -66,6 +66,11 @@ export interface Account {
   termsOfUse: AgreementState;
   /** Plan 4e: the testimony consent, agreed before the first story and again for a newer one. */
   testimonyConsent: AgreementState;
+  /**
+   * SP1: the sharing principles, agreed beside the testimony consent. Absent for the few minutes of
+   * a release before api-user and the database have them (WORK-033): then nothing asks for them.
+   */
+  sharingPrinciples?: AgreementState;
 }
 
 /** The contract's `Agreement`: a version someone agreed to, and when (the database's time). */
@@ -196,6 +201,7 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   // An agreement to give first
   'terms_agreement_required',
   'testimony_consent_required',
+  'sharing_principles_required',
 ]);
 
 /**

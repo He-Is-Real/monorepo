@@ -310,7 +310,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
          grants: (SELECT VALUE id FROM storyFile WHERE person = type::record('user', $who)),
          user: (SELECT VALUE [clerkUserId, status = 'deleted'] FROM ONLY type::record('user', $who)),
          agreements: (SELECT VALUE [termsOfUse, termsOfUseAgreedAt, testimonyConsent,
-           testimonyConsentAgreedAt].filter(|$v| $v != NONE).len()
+           testimonyConsentAgreedAt, sharingPrinciples, sharingPrinciplesAgreedAt].filter(|$v| $v != NONE).len()
            FROM ONLY type::record('user', $who)),
          rowsForClerkId: (SELECT VALUE id FROM user WHERE clerkUserId = $clerkUserId),
          queued: (SELECT VALUE id FROM pendingDeletion WHERE kind != 'image'),
@@ -369,7 +369,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
 
   it('deletes my account: stories, hearts, video, picture, agreements and Clerk account go; my token is refused (REQ-DAT-037, REQ-DAT-038, REQ-CON-022)', async () => {
     const { video } = await personWithStories('ann');
-    expect((await left('ann')).agreements).toBe(4);
+    expect((await left('ann')).agreements).toBe(6);
     const folders = ['stories/ann_live/', 'stories/ann_video/'];
     expect((await call('GET', '/v1/account', 'ann')).status).toBe(200);
 

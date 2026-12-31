@@ -6,6 +6,7 @@ import { ApiUserProblem } from '@/lib/api-user';
 import type { StaleOutcome } from './use-draft';
 import { MAX_TRIES } from '@/lib/retries';
 import { stripMediaMetadata } from '@/lib/strip-media-metadata';
+import { agreementFor } from '@/lib/agreements';
 import { inTime, lookAtFile, type MediaFacts } from '@/lib/video-shape';
 import { formatWhen, uploadsState } from './allowance';
 import {
@@ -23,7 +24,6 @@ import {
   AGREE_ASKS,
   AgreeAgain,
   agreeFirstMessage,
-  agreementFirst,
   readAttempt,
   sameFile,
   useRuns,
@@ -56,7 +56,7 @@ export { mediaName } from './upload-link';
  * (upload-request.ts, shared with the picture panel), so a retry after a lost answer replays the
  * same video without counting another.
  *
- * A request api-user refuses until the person agrees to a newer terms of use or testimony consent
+ * A request api-user refuses until the person agrees to a newer version of a text
  * (plan 4e) opens the flow's agree-again screen (`AgreeAgain`); once they agree, the same file is
  * asked for again (carrying on where it can), and if they go back the panel says why, with
  * "Try again".
@@ -212,7 +212,7 @@ export function UploadPanel({
     ): Promise<boolean> => {
       /** The link was refused: said plainly, or the person is asked to agree first (plan 4e). */
       const refused = async (err: unknown): Promise<boolean> => {
-        const which = agreementFirst(err);
+        const which = agreementFor(err);
         if (!which) {
           setPhase({ at: 'idle' });
           setProblem(uploadRefusal(err, noun));

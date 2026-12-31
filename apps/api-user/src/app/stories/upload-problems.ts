@@ -103,7 +103,7 @@ export function renewRefusal(
   const message = messageOf(err);
   if (/story_cmd:locked/.test(message)) return storyLocked();
   if (/nothing_to_resume/.test(message)) return gone();
-  // Plan 4e: a new link needs the latest terms of use and testimony consent, as a new upload does.
+  // Plan 4e: a new link needs what a story write needs agreed, as a new upload does.
   return agreementRefusalOf(err) ?? err;
 }
 
@@ -116,7 +116,7 @@ export async function grantRefusal(
   nextAllowedAt: () => Promise<string | undefined>,
 ): Promise<unknown> {
   if (err instanceof HttpException) return err;
-  // Plan 4e: an upload needs the latest terms of use and testimony consent (403).
+  // Plan 4e: an upload needs the latest terms of use, testimony consent and sharing principles (403).
   const refusal = agreementRefusalOf(err);
   if (refusal) return refusal;
   const limit = uploadLimitOf(err);

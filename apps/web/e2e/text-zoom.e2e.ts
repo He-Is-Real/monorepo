@@ -180,8 +180,10 @@ test('200% text: /admin/limits with its save bar and confirmation fits on the sm
  * phone, where the wider insets start, 339 and 143 px with rem insets, 421 and 225 px in px.
  */
 const READABLE_WIDTH = 180;
-async function expectReadableWidth(page: import('@playwright/test').Page) {
-  const box = page.locator('[data-folded-text] [data-slot="scroll-box"]');
+async function expectReadableWidth(
+  within: import('@playwright/test').Page | import('@playwright/test').Locator,
+) {
+  const box = within.locator('[data-folded-text] [data-slot="scroll-box"]');
   await expect(box).toBeVisible();
   const width = await box.evaluate((el) => {
     const style = getComputedStyle(el);
@@ -223,8 +225,8 @@ for (const [name, seed, path, prefix] of [
   ['first terms', { terms: null }, '/consent/terms', 'unaccepted-text-zoom'],
   ['changed terms', { terms: 0 }, '/consent/terms', 'text-zoom-terms'],
   [
-    'testimony consent',
-    { testimony: 1 },
+    'testimony consent and sharing principles',
+    { testimony: 1, principles: 0 },
     '/consent/testimony',
     'text-zoom-testimony',
   ],
@@ -236,16 +238,19 @@ for (const [name, seed, path, prefix] of [
     await asPerson(page, request, prefix, seed);
     await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('[data-agreement]')).toBeVisible();
+    const texts = page.locator('[data-agreement]');
+    await expect(texts).toHaveCount(path === '/consent/testimony' ? 2 : 1);
     // Opened, and for a changed text with what changed shown, it still fits, and its lines
     // stay wide enough to read.
-    await page.locator('[data-folded-text] summary').click();
-    await expect(page.locator('[data-folded-text]')).toHaveAttribute('open');
-    await expectReadableWidth(page);
-    if (name !== 'first terms') {
-      await page.getByRole('switch').click();
-      await expect(page.locator('[data-redline]')).toBeVisible();
-      await expectReadableWidth(page);
+    for (const text of await texts.all()) {
+      await text.locator('[data-folded-text] summary').click();
+      await expect(text.locator('[data-folded-text]')).toHaveAttribute('open');
+      await expectReadableWidth(text);
+      if (name !== 'first terms') {
+        await text.getByRole('switch').click();
+        await expect(text.locator('[data-redline]')).toBeVisible();
+        await expectReadableWidth(text);
+      }
     }
     await expectNoHorizontalOverflow(page);
   });
@@ -348,9 +353,14 @@ for (const where of ['testimony consent', 'sharing box'] as const) {
           .click();
       await expect(page.locator('[data-sharing-box]')).toBeVisible();
     }
-    await page.locator('[data-folded-text] summary').click();
-    await expect(page.locator('[data-folded-text]')).toHaveAttribute('open');
-    await expectReadableWidth(page);
+    // The first story's step has two texts, each opened.
+    const texts = page.locator('[data-folded-text]');
+    await expect(texts).toHaveCount(where === 'testimony consent' ? 2 : 1);
+    for (const text of await texts.all()) {
+      await text.locator('summary').click();
+      await expect(text).toHaveAttribute('open');
+      await expectReadableWidth(text.locator('..'));
+    }
     await expectNoHorizontalOverflow(page);
   });
 }

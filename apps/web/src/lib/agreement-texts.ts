@@ -13,6 +13,7 @@ import { redline, type RedlineItem } from '@/lib/redline';
 const AGREED: LegalDocumentName[] = [
   'terms-of-use',
   'testimony-consent',
+  'sharing-principles',
   'social-media-sharing-consent',
 ];
 

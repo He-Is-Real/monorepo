@@ -1,7 +1,8 @@
-// The versions of the four legal texts (plan 4e), the sharing principles and the Get ready texts both stubs serve:
-// version 0 of each is the database's own seed (libs/database/schema/data, 0002-legal-texts.surql
-// and 0004-get-ready-and-sharing-principles.surql, read here so the words stay the same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
-// "Previous versions" lists have something to show. The latest is the highest number.
+// The versions of the four legal texts (plan 4e), the sharing principles and the Get ready texts
+// both stubs serve: version 0 of each is the database's own seed (libs/database/schema/data,
+// 0002-legal-texts.surql and 0004-get-ready-and-sharing-principles.surql, read here so the words
+// stay the same), and a few later versions change some words, so the redlines (re-agreeing, admin)
+// and the "Previous versions" lists have something to show. The latest is the highest number.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -69,6 +70,13 @@ const sharing1 = edit(
 const privacy1 = seed('privacyNotice');
 const privacy0 = privacy1.slice(0, privacy1.indexOf('## Donations'));
 
+const principles0 = seed('sharingPrinciples');
+const principles1 = edit(
+  principles0,
+  'the encouragement of others, not to promote myself',
+  'the encouragement of others, in love, not to promote myself',
+);
+
 /** Each text's versions, oldest first (the index is the version number). */
 export const LEGAL_VERSIONS = {
   'terms-of-use': [
@@ -91,7 +99,8 @@ export const LEGAL_VERSIONS = {
     { content: privacy1, releaseDate: day(25) },
   ],
   'sharing-principles': [
-    { content: seed('sharingPrinciples'), releaseDate: day(28) },
+    { content: principles0, releaseDate: day(18) },
+    { content: principles1, releaseDate: day(28) },
   ],
   'preparation-guidelines': [
     { content: seed('preparationGuidelines'), releaseDate: day(28) },

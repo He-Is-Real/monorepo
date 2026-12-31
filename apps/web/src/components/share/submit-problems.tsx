@@ -25,16 +25,6 @@ export const storyMoved = (err: unknown) =>
   err instanceof ApiUserProblem &&
   (err.code === 'story_not_submittable' || err.code === 'story_locked');
 
-/** A newer testimony consent or terms of use to agree to first, if that's why it was refused. */
-export function agreementNeeded(
-  err: unknown,
-): 'testimony-consent' | 'terms-of-use' | null {
-  if (!(err instanceof ApiUserProblem)) return null;
-  if (err.code === 'testimony_consent_required') return 'testimony-consent';
-  if (err.code === 'terms_agreement_required') return 'terms-of-use';
-  return null;
-}
-
 /** Whether a chosen theme has left the list (deleting a theme moves the story's version on). */
 export const themeGone = (chosen: string[], fresh: ThemeCategory[]) =>
   chosen.some((id) => !fresh.some((c) => c.themes.some((t) => t.id === id)));

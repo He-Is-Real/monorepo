@@ -5,6 +5,7 @@ import {
   useAccountState,
 } from '@/components/auth/account-bootstrap';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
+import { VersionText } from '@/components/legal/version-text';
 import { TextLink } from '@/components/page/text-link';
 import type { Agreement } from '@/lib/api-user';
 import {
@@ -12,6 +13,7 @@ import {
   DOCUMENT_NAMES,
   DOCUMENT_TITLES,
   documentVersionHref,
+  isPublicDocument,
   longDate,
 } from '@/lib/legal-text';
 import { usePersonalSession } from '@/lib/personal-session';
@@ -20,12 +22,15 @@ import { Button, Card, cn, Heading, Text } from '@heisreal/web-ui';
 const NOT_AGREED: Record<AgreementName, string> = {
   'testimony-consent':
     'You haven’t agreed to this yet. We’ll ask you before your first story.',
+  'sharing-principles':
+    'You haven’t agreed to these yet. We’ll ask you when you next share a story.',
   'terms-of-use': 'You haven’t agreed to these yet.',
 };
 
 /**
- * "Your consent" on My profile: which version of the testimony consent and the terms of use the
- * person agreed to, and when, each with a link to that version's words. Where they stand comes
+ * "Your consent" on My profile: which version of the testimony consent, the sharing principles (SP1)
+ * and the terms of use the person agreed to, and when, each with a link to that version's words (the
+ * sharing principles, which have no page of their own, open in place). Where they stand comes
  * from the header's account bootstrap, in the browser. It only shows: agreeing to a newer version
  * is its own step, and withdrawing is Delete my account.
  */
@@ -51,6 +56,12 @@ export function YourConsent() {
             document="testimony-consent"
             agreed={account.account.testimonyConsent.agreed}
           />
+          {account.account.sharingPrinciples && (
+            <Agreed
+              document="sharing-principles"
+              agreed={account.account.sharingPrinciples.agreed}
+            />
+          )}
           <Agreed
             document="terms-of-use"
             agreed={account.account.termsOfUse.agreed}
@@ -107,12 +118,21 @@ function Agreed({
               </time>
               .
             </Text>
-            <TextLink
-              href={documentVersionHref(document, agreed.version)}
-              touch
-            >
-              Read version {agreed.version} of the {DOCUMENT_NAMES[document]}
-            </TextLink>
+            {isPublicDocument(document) ? (
+              <TextLink
+                href={documentVersionHref(document, agreed.version)}
+                touch
+              >
+                Read version {agreed.version} of the {DOCUMENT_NAMES[document]}
+              </TextLink>
+            ) : (
+              <VersionText
+                document={document}
+                version={agreed.version}
+                summary={`Read version ${agreed.version} of the ${DOCUMENT_NAMES[document]}`}
+                className="mt-3"
+              />
+            )}
           </>
         ) : (
           <Text size="inherit" tone="quiet">

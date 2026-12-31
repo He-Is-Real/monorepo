@@ -1,7 +1,9 @@
-import { AgreementPage } from '@/components/consent/agreement-page';
+import {
+  AgreementPage,
+  type StepAsks,
+} from '@/components/consent/agreement-page';
 import { consentReturnPath } from '@/lib/return-path';
 import { NarrowColumn } from '@/components/page/page-header';
-import type { AgreementName } from '@/lib/legal-text';
 import { Card } from '@heisreal/web-ui';
 
 /**
@@ -9,10 +11,10 @@ import { Card } from '@heisreal/web-ui';
  * runs in the browser for the person signed in (agreement-page.tsx), so it needs JavaScript.
  */
 export async function AgreementShell({
-  document,
+  asks,
   searchParams,
 }: {
-  document: AgreementName;
+  asks: StepAsks;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const returnTo = consentReturnPath((await searchParams)['redirect_url']);
@@ -27,7 +29,7 @@ export async function AgreementShell({
             </p>
           </Card>
         </noscript>
-        <AgreementPage document={document} returnTo={returnTo} />
+        <AgreementPage asks={asks} returnTo={returnTo} />
       </NarrowColumn>
     </main>
   );

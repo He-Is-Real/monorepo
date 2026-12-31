@@ -6,8 +6,8 @@ import type { StoryFormat, SubmissionLimits } from './share-api';
 /**
  * The steps of the submit flow (share-flow.tsx), what each is called, and the limits every step
  * reads. Consent comes first: Choose → Your story and your data (only when the person hasn't
- * agreed to the testimony consent's latest version) → Prepare → Write (or Title, then Upload) →
- * Details → Review → done.
+ * agreed to the latest testimony consent and sharing principles) → Prepare → Write (or Title, then
+ * Upload) → Details → Review → done.
  */
 export type Step =
   | 'choose'

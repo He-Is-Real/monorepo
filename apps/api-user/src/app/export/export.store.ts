@@ -31,7 +31,9 @@ RETURN {
       IF termsOfUse != NONE { record::id(termsOfUse) } AS termsVersion,
       termsOfUseAgreedAt AS termsAt,
       IF testimonyConsent != NONE { record::id(testimonyConsent) } AS testimonyVersion,
-      testimonyConsentAgreedAt AS testimonyAt
+      testimonyConsentAgreedAt AS testimonyAt,
+      IF sharingPrinciples != NONE { record::id(sharingPrinciples) } AS principlesVersion,
+      sharingPrinciplesAgreedAt AS principlesAt
     FROM ONLY $auth),
   stories: $stories,
   published: IF array::len($mine) > 0 {
@@ -73,6 +75,8 @@ export interface Held {
     termsAt?: Opt<string>;
     testimonyVersion?: Opt<number>;
     testimonyAt?: Opt<string>;
+    principlesVersion?: Opt<number>;
+    principlesAt?: Opt<string>;
   } | null;
   stories: {
     id: string;

@@ -148,8 +148,8 @@ their fence (see "Transactions").
     are the owner's and those services' only; api-user reads `submitter` only once the owner is
     erased (erasure's delete needs it). Housekeeping never reads the words (`slug`, `title`,
     `body`, `bylineName`).
-  - **Create:** the person's own draft, live, after agreeing to the latest terms of use and
-    testimony consent (`story_agreements`). `version` and `createdAt` are the server's.
+  - **Create:** the person's own draft, live, after agreeing to the latest terms of use,
+    testimony consent and sharing principles (`story_agreements`). `version` and `createdAt` are the server's.
   - **Write scope, dropped silently outside it:** content fields only by the person, and
     only while `editing` (`story_owner_content_lock`); never api-admin or
     workflow. File pointers only through a new `storyFile` row (`storyFile_attach`, api-user's
@@ -453,21 +453,21 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 
 - `termsOfUseAgreement`, `testimonyConsent`, `socialMediaSharingConsent`, `privacyNotice`,
   `sharingPrinciples`, `preparationGuidelines`, `guidingQuestions` (the last three are not legal
-  texts; nobody agrees to them and nothing points to them): id = the
+  texts; nobody agrees to the last two and nothing points to them): id = the
   version number from 0, `content` (Markdown), `release_date` (the database's), `publishedBy` (the
   admin; api-admin and system users read it). Everyone reads them, the public included. Only
   api-admin's login creates them, only the next number (`legal_version_number`), and with
   `publishedBy` (`legal_published_by`; system users may omit it). Nobody changes or deletes one,
   the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0002 and 0004
   seed version 0.
-- **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `story.socialMediaSharingConsent`, each
-  with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
+- **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `user.sharingPrinciples` (SP1),
+  `story.socialMediaSharingConsent`, each with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
   session moves one (`agreement_not_own`), only to the latest version
   (`agreement_version_changed`), never cleared (`agreement_kept`) except by erasure or deleting the
   story. System users load data as given.
 - **Agree first:** creating, editing or submitting a story and an upload made for the person need
-  the latest terms of use and testimony consent (`terms_agreement_required`,
-  `testimony_consent_required`); a heart needs the latest terms. Withdrawing, deleting and erasure
+  the latest terms of use, testimony consent and sharing principles (`terms_agreement_required`,
+  `testimony_consent_required`, `sharing_principles_required`); a heart needs the latest terms. Withdrawing, deleting and erasure
   need nothing. Specs: `agreements`.
 
 ### Settings and limits (`schema-06-settings-and-logs.surql`)

@@ -30,8 +30,9 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import { agreementFor } from '@/lib/agreements';
 import { behind, idOf, noteCreated, noteSaved } from './draft-known';
-import { agreementFor, noteChanged, noteRefused } from './draft-retry';
+import { noteChanged, noteRefused } from './draft-retry';
 import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './draft-types';

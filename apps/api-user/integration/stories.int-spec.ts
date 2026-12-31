@@ -111,7 +111,7 @@ describe('the submit flow for written stories', () => {
       'SELECT VALUE fn::story::status_of($this) FROM story WHERE submitter.clerkUserId = $c',
       { c: `user_${who}` },
     );
-  /** A person as the flow leaves them: agreed to the latest terms and testimony consent. */
+  /** A person as the flow leaves them: agreed to every latest text. */
   async function person(who: string, agreed = true) {
     await createPeople(t, { [who]: `user_${who}` });
     if (agreed) await agreeAll(await t.person(`user_${who}`));
@@ -271,7 +271,7 @@ describe('the submit flow for written stories', () => {
     expect(await storiesOf('pub')).toEqual(['editing']);
   });
 
-  it('stores nothing before the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017, REQ-SHR-129)', async () => {
+  it('stores nothing before the person agrees to the latest terms, testimony consent and sharing principles (plan 4e) (REQ-CON-017, REQ-CON-061, REQ-SHR-129)', async () => {
     await person('newcomer', false);
     const p = await t.person('user_newcomer');
     const noTerms = await create('newcomer', { themeIds: ['healing'] });
@@ -282,9 +282,14 @@ describe('the submit flow for written stories', () => {
     const noTestimony = await create('newcomer', { themeIds: ['healing'] });
     expect(noTestimony.status).toBe(403);
     expect(noTestimony.body.code).toBe('testimony_consent_required');
-    expect(await storiesOf('newcomer')).toEqual([]);
 
     await agree(p, 'testimonyConsent');
+    const noPrinciples = await create('newcomer', { themeIds: ['healing'] });
+    expect(noPrinciples.status).toBe(403);
+    expect(noPrinciples.body.code).toBe('sharing_principles_required');
+    expect(await storiesOf('newcomer')).toEqual([]);
+
+    await agree(p, 'sharingPrinciples');
     const created = await create('newcomer', { themeIds: ['healing'] });
     expect(created.status).toBe(201);
     const { id } = created.body;
@@ -303,6 +308,17 @@ describe('the submit flow for written stories', () => {
     expect(mine.body).toMatchObject({ version: 1, title: 'How I found hope' });
 
     await agree(p, 'testimonyConsent');
+    // And newer sharing principles, the same.
+    await publishVersion(t, 'sharingPrinciples');
+    for (const refused of [
+      await patch('newcomer', id, 1, { title: 'Changed' }),
+      await submit('newcomer', id, 1),
+    ]) {
+      expect(refused.status).toBe(403);
+      expect(refused.body.code).toBe('sharing_principles_required');
+    }
+
+    await agree(p, 'sharingPrinciples');
     expect((await submit('newcomer', id, 1)).status).toBe(200);
   });
 

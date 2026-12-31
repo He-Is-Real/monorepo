@@ -493,7 +493,9 @@ describe('service identities (D13)', () => {
           `UPDATE user:moderator SET
              termsOfUse = fn::legal::latest('termsOfUseAgreement'), termsOfUseAgreedAt = time::now(),
              testimonyConsent = fn::legal::latest('testimonyConsent'),
-             testimonyConsentAgreedAt = time::now()`,
+             testimonyConsentAgreedAt = time::now(),
+             sharingPrinciples = fn::legal::latest('sharingPrinciples'),
+             sharingPrinciplesAgreedAt = time::now()`,
         );
         await outcome(
           db,
@@ -508,7 +510,7 @@ describe('service identities (D13)', () => {
       }
       expect(
         await truth(
-          `SELECT termsOfUse, testimonyConsent FROM ONLY user:moderator`,
+          `SELECT termsOfUse, testimonyConsent, sharingPrinciples FROM ONLY user:moderator`,
         ),
       ).toEqual([{}]);
       expect(

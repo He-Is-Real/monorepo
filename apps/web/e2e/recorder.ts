@@ -6,6 +6,7 @@ import {
   test,
 } from './policy-watch';
 import { DEVICES } from './devices';
+import { tickStoryBoxes } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // What the share page's recorder tests share (share-recorder.e2e.ts, and the iPhone-style
@@ -37,7 +38,6 @@ export const FAKE_MEDIA = {
 };
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
-const ART9 = /I agree to the testimony consent/;
 
 export interface Upload {
   id: string;
@@ -79,7 +79,11 @@ export async function person(
         ).status(),
       ).toBe(204),
     /** Sets which versions this person agreed to, so a newer one asks again. */
-    agreements: async (set: { terms?: number; testimony?: number }) =>
+    agreements: async (set: {
+      terms?: number;
+      testimony?: number;
+      principles?: number;
+    }) =>
       expect(
         (
           await request.post(
@@ -112,7 +116,7 @@ export async function toTitle(page: Page, format: MediaFormat = 'Video') {
     .click();
   await page.getByRole('button', { name: `Share my ${noun}` }).click();
   await step(page, 'Your story and your data');
-  await page.locator('label').filter({ hasText: ART9 }).click();
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await fromPrepare(page);
 }

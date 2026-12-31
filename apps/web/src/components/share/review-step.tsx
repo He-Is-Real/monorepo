@@ -1,4 +1,5 @@
 import { buttonVariants, Quiet, Text } from '@heisreal/web-ui';
+import type { AgreementName } from '@/lib/legal-text';
 import type { SharingConsent as SharingText } from '@/lib/share-legal';
 import { SubmissionsLeft, submissionsState } from './allowance';
 import { DraftConflict } from './draft-conflict';
@@ -43,8 +44,8 @@ export function ReviewStep({
   refreshLimits: () => void;
   /** The themes read again (a chosen one was deleted meanwhile); null if unreadable. */
   refreshThemes: () => Promise<ThemeCategory[] | null>;
-  /** A newer terms of use or testimony consent must be agreed first (the draft is kept). */
-  onAgreementNeeded: (which: 'testimony-consent' | 'terms-of-use') => void;
+  /** A newer terms of use, testimony consent or sharing principles must be agreed first (the draft is kept). */
+  onAgreementNeeded: (which: AgreementName) => void;
   onEdit: (step: Step) => void;
   onDone: () => void;
 }) {

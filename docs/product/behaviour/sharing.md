@@ -37,7 +37,7 @@ Next id: REQ-SHR-206
 
 ## The share page's steps
 
-- **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write (or title, then upload), details (optional first name, themes), review (with the optional social media box), then "waiting for review". [J-2026-12-29k]
+- **REQ-SHR-003** The share page goes: choose the type, the testimony consent and the sharing principles (only those the person has not agreed to the latest of), preparation prompts, write (or title, then upload), details (optional first name, themes), review (with the optional social media box), then "waiting for review". [SP1]
 - **REQ-SHR-192** A video or audio story's title has its own step, "Title", before the upload step. A draft opens at the upload step, or at the Title step when it has no title. [J-2026-12-29k]
 - **REQ-SHR-204** The button that leaves "Prepare your story" for the Title step says "Continue". [TF2]
 - **REQ-SHR-193** On the Title step, Continue is greyed out until the box shows more than spaces, also while a phone's keyboard is still composing a word. Nothing on the upload step is greyed out for lack of a title. [J-2026-12-29k]
@@ -93,7 +93,7 @@ Next id: REQ-SHR-206
 - **REQ-SHR-171** When the share page opens on a draft (Back, a reload, or "Continue" in My submissions), it shows "Loading…" until the draft is ready, never the first step on the way. [BFX3]
 - **REQ-SHR-172** When the person presses "Share my …" while words with no draft yet are being saved, the page waits for that save, 10 seconds at most. Once saved, they are under "Your drafts" and an empty story opens. [BFX5]
 - **REQ-SHR-173** When the save in REQ-SHR-172 fails or 10 seconds pass, the old words open again, and none are lost. [BFX5]
-- **REQ-SHR-129** A person can start a draft only as themselves, with an existing account, after agreeing to the latest terms of use and testimony consent. [J-2026-11-01-DB]
+- **REQ-SHR-129** A person can start a draft only as themselves, with an existing account, after agreeing to the latest terms of use, testimony consent and sharing principles. [SP1]
 - **REQ-SHR-130** Only the person can change their story's content (title, words, name, themes, picture and file), and only while it is in editing; staff and the system never change it, apart from an audio story's picture video (REQ-SHR-106) and a theme an Admin renames or deletes (REQ-ADM-036). [D41]
 
 ## Limits

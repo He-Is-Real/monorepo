@@ -15,8 +15,8 @@ export type PublicDocument = (typeof PUBLIC_DOCUMENTS)[number];
  * latest in force: the terms of use and the testimony consent (people agree to them on their
  * account), the social media sharing consent (the optional box at the end of an upload, per
  * story), the privacy notice (shown, never agreed to), and three that aren't legal texts: the
- * sharing principles (shown on no public page), and the preparation guidelines and the questions
- * to guide you (/get-ready shows the latest).
+ * sharing principles (agreed beside the testimony consent; no page of their own), and the
+ * preparation guidelines and the questions to guide you (/get-ready shows the latest).
  */
 export type LegalDocumentName =
   | PublicDocument
@@ -36,8 +36,22 @@ export const GET_READY_DOCUMENTS: LegalDocumentName[] = [
   'guiding-questions',
 ];
 
+/** What a person agrees to before a story, beside each other (SP1), in the order asked. */
+export const STORY_AGREEMENTS = [
+  'testimony-consent',
+  'sharing-principles',
+] as const;
+
 /** What a person agrees to on their account (`AgreementName`). */
-export type AgreementName = 'terms-of-use' | 'testimony-consent';
+export type AgreementName = 'terms-of-use' | (typeof STORY_AGREEMENTS)[number];
+
+/** The account's field for each text a person agrees to. */
+export const AGREEMENT_KEY = {
+  'terms-of-use': 'termsOfUse',
+  'testimony-consent': 'testimonyConsent',
+  'sharing-principles': 'sharingPrinciples',
+} as const satisfies Record<AgreementName, string>;
+export type AgreementKey = (typeof AGREEMENT_KEY)[AgreementName];
 
 /** Each legal text's own public page. */
 const PATHS: Record<PublicDocument, string> = {

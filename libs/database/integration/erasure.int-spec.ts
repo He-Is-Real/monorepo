@@ -268,7 +268,9 @@ describe('erasure on api_user’s service login', () => {
     expect(await truth('SELECT * FROM story:bob_after_erasure')).toEqual([]);
     expect(await agree(bob, 'termsOfUse')).toEqual([]);
     expect(
-      await truth('SELECT termsOfUse, testimonyConsent FROM ONLY user:bob'),
+      await truth(
+        'SELECT termsOfUse, testimonyConsent, sharingPrinciples FROM ONLY user:bob',
+      ),
     ).toEqual([{}]);
     // There's no row left to update, and none can be put back: not even the migrator can
     // attach a story to an erased person (fn::person::live, round 3).

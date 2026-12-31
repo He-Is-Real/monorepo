@@ -330,6 +330,7 @@ test.describe('behaviour', () => {
       'Stripe',
       'Your consent',
       'Testimony consent',
+      'Sharing principles',
       'Terms of use',
       'Your data',
       'Download my data',
@@ -702,6 +703,7 @@ test.describe('behaviour', () => {
       agreements: {
         termsOfUse: { version: number } | null;
         testimonyConsent: { version: number } | null;
+        sharingPrinciples: { version: number } | null;
       };
     };
     // Plan 4e: each story's own sharing consent, and the versions the person agreed to.
@@ -718,6 +720,7 @@ test.describe('behaviour', () => {
     expect(file.agreements).toMatchObject({
       termsOfUse: { version: 2 },
       testimonyConsent: { version: 3 },
+      sharingPrinciples: { version: 1 },
     });
     expect(Object.keys(file.about.sections).length).toBeGreaterThan(0);
     expect(text).not.toContain('Someone else');
@@ -1049,17 +1052,45 @@ test.describe('behaviour', () => {
     await expect(text).not.toContainText('WhatsApp');
   });
 
-  test('Your consent, before a first story: the testimony consent isn’t agreed to yet', async ({
+  test('Your consent says which version of the sharing principles the person agreed to, and opens its words there (REQ-PRO-048, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { testimony: 3, principles: 0 });
+    await page.goto(PROFILE);
+    const principles = page.locator('[data-agreed="sharing-principles"]');
+    await expect(principles).toContainText(
+      /You agreed to version 0 on \d{1,2} \w+ \d{4}\./,
+    );
+    // No page shows them, so their words open here: version 0's, not the latest's.
+    await expect(principles.getByRole('link')).toHaveCount(0);
+    await principles
+      .getByText('Read version 0 of the sharing principles')
+      .click();
+    await expect(principles).toContainText('Biblical Integrity');
+    await expect(principles).not.toContainText('others, in love,');
+  });
+
+  test('Your consent, before a first story: the testimony consent and the sharing principles aren’t agreed to yet (REQ-PRO-048)', async ({
     page,
     request,
   }) => {
     await person(page, request, {});
     await page.goto(PROFILE);
-    const testimony = page.locator('[data-agreed="testimony-consent"]');
-    await expect(testimony).toContainText(
-      'You haven’t agreed to this yet. We’ll ask you before your first story.',
-    );
-    await expect(testimony.getByRole('link')).toHaveCount(0);
+    for (const [document, words] of [
+      [
+        'testimony-consent',
+        'You haven’t agreed to this yet. We’ll ask you before your first story.',
+      ],
+      [
+        'sharing-principles',
+        'You haven’t agreed to these yet. We’ll ask you when you next share a story.',
+      ],
+    ]) {
+      const text = page.locator(`[data-agreed="${document}"]`);
+      await expect(text).toContainText(words);
+      await expect(text.getByRole('link')).toHaveCount(0);
+    }
   });
 
   test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011, REQ-PRO-024, REQ-CON-022)', async ({

@@ -117,8 +117,8 @@ export class UploadsStore {
   }
 
   /**
-   * The database's own check that the person has the latest terms of use and testimony
-   * consent (plan 4e); throws its refusal as it is.
+   * The database's own check that the person has the latest terms of use, testimony consent and
+   * sharing principles (plan 4e, SP1); throws its refusal as it is.
    */
   async requireTestimony(user: RecordId): Promise<void> {
     await runQuery(
