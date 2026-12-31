@@ -44,7 +44,7 @@ module "bootstrap" {
   project_name    = "He Is Real dev"
   environment     = "dev"
   org_id          = "463617123121"
-  billing_account = "01803E-B00849-FA2416"
+  billing_account = "0128EC-B02643-050B16"
   region          = "europe-west2"
 
   github_repository    = "He-Is-Real/monorepo"
