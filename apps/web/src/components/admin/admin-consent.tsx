@@ -89,7 +89,7 @@ const WHO_SEES: Partial<Record<LegalDocumentName, (n: number) => string>> = {
 
 /**
  * /admin/consent (plan 4e; 8b P6 mockup), Admin and above (api-admin checks it too): the four
- * texts people read and agree to. Pick one; see its current version and every earlier one; edit
+ * texts people read and agree to, and the sharing principles. Pick one; see its current version and every earlier one; edit
  * the latest text as Markdown in a plain text box, with what changes (the same redline people see
  * when they re-agree) and a preview as people will see it; then save it, after a confirmation, as
  * the next version, in force at once. A saved version can never be changed: a mistake is fixed by

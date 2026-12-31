@@ -11,7 +11,7 @@ export function generateMetadata(): Metadata {
     ...pageMetadata({
       title: 'Consent & legal',
       description:
-        'Save new versions of the terms of use, testimony consent, social media sharing consent and privacy notice.',
+        'Save new versions of the terms of use, testimony consent, social media sharing consent, privacy notice and sharing principles.',
       path: '/admin/consent',
     }),
     robots: { index: false, follow: false },
@@ -19,8 +19,8 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * /admin/consent (plan 4e; replaces /admin/legal): the four texts people read and agree to, and
- * saving the next version of any of them. For Admin and above: the page asks api-admin from
+ * /admin/consent (plan 4e; replaces /admin/legal): the five texts (the four people read and agree
+ * to, and the sharing principles), and saving the next version of any of them. For Admin and above: the page asks api-admin from
  * the browser with the person's own token, and api-admin refuses anyone else; web's server
  * renders the same shell for everyone and only hands over api-admin's address.
  */

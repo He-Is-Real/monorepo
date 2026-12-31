@@ -2,22 +2,25 @@
 // api-public-read) re-exports them; their Markdown renders through lib/markdown.ts.
 
 /**
- * Plan 4e's four legal texts (`LegalDocumentName`), each a series of versions numbered from 0, the
+ * Plan 4e's four legal texts and the sharing principles (`LegalDocumentName`), each a series of versions numbered from 0, the
  * latest in force: the terms of use and the testimony consent (people agree to them on their
  * account), the social media sharing consent (the optional box at the end of an upload, per
- * story) and the privacy notice (shown, never agreed to).
+ * story), the privacy notice (shown, never agreed to) and the sharing principles (edited by Admins,
+ * shown on no public page).
  */
 export type LegalDocumentName =
   | 'terms-of-use'
   | 'testimony-consent'
   | 'social-media-sharing-consent'
-  | 'privacy-notice';
+  | 'privacy-notice'
+  | 'sharing-principles';
 
 export const LEGAL_DOCUMENTS: LegalDocumentName[] = [
   'terms-of-use',
   'testimony-consent',
   'social-media-sharing-consent',
   'privacy-notice',
+  'sharing-principles',
 ];
 
 /** What a person agrees to on their account (`AgreementName`). */
@@ -47,6 +50,7 @@ export const DOCUMENT_TITLES: Record<LegalDocumentName, string> = {
   'testimony-consent': 'Testimony consent',
   'social-media-sharing-consent': 'Social media sharing',
   'privacy-notice': 'Privacy notice',
+  'sharing-principles': 'Sharing principles',
 };
 
 /** Each text's name in a sentence ("version 4 of the testimony consent"). */
@@ -55,6 +59,7 @@ export const DOCUMENT_NAMES: Record<LegalDocumentName, string> = {
   'testimony-consent': 'testimony consent',
   'social-media-sharing-consent': 'social media sharing consent',
   'privacy-notice': 'privacy notice',
+  'sharing-principles': 'sharing principles',
 };
 
 /** "3 Oct 2026", the same on the server and in the browser (UK time). */

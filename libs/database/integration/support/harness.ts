@@ -563,12 +563,16 @@ export class TestDatabase {
 
 // ---------------------------------------------------------------- fixtures
 
-/** Plan 4e's four version tables (the texts people agree to, and the privacy notice). */
+/**
+ * The five version tables: plan 4e's four legal texts (the ones people agree to, and the privacy
+ * notice) and the sharing principles.
+ */
 export const LEGAL_TABLES = [
   'termsOfUseAgreement',
   'testimonyConsent',
   'socialMediaSharingConsent',
   'privacyNotice',
+  'sharingPrinciples',
 ] as const;
 export type LegalTable = (typeof LEGAL_TABLES)[number];
 

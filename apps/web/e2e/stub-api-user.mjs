@@ -176,7 +176,7 @@ const readBytes = (req) =>
     req.on('end', () => done(Buffer.concat(chunks)));
   });
 
-// --- api-admin: the four legal texts (plan 4e) ------------------------------------------------
+// --- api-admin: the legal texts and sharing principles (plan 4e) ------------------------------
 /** Session → text → versions, oldest first (index = number), from legal-fixtures.mjs. */
 const adminState = new Map();
 const versionsFor = (session, document) => {

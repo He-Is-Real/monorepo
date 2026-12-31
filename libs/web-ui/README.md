@@ -231,7 +231,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   line's end (the Themes panel's Highlighted).
 - `Switch`: on/off, only where it acts at once ("Favourites only"). A ✓ in the knob when
   on, the field edge when off. `checked`, `onCheckedChange`, its words as children.
-- `Tabs` and `tabId`: underlined tabs (Consent & legal): one row, two rows of two on
+- `Tabs` and `tabId`: underlined tabs (Consent & legal): one row, two to a row on
   phones; arrow keys move and choose. The page draws the panel with `aria-labelledby={tabId(…)}`.
 - `ChoiceCards`: big radio cards (Share's Written / Video / Audio), the chosen one with a
   2 px brand edge.

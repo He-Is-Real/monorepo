@@ -287,10 +287,11 @@ a person session. Never a private key (the variable refuses one). After a Clerk 
 update it here (api-user and api-admin read the same file, linked into the gcp root), then apply
 gcp and migrate.
 
-**Legal texts** (plan 4e, Joel 2026-10-31 and 2026-11-01): the terms of use, the testimony
-consent, the social media sharing consent and the privacy notice live only in the database, one
-table each, numbered versions from 0. Data script 0002 seeds version 0 of each (placeholders) in
-every environment; Admins save the next version at `/admin/consent` (api-admin). The dev-seed Job
+**Legal texts and sharing principles** (plan 4e, Joel 2026-10-31 and 2026-11-01; J-2026-12-31-SP):
+the terms of use, the testimony consent, the social media sharing consent, the privacy notice and
+the sharing principles live only in the database, one
+table each, numbered versions from 0. Data script 0002 seeds version 0 of each legal text (placeholders)
+and 0004 version 0 of the sharing principles, in every environment; Admins save the next version at `/admin/consent` (api-admin). The dev-seed Job
 (`apps/dev-seed`) loads dev's dummy data, with its people agreed to the latest versions.
 
 ## Backups and restore

@@ -16,7 +16,7 @@ import { AppModule } from '../src/app/app.module';
 import { clashOn, CLASH_500 } from './database-clash';
 
 /**
- * The four legal texts (plan 4e) through api-admin's real AppModule on its own login and a
+ * The four legal texts (plan 4e) and the sharing principles through api-admin's real AppModule on its own login and a
  * real SurrealDB, as /admin/consent calls them: read the latest with every version, and save the
  * next version with its audit row. Every answer is checked against api-admin.yaml.
  */
@@ -186,6 +186,48 @@ describe('legal texts (api-admin)', () => {
     } finally {
       passing.stop();
     }
+  });
+
+  it('the sharing principles are listed and saved as the legal texts are (REQ-CON-062, REQ-CON-030)', async () => {
+    const path = '/v1/admin/legal-documents/sharing-principles/versions';
+    const before = await list(undefined, path);
+    expect(before.status).toBe(200);
+    expect(await before.json()).toMatchObject({
+      document: 'sharing-principles',
+      latest: {
+        version: 0,
+        content: expect.stringContaining('## 1. Biblical Integrity'),
+      },
+      data: [{ version: 0 }],
+    });
+
+    const skipped = await save({ version: 2, content: 'x' }, undefined, path);
+    expect(skipped.status).toBe(409);
+    const saved = await save(
+      { version: 1, content: 'Version 1.' },
+      undefined,
+      path,
+    );
+    expect(saved.status).toBe(201);
+    const taken = await save({ version: 1, content: 'x' }, undefined, path);
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toMatchObject({ code: 'document_changed' });
+
+    expect(await (await list(undefined, path)).json()).toMatchObject({
+      latest: { version: 1, content: 'Version 1.' },
+      data: [{ version: 1 }, { version: 0 }],
+    });
+    expect(
+      await rows(
+        migrator,
+        'SELECT VALUE record::id(publishedBy) FROM sharingPrinciples:1',
+      ),
+    ).toEqual(['admin']);
+
+    const mod = as('user_moderator', 'Moderator');
+    expect((await list(mod, path)).status).toBe(403);
+    const refused = await save({ version: 2, content: 'x' }, mod, path);
+    expect(refused.status).toBe(403);
   });
 
   it('is for Admins only, never Moderators (REQ-CON-045)', async () => {

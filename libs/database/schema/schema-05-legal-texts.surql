@@ -1,10 +1,11 @@
--- schema-05-legal-texts.surql: the four legal texts' versions and the rules on agreeing to them.
+-- schema-05-legal-texts.surql: the versions of the four legal texts and the sharing principles, and
+-- the rules on agreeing to the legal texts.
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
 -- ---------------------------------------------------------------- legal texts (plan 4e)
--- Joel, 2026-10-31 and 2026-11-01 (privacy-consent-architecture.html, sections 4e and 8b): four
--- version tables of exactly the same shape, one per text.
+-- Joel, 2026-10-31 and 2026-11-01 (privacy-consent-architecture.html, sections 4e and 8b), and
+-- J-2026-12-31-SP for the fifth: five version tables of exactly the same shape, one per text.
 --   termsOfUseAgreement: the terms of use (they say you must be 18 or over); user.termsOfUse
 --   testimonyConsent: the Art 9 testimony consent, per person, covering every story they
 --     submit; user.testimonyConsent
@@ -12,15 +13,18 @@
 --     platform; story.socialMediaSharingConsent
 --   privacyNotice: shown on the site with its past versions; nothing points to it and nobody
 --     agrees to it (no ticks, no approvals, no view logs)
+--   sharingPrinciples: not a legal text: the five principles a person's story is expected to
+--     honour, versioned so that later work can name the version a story was checked against;
+--     nobody agrees to it and nothing points to it yet
 -- id = the version, an int from 0 (testimonyConsent:0, :1...); content = the full Markdown text as
 -- shown; release_date = when it was saved, set by the database; publishedBy = the admin who
 -- published it (Joel 2026-11-04/05: in place of an audit row), set by api-admin from the
 -- admin's own user record, never by the browser, and readable by api-admin only (the public
--- never learns who saved a version). NONE only for a system user's version (data/0002's
--- version 0). A saved version is in force at
+-- never learns who saved a version). NONE only for a system user's version (version 0,
+-- from data/0002 and data/0004). A saved version is in force at
 -- once (no "takes effect on" date): the latest is the highest id. Only api-admin's login (an
--- an Admin publishing at /admin/consent) and the migrator (data/0002 seeds version
--- 0 of each) create versions, each the next number. Nobody changes or deletes one, system
+-- an Admin publishing at /admin/consent) and the migrator (data/0002 and data/0004
+-- seed version 0 of each) create versions, each the next number. Nobody changes or deletes one, system
 -- users included: a mistake is fixed by saving another version.
 
 DEFINE TABLE OVERWRITE termsOfUseAgreement SCHEMAFULL PERMISSIONS
@@ -71,7 +75,19 @@ DEFINE FIELD OVERWRITE publishedBy  ON privacyNotice TYPE option<record<user>> R
 DEFINE EVENT OVERWRITE privacyNotice_kept ON privacyNotice
   WHEN true THEN { fn::legal::check_version($event, $after) };
 
--- The four tables' one rule, whoever writes (events run for system users too): a version is only
+DEFINE TABLE OVERWRITE sharingPrinciples SCHEMAFULL PERMISSIONS
+  FOR select FULL,
+  FOR create WHERE $auth = service:api_admin,
+  FOR update, delete NONE;
+DEFINE FIELD OVERWRITE content      ON sharingPrinciples TYPE string
+  ASSERT string::len(string::trim($value)) > 0 AND string::len($value) <= 100000;
+DEFINE FIELD OVERWRITE release_date ON sharingPrinciples TYPE datetime VALUE $before OR time::now() READONLY;
+DEFINE FIELD OVERWRITE publishedBy  ON sharingPrinciples TYPE option<record<user>> READONLY
+  PERMISSIONS FOR select WHERE $auth = service:api_admin;
+DEFINE EVENT OVERWRITE sharingPrinciples_kept ON sharingPrinciples
+  WHEN true THEN { fn::legal::check_version($event, $after) };
+
+-- The five tables' one rule, whoever writes (events run for system users too): a version is only
 -- ever created, as the next number (0 for the first), naming who published it (anyone but a
 -- system user), and never changed or deleted. Runs after
 -- the create, so the table already holds the new row: versions 0..id and nothing else. Two saves
@@ -89,7 +105,7 @@ DEFINE FUNCTION OVERWRITE fn::legal::check_version($event: string, $after: any) 
     THROW 'legal_published_by: a new version names the admin who published it';
   };
 };
--- The latest version of one of the four tables (the highest id), or NONE while it has none.
+-- The latest version of one of the five tables (the highest id), or NONE while it has none.
 DEFINE FUNCTION OVERWRITE fn::legal::latest($table: string) {
   LET $n = math::max(SELECT VALUE record::id(id) FROM type::table($table));
   RETURN IF $n = NONE { NONE } ELSE { type::record($table, $n) };

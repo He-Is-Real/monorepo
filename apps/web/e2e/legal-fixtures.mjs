@@ -1,17 +1,18 @@
-// The four legal texts' versions both stubs serve (plan 4e): version 0 of each is the database's
-// own seed (libs/database/schema/data/0002-legal-texts.surql, read here so the words stay the
-// same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
+// The versions of the four legal texts (plan 4e) and the sharing principles both stubs serve:
+// version 0 of each is the database's own seed (libs/database/schema/data, 0002-legal-texts.surql
+// and 0004-sharing-principles.surql, read here so the words stay the same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
 // "Previous versions" lists have something to show. The latest is the highest number.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const SEED = readFileSync(
-  resolve(
-    import.meta.dirname,
-    '../../../libs/database/schema/data/0002-legal-texts.surql',
-  ),
-  'utf8',
-);
+const SEED = ['0002-legal-texts.surql', '0004-sharing-principles.surql']
+  .map((file) =>
+    readFileSync(
+      resolve(import.meta.dirname, '../../../libs/database/schema/data', file),
+      'utf8',
+    ),
+  )
+  .join('\n');
 /** Version 0 of `table`, as the data script creates it. */
 function seed(table) {
   const match = new RegExp(
@@ -85,6 +86,9 @@ export const LEGAL_VERSIONS = {
   'privacy-notice': [
     { content: privacy0, releaseDate: day(1) },
     { content: privacy1, releaseDate: day(25) },
+  ],
+  'sharing-principles': [
+    { content: seed('sharingPrinciples'), releaseDate: day(28) },
   ],
 };
 

@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-061
+Next id: REQ-CON-063
 
 ## The four texts
 
@@ -23,6 +23,11 @@ Next id: REQ-CON-061
 - **REQ-CON-010** The privacy notice is written to the people who use the site and doesn't cover staff, so staff members' emails on their actions aren't in it. [EM-1]
 - **REQ-CON-057** The privacy notice says: "If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file." [BR12]
 - **REQ-CON-058** The privacy notice says we record when a person submitted stories and uploaded files, and each file's kind, for 7 days even if the story is deleted; and that an AI tool on a computer we look after in the UK makes transcripts and captions. [TC20]
+
+## The sharing principles
+
+- **REQ-CON-061** The sharing principles are a fifth versioned text, not a legal text: the five principles a story is expected to honour, with their scripture. Nobody agrees to them, and only the consent texts page shows them. [J-2026-12-31-SP]
+- **REQ-CON-062** Admins publish the sharing principles as they do the four texts, and versions are kept the same way (REQ-CON-002, REQ-CON-029, REQ-CON-030, REQ-CON-044, REQ-CON-047). Everyone can read every version through the public API. [J-2026-12-31-SP]
 
 ## Agreeing
 
@@ -65,7 +70,7 @@ Next id: REQ-CON-061
 - **REQ-CON-030** A saved version is in force at once. [PCA-P6]
 - **REQ-CON-031** From 1280 px wide, the editor below the page's header is twice the standard content width, so the text box and the preview side by side each get up to the standard width; narrower screens keep the standard column. [J-2026-11-14-CON]
 - **REQ-CON-032** From 768 px wide the text box grows to its whole text, so it never scrolls inside and the page scrolls instead; on phones it is a 20-line box that scrolls inside. [J-2026-11-17-CON]
-- **REQ-CON-033** The texts are picked with underlined tabs, each giving its current version and the date it came into force ("v0 · 14 Nov"): one row from 768 px, two rows of two on phones. [CS-1]
+- **REQ-CON-033** The texts are picked with underlined tabs, each giving its current version and the date it came into force ("v0 · 14 Nov"): one row from 768 px, two to a row on phones. [J-2026-12-31-SP]
 
 ## Cookies and contact
 

@@ -103,13 +103,13 @@ describe('service identities (D13)', () => {
   });
 
   describe('api_public_read', () => {
-    it('reads approved stories, and the four legal texts with every version (REQ-ACS-004)', async () => {
+    it('reads approved stories, the four legal texts and the sharing principles, with every version (REQ-ACS-004)', async () => {
       const db = svc.publicRead;
       expect(await ids(db, 'SELECT id FROM story')).toEqual(['story:bob_live']);
       for (const table of LEGAL_TABLES) {
         expect(
           await rows(db, `SELECT VALUE id FROM type::table($table)`, { table }),
-        ).toEqual([`${table}:0`]); // version 0, seeded by the migration (data/0002)
+        ).toEqual([`${table}:0`]); // version 0, seeded by the migration (data/0002, data/0004)
       }
     });
 

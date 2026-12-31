@@ -4,7 +4,7 @@ import { outgoingTraceparent } from './trace-context';
 import { restartingSecondsOf } from './restarting';
 import type { LegalDocumentName } from './legal-text';
 
-// Plan 4e: the four legal texts are public, so web's server reads them from api-public-read like a
+// Plan 4e: the legal texts are public, so web's server reads them from api-public-read like a
 // story, with nothing from the visitor's request (only the page's own `traceparent`). The browser then agrees to exactly the
 // version it was shown, through api-user (agreement-step.tsx).
 

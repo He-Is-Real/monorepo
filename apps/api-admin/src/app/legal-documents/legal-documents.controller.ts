@@ -109,7 +109,7 @@ function parsePublish(body: unknown): PublishInput {
 const iso = (d: string) => new Date(d).toISOString();
 
 /**
- * api-admin.yaml, tag LegalDocuments (plan 4e): the four legal texts, each a series of immutable
+ * api-admin.yaml, tag LegalDocuments (plan 4e): the four legal texts and the sharing principles, each a series of immutable
  * versions numbered from 0, for Admins at /admin/consent. An admin edits the
  * latest version's Markdown and saves the result as the next number, in force at once. Nothing
  * here changes or deletes a version: the database refuses that anyway, whoever asks.
@@ -130,7 +130,7 @@ export class LegalDocumentsController {
   ) {
     if (!isDocument(document)) throw notFound();
     const { versions, latest } = await this.store.versions(document);
-    // Every environment has version 0 of each text (data/0002); without one there's nothing to edit.
+    // Every environment has version 0 of each text (data/0002, 0004); without one there's nothing to edit.
     if (!latest) throw notFound();
     const body = {
       document,

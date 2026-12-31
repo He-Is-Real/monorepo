@@ -1908,17 +1908,20 @@ components:
     LegalDocumentName:
       type: string
       description: |
-        Plan 4e's four legal texts, each a series of immutable versions numbered from 0 (the latest is in
+        Plan 4e's four legal texts and the sharing principles, each a series of immutable versions numbered from 0 (the latest is in
         force): `terms-of-use` (people agree before using their account; it says they must be 18 or over),
         `testimony-consent` (agreed before a person's first story and again for a newer version; covers every
         story they submit), `social-media-sharing-consent` (the optional box at the end of an upload, per
-        story) and `privacy-notice` (shown on the site with its past versions; nobody agrees to it).
+        story), `privacy-notice` (shown on the site with its past versions; nobody agrees to it) and
+        `sharing-principles` (not a legal text: the principles a story is expected to honour; Admins edit
+        it, nobody agrees to it and no public page shows it).
       enum:
         [
           terms-of-use,
           testimony-consent,
           social-media-sharing-consent,
           privacy-notice,
+          sharing-principles,
         ]
 
     LegalDocumentVersion:

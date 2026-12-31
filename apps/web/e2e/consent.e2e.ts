@@ -22,10 +22,10 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
 // Plan 4e: agreeing to the terms of use and the testimony consent, and the admins' page that
-// saves new versions of the four legal texts, on the signed-in server against the stub api-user
+// saves new versions of the four legal texts and the sharing principles, on the signed-in server against the stub api-user
 // (stub-api-user.mjs, checked against the contracts in contract.e2e.ts). The texts and their
 // versions are legal-fixtures.mjs: terms of use 0–2, testimony consent 0–3, social media sharing
-// 0–1, privacy notice 0–1. What the database records and refuses is api-user's integration tests.
+// 0–1, privacy notice 0–1, sharing principles 0. What the database records and refuses is api-user's integration tests.
 
 /** A new person for this test: their session in the stub, and in the page's storage. */
 async function person(
@@ -636,9 +636,48 @@ test.describe('behaviour', () => {
     ).toContainText('v2 · ');
   });
 
+  test('/admin/consent: the sharing principles are saved as their next version, and no version links to a page (REQ-CON-061, REQ-CON-062, REQ-CON-029)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {}, 'admin');
+    await page.goto(
+      `${WEB_SIGNED_IN_URL}/admin/consent?text=sharing-principles`,
+    );
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Sharing principles' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-current-version]')).toContainText(
+      'Current: version 0',
+    );
+    await expect(
+      page
+        .locator('[data-preview]')
+        .getByRole('heading', { name: '1. Biblical Integrity' }),
+    ).toBeVisible();
+    const text = page.getByLabel('New text (version 1) · Markdown');
+    await text.fill(`${await text.inputValue()}\n\nOne more paragraph.`);
+    await page.getByRole('button', { name: 'Save as version 1…' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toHaveAccessibleName(
+      'Save version 1 of sharing principles?',
+    );
+    await confirm.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('[data-publish-status="done"]')).toHaveText(
+      'Saved version 1. It’s in force now.',
+    );
+    await expect(
+      page.getByRole('tab', { name: 'Sharing principles' }),
+    ).toContainText('v1 · ');
+    await page.getByText('See all versions').click();
+    const versions = page.locator('[data-versions="sharing-principles"]');
+    await expect(versions.locator('[data-version]')).toHaveCount(2);
+    await expect(versions.getByRole('link')).toHaveCount(0);
+  });
+
   // Joel, 2026-11-17: underlined tabs with each text's current version and date, and
   // the chosen text in the address.
-  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text (REQ-CON-033)', async ({
+  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text (REQ-CON-033, REQ-CON-061)', async ({
     page,
     request,
   }) => {
@@ -659,6 +698,7 @@ test.describe('behaviour', () => {
     await expect(tab('Testimony consent')).toContainText(`v3 · ${when(22)}`);
     await expect(tab('Social media sharing')).toContainText(`v1 · ${when(15)}`);
     await expect(tab('Privacy notice')).toContainText(`v1 · ${when(25)}`);
+    await expect(tab('Sharing principles')).toContainText(`v0 · ${when(28)}`);
     await expect(tab('Terms of use')).toHaveAttribute('aria-selected', 'true');
 
     await tab('Privacy notice').click();
@@ -689,13 +729,14 @@ test.describe('behaviour', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/consent?text=nonsense`);
     await expect(tab('Terms of use')).toHaveAttribute('aria-selected', 'true');
 
-    // Phones: two rows of two; from 768 px one row.
+    // Phones: two to a row; from 768 px one row.
     const boxes = await Promise.all(
       [
         'Terms of use',
         'Testimony consent',
         'Social media sharing',
         'Privacy notice',
+        'Sharing principles',
       ].map(async (name) => {
         const box = await tab(name).boundingBox();
         if (!box) throw new Error('not rendered');
@@ -703,7 +744,7 @@ test.describe('behaviour', () => {
       }),
     );
     const rows = new Set(boxes.map((b) => Math.round(b.y))).size;
-    expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 2 : 1);
+    expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 3 : 1);
   });
 
   test('/admin/consent: another admin saved first, so nothing is saved and it asks to reload (REQ-SAV-001, REQ-ADM-041)', async ({

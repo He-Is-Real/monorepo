@@ -4,7 +4,8 @@ info:
   version: 1.0.0-draft
   description: |
     **Moderation and admin.** The moderators' list and decisions, flag triage, the staff list and roles, theme
-    curation, and new versions of the four legal texts (plan 4e). Its own service and database login. No featured or
+    curation, and new versions of the four legal texts (plan 4e) and the sharing principles. Its own service and
+    database login. No featured or
     pinned stories (Joel, 2026-10-23: unfair to everyone else).
 
     - Clerk JWT on every route, with a minimum role (`x-required-role`) checked on each one
