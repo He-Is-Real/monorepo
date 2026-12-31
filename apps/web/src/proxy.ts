@@ -194,7 +194,7 @@ const isStaticFile = (pathname: string) =>
  * (`(self)`), for the share page's recorder (BR1, BR16), never to other sites' embedded content (the
  * Bunny player's frames, Stripe's, Cloudflare's), even when a frame asks for them through `allow`;
  * a frame of our own pages would inherit them. Every page, not only /share:
- * the policy is the first page's, and the site moves to /share without loading a new one. No HSTS: Cloudflare's "Always Use HTTPS" forces HTTPS (HDR-5); X-Powered-By is off in next.config.js.
+ * the policy is the first page's, and the site moves to /share without loading a new one. No HSTS: Bunny forces HTTPS from Go live (DNM-2); X-Powered-By is off in next.config.js.
  */
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'none'",
