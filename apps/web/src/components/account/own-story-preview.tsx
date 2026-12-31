@@ -7,7 +7,7 @@ import { type MyStory, readMyStory } from '@/components/share/share-api';
 import { published, StoryArticle } from '@/components/stories/story-view';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import { signInHref } from '@/lib/return-path';
-import type { SharingConsent } from '@/lib/share-legal';
+import type { ShareLegal } from '@/lib/share-legal';
 import { SharingChoice } from './sharing-choice';
 import { useOwnData } from './use-own-data';
 import {
@@ -34,8 +34,8 @@ export function OwnStoryPreview({
   sharing,
 }: {
   id: string;
-  /** The latest social media sharing consent, read by the page's server; null if unreadable. */
-  sharing: SharingConsent | null;
+  /** The latest sharing consent, still being read by the page's server: only its own box waits. */
+  sharing: Promise<ShareLegal>;
 }) {
   const read = useCallback(
     async (api: ApiUser): Promise<Read> => {

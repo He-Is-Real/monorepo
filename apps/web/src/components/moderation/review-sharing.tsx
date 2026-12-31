@@ -33,6 +33,7 @@ export function ReviewSharing({ story }: { story: ModerationStory }) {
             document="social-media-sharing-consent"
             version={agreed.version}
             summary={`Read what they agreed to (version ${agreed.version})`}
+            className="mt-2"
           />
         </>
       ) : (

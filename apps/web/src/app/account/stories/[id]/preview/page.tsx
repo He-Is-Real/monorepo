@@ -28,7 +28,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function OwnStoryPreviewPage({ params }: Props) {
   await connection();
   const { id } = await params;
-  const { sharing } = await getShareLegal();
   return (
     // As the story page: the article sets its own widths inside the page's padding.
     <main id="main" className="w-full flex-1 px-4 py-8 sm:px-10 sm:py-12">
@@ -40,7 +39,7 @@ export default async function OwnStoryPreviewPage({ params }: Props) {
           </p>
         </Card>
       </noscript>
-      <OwnStoryPreview id={id} sharing={sharing} />
+      <OwnStoryPreview id={id} sharing={getShareLegal()} />
     </main>
   );
 }

@@ -1,8 +1,9 @@
+import { Suspense, use } from 'react';
 import { FoldedText } from '@/components/legal/folded-text';
 import { VersionText } from '@/components/legal/version-text';
 import type { Agreement } from '@/lib/api-user';
 import { shortDate } from '@/lib/legal-text';
-import type { SharingConsent } from '@/lib/share-legal';
+import type { ShareLegal } from '@/lib/share-legal';
 import { Card, Text } from '@heisreal/web-ui';
 
 /**
@@ -15,8 +16,8 @@ export function SharingChoice({
   latest,
 }: {
   agreed: Agreement | null;
-  /** The latest sharing consent; null when it can't be read. */
-  latest: SharingConsent | null;
+  /** The latest sharing consent, as the page's server reads it. */
+  latest: Promise<ShareLegal>;
 }) {
   return (
     <Card
@@ -35,6 +36,7 @@ export function SharingChoice({
             document="social-media-sharing-consent"
             version={agreed.version}
             summary={`Read what you agreed to (version ${agreed.version})`}
+            className="mt-2"
           />
         </>
       ) : (
@@ -42,18 +44,29 @@ export function SharingChoice({
           <Text>
             You haven’t allowed us to share this story on social media.
           </Text>
-          {latest && (
-            <FoldedText
-              document="social-media-sharing-consent"
-              name="sharing consent"
-              version={latest.version}
-              html={latest.html}
-              since={null}
-              changes={null}
-            />
-          )}
+          <Suspense fallback={null}>
+            <LatestText latest={latest} />
+          </Suspense>
         </>
       )}
     </Card>
+  );
+}
+
+/** The latest words, folded; nothing when they can't be read. */
+function LatestText({ latest }: { latest: Promise<ShareLegal> }) {
+  const { sharing } = use(latest);
+  return (
+    sharing && (
+      <FoldedText
+        document="social-media-sharing-consent"
+        name="sharing consent"
+        version={sharing.version}
+        html={sharing.html}
+        since={null}
+        changes={null}
+        className="mt-2"
+      />
+    )
   );
 }

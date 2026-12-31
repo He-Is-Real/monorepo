@@ -213,6 +213,7 @@ export function StoryRow({
               document="social-media-sharing-consent"
               version={shared.version}
               summary={`Read what you agreed to (version ${shared.version})`}
+              className="mt-2"
             />
           </div>
         )}

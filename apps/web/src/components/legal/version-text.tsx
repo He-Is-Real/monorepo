@@ -7,6 +7,15 @@ import { type Answered, loadAnswered } from '@/lib/load-answered';
 import { Button, Disclosure, ScrollBox, Text } from '@heisreal/web-ui';
 import { LegalHtml } from './legal-html';
 
+interface Props {
+  document: LegalDocumentName;
+  version: number;
+  /** The words to press: "Read what you agreed to (version 1)". */
+  summary: string;
+  /** Layout only. */
+  className?: string;
+}
+
 const readHtml = (body: unknown) => {
   const html = (body as { html?: unknown } | null)?.html;
   return typeof html === 'string' ? html : undefined;
@@ -16,19 +25,12 @@ const readHtml = (body: unknown) => {
  * One version of a legal text, folded under `summary` as `FoldedText` folds the latest: what
  * someone agreed to, which may be an older version. Its words are read only when it is opened.
  */
-export function VersionText({
-  document,
-  version,
-  summary,
-  className,
-}: {
-  document: LegalDocumentName;
-  version: number;
-  /** The words to press: "Read what you agreed to (version 1)". */
-  summary: string;
-  /** Layout only. */
-  className?: string;
-}) {
+export function VersionText(props: Props) {
+  // Another version starts folded and unread, so words never show under another version's number.
+  return <Fold key={`${props.document} ${props.version}`} {...props} />;
+}
+
+function Fold({ document, version, summary, className }: Props) {
   const [text, setText] = useState<Answered<string> | 'loading' | null>(null);
   const load = async () => {
     setText('loading');
