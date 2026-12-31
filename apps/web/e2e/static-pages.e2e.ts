@@ -87,6 +87,19 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
 
+    test('Get ready: the opened guidelines fit too', async ({ page }, info) => {
+      await page.goto('/get-ready');
+      for (const summary of await page.locator('main summary').all()) {
+        await summary.click();
+      }
+      await expect(
+        page.getByText('Take your time', { exact: true }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shots(page, info.project.name, scheme, 'get-ready-open');
+    });
+
     test('FAQs: an opened answer fits too', async ({ page }, info) => {
       await page.goto('/faqs');
       for (const button of await page
@@ -198,6 +211,20 @@ test.describe('behaviour', () => {
       'utf8',
     ).trimEnd();
     expect(await response.text()).toContain(licence);
+  });
+
+  test('Get ready: the guidelines open by subject, the topics and questions show (REQ-BRW-095)', async ({
+    page,
+  }) => {
+    await page.goto('/get-ready');
+    const tip = page.getByText('Face a window');
+    await expect(tip).toBeHidden();
+    await page.getByText('Lighting', { exact: true }).click();
+    await expect(tip).toBeVisible();
+    await expect(page.getByText('Answered prayers')).toBeVisible();
+    await expect(
+      page.getByText('When have you encountered God?'),
+    ).toBeVisible();
   });
 
   test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {

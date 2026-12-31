@@ -1,9 +1,10 @@
 import { cacheLife } from 'next/cache';
 import { ButtonLink } from '@/components/page/button-link';
-import { Card, Heading, Tag, Text } from '@heisreal/web-ui';
+import { Card, Disclosure, Heading, Tag, Text } from '@heisreal/web-ui';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
 import { pageMetadata } from '@/lib/seo';
+import { GUIDELINES, QUESTIONS, STARTER_TOPICS } from './guides';
 
 /** Per request: URLs come from SITE_URL (seo.ts). */
 export function generateMetadata() {
@@ -19,14 +20,31 @@ const RESOURCES = [
   {
     title: 'Preparation guidelines',
     text: 'Practical tips on recording or writing a testimony with clarity and authenticity.',
+    content: <Guidelines />,
   },
   {
     title: 'Starter topics',
     text: 'Not sure where to begin? Ideas to spark your thinking about what to share.',
+    content: (
+      <ul className="flex flex-wrap gap-2">
+        {STARTER_TOPICS.map((topic) => (
+          <li key={topic} className="max-w-full">
+            <Tag className="py-1">{topic}</Tag>
+          </li>
+        ))}
+      </ul>
+    ),
   },
   {
     title: 'Questions to guide you',
     text: 'Meaningful prompts to help you find and frame your story.',
+    content: (
+      <Text as="ol" className="flex list-decimal flex-col gap-2 pl-6">
+        {QUESTIONS.map((question) => (
+          <li key={question}>{question}</li>
+        ))}
+      </Text>
+    ),
   },
 ];
 
@@ -48,6 +66,21 @@ const TIPS = [
     text: 'Focus on one moment, one encounter, one turning point. You don’t need your whole life story.',
   },
 ];
+
+function Guidelines() {
+  return GUIDELINES.map(({ title, tips }) => (
+    <Disclosure key={title} summary={title}>
+      <ul className="flex flex-col gap-3">
+        {tips.map((tip) => (
+          <li key={tip.title}>
+            <Text weight="bold">{tip.title}</Text>
+            <Text tone="quiet">{tip.text}</Text>
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
+  ));
+}
 
 function GetReadyContent() {
   return (
@@ -73,9 +106,7 @@ function GetReadyContent() {
                   <Text tone="quiet" className="mb-4">
                     {r.text}
                   </Text>
-                  <p>
-                    <Tag className="py-1">PDF and audio coming soon</Tag>
-                  </p>
+                  {r.content}
                 </Card>
               </li>
             ))}

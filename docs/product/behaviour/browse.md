@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-095
+Next id: REQ-BRW-096
 
 ## Contents
 
@@ -82,6 +82,7 @@ Next id: REQ-BRW-095
 - **REQ-BRW-044** Sharing links show the site's brand picture, not the story's. [RQ-100]
 - **REQ-BRW-045** Video, audio and pictures load only through signed links that expire, after 6 to 7 hours on dev. [D64]
 - **REQ-BRW-046** The About and Next Steps pages play the founder's videos. [J-2026-10-29-BRW]
+- **REQ-BRW-095** The Get ready page shows the preparation guidelines, the starter topics and the questions to guide you as text on the page: the guidelines open by subject, the topics and questions always show. [J-2026-12-31b]
 
 ## How fresh public pages are
 
