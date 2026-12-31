@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-098
+Next id: REQ-BRW-099
 
 ## Contents
 
@@ -85,6 +85,7 @@ Next id: REQ-BRW-098
 - **REQ-BRW-095** The Get ready page shows the latest preparation guidelines, opening by subject, and the latest questions to guide you, both texts Admins edit (REQ-ADM-046). Its starter topics are the highlighted themes. [GR3]
 - **REQ-BRW-096** The Get ready page introduces the preparation guidelines as tips on recording, not on writing or uploading. [GR2]
 - **REQ-BRW-097** The Get ready page has no audio of its guides. [GR6]
+- **REQ-BRW-098** While no theme is highlighted, the Get ready page hides its starter topics. [SP4]
 
 ## How fresh public pages are
 

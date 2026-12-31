@@ -70,7 +70,7 @@ describe('GET /v1/legal/documents on SurrealDB', () => {
 
   it.each([
     ['preparation-guidelines', '## Lighting'],
-    ['guiding-questions', '1. What were your thoughts'],
+    ['guiding-questions', '1. Describe an encounter'],
   ])(
     'serves %s as /get-ready reads it (REQ-BRW-095)',
     async (document, words) => {

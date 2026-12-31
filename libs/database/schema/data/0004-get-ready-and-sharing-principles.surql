@@ -108,8 +108,8 @@ CREATE preparationGuidelines:0 CONTENT { content: "## Preparation and Planning
 - **Don’t rush.** Speaking too fast can make your testimony hard to follow.
 - **Don’t read off a script.** It can make you sound robotic. Speak naturally and from the heart." };
 
-CREATE guidingQuestions:0 CONTENT { content: "1. What were your thoughts or beliefs about God before this experience?
-2. Describe an encounter you have had with God
-3. How did this experience change your life or perspective afterwards?
+CREATE guidingQuestions:0 CONTENT { content: "1. Describe an encounter you have had with God
+2. How did this experience change your life or perspective afterwards?
+3. What were your thoughts or beliefs about God before this experience?
 4. How do you distinguish this experience from coincidence or personal intuition?
 5. What would you say to someone who says that God does not exist?" };

@@ -191,7 +191,7 @@ describe('legal texts (api-admin)', () => {
   it.each([
     ['sharing-principles', 'sharingPrinciples', '## 1. Biblical Integrity'],
     ['preparation-guidelines', 'preparationGuidelines', '## Lighting'],
-    ['guiding-questions', 'guidingQuestions', '1. What were your thoughts'],
+    ['guiding-questions', 'guidingQuestions', '1. Describe an encounter'],
   ])(
     '%s: listed and saved as the legal texts are (REQ-CON-062, REQ-ADM-046, REQ-CON-030)',
     async (document, table, words) => {
