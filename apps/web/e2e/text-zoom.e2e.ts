@@ -294,12 +294,7 @@ for (const path of ['/admin/consent', '/admin/get-ready'])
     page,
     request,
   }) => {
-    await asPerson(
-      page,
-      request,
-      `admin-text-zoom${path.replaceAll('/', '-')}`,
-      {},
-    );
+    await asPerson(page, request, `admin-zoom-${path.split('/').at(-1)}`, {});
     await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.getByRole('textbox').fill('A new version.');
