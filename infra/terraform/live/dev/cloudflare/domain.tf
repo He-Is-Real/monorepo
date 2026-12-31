@@ -20,6 +20,14 @@ locals {
     "alt3.aspmx.l.google.com" = 10
     "alt4.aspmx.l.google.com" = 10
   }
+
+  # The names of the domain's Amazon SES signing keys (DKIM). Amazon holds the keys; each record
+  # points at one.
+  amazon_signing_keys = [
+    "54nken4odngxdqa4pvdpeb2lcciybgja",
+    "cw6uuwzweaemd4trrinm3aiyjmilanot",
+    "lcnubjsbe6672fck5gh5eptws564j6bs",
+  ]
 }
 
 resource "cloudflare_zone" "domain" {
@@ -86,6 +94,18 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 1
   proxied = false
   comment = "DMARC, as it was at Squarespace"
+}
+
+resource "cloudflare_dns_record" "amazon_signing_key" {
+  for_each = toset(local.amazon_signing_keys)
+
+  zone_id = cloudflare_zone.domain.id
+  name    = "${each.key}._domainkey.${local.domain}"
+  type    = "CNAME"
+  content = "${each.key}.dkim.amazonses.com"
+  ttl     = 1
+  proxied = false
+  comment = "Signs email sent through Amazon SES, as it was at Squarespace"
 }
 
 output "domain_name_servers" {
