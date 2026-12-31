@@ -6,8 +6,8 @@ import {
 } from '@/components/account/manage-account';
 import { OldSubmissionsLink } from '@/components/account/old-submissions-link';
 import { ClerkYourData, FixtureYourData } from '@/components/account/your-data';
+import { ButtonLink } from '@/components/page/button-link';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
-import { TextLink } from '@/components/page/text-link';
 import {
   clerkPublishableKey,
   e2eFixtures,
@@ -71,15 +71,22 @@ export default async function ProfilePage() {
                 by our sign-in provider, Clerk. Change them there.
               </Text>
               {manage}
-              {donorPortalUrl && (
-                <Text tone="quiet" className="mt-4">
-                  Give monthly?{' '}
-                  <TextLink href={donorPortalUrl} touch>
-                    Change or stop your gift on Stripe
-                  </TextLink>{' '}
-                  (Stripe emails you a sign-in link).
-                </Text>
-              )}
+            </Card>
+          </section>
+        )}
+        {donorPortalUrl && (
+          <section aria-labelledby="stripe" className="mb-12">
+            <Heading level={2} id="stripe" className="mb-5">
+              Stripe
+            </Heading>
+            <Card className="p-5 sm:p-6">
+              <Text tone="quiet" className="mb-4">
+                Give monthly? Change or stop your gift on Stripe, our payment
+                provider. Stripe emails you a sign-in link.
+              </Text>
+              <ButtonLink href={donorPortalUrl} variant="outline">
+                Manage monthly gift
+              </ButtonLink>
             </Card>
           </section>
         )}
