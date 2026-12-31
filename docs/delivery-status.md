@@ -130,8 +130,8 @@ On a phone, scroll the table sideways to see it all.
 <tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>36%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
-<tr><td colspan="4"><details><summary>14 to do and 8 done</summary><table>
+<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>32%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
+<tr><td colspan="4"><details><summary>17 to do and 8 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
@@ -142,7 +142,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Have a person, ideally a lawyer, review how we count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>8 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>A banner when the privacy notice changes in a way that matters</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>7 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
@@ -192,13 +192,13 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Help with preparing a story</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Guidelines, starter topics, questions and a short video that help someone prepare and upload their story</td></tr>
-<tr><td colspan="4"><details><summary>4 to do</summary><table>
+<tr><td nowrap><b>Help with preparing a story</b></td><td nowrap>🟡 Being built</td><td>75%</td><td>Guidelines, starter topics, questions and a short video that help someone prepare and upload their story</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 3 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>Guidelines for preparing and uploading a story</td><td nowrap>⚪ To do</td></tr>
-<tr><td>Starter topics for people who don’t know what to share</td><td nowrap>⚪ To do</td></tr>
-<tr><td>Questions that help someone find and shape their story</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A short video on how to share your story</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Guidelines for preparing and uploading a story</td><td nowrap>✅ Done</td></tr>
+<tr><td>Starter topics for people who don’t know what to share</td><td nowrap>✅ Done</td></tr>
+<tr><td>Questions that help someone find and shape their story</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Detailed errors for staff</b></td><td nowrap>✅ Done</td><td>100%</td><td>Staff see what went wrong and why when something fails in the admin area</td></tr>
 <tr><td colspan="4"><details><summary>1 done</summary><table>
