@@ -7,7 +7,7 @@ import {
   getLegalDocumentVersion,
   legalRestartWait,
   LegalUnavailableError,
-  type LegalDocumentName,
+  type PublicDocument,
 } from '@/lib/legal';
 import { currentLegalDocument } from '@/lib/current-legal';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
@@ -24,7 +24,7 @@ class NotKept extends Error {}
 export async function CurrentDocument({
   document,
 }: {
-  document: LegalDocumentName;
+  document: PublicDocument;
 }) {
   const read = await currentLegalDocument(document);
   const seconds = legalRestartWait(read);
@@ -55,7 +55,7 @@ export function DocumentVersion({
   document,
   number,
 }: {
-  document: LegalDocumentName;
+  document: PublicDocument;
   number: string;
 }) {
   if (!/^(0|[1-9][0-9]{0,8})$/.test(number)) notFound();
@@ -68,7 +68,7 @@ export function DocumentVersion({
 
 async function savedVersion(
   life: PageCacheLife,
-  document: LegalDocumentName,
+  document: PublicDocument,
   number: string,
 ) {
   'use cache';
@@ -77,7 +77,7 @@ async function savedVersion(
 }
 
 async function renderVersion(
-  document: LegalDocumentName,
+  document: PublicDocument,
   number: string,
   keep: boolean,
 ) {

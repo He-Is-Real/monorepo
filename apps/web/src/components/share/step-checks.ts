@@ -61,7 +61,7 @@ export const isEmpty = (o: object) => Object.keys(o).length === 0;
 export interface StoryProgress {
   /** A story is under way (started, or a draft carried on). */
   started: boolean;
-  /** The person agreed to the testimony consent's latest version. */
+  /** The person agreed to the latest testimony consent and sharing principles. */
   consented: boolean;
   format: StoryFormat;
   fields: StoryFields;

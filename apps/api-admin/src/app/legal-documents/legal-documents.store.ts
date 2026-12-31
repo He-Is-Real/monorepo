@@ -7,12 +7,18 @@ import {
 } from '@heisreal/database';
 import type { RecordId, Surreal } from 'surrealdb';
 
-/** Plan 4e: the four legal texts (`LegalDocumentName`) and the table each one's versions live in. */
+/**
+ * Plan 4e's four legal texts, the sharing principles and the Get ready page's two texts
+ * (`LegalDocumentName`), and the table each one's versions live in.
+ */
 export const DOCUMENTS = {
   'terms-of-use': 'termsOfUseAgreement',
   'testimony-consent': 'testimonyConsent',
   'social-media-sharing-consent': 'socialMediaSharingConsent',
   'privacy-notice': 'privacyNotice',
+  'sharing-principles': 'sharingPrinciples',
+  'preparation-guidelines': 'preparationGuidelines',
+  'guiding-questions': 'guidingQuestions',
 } as const;
 export type DocumentName = keyof typeof DOCUMENTS;
 

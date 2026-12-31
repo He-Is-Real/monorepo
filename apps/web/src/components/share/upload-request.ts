@@ -7,7 +7,8 @@ import {
   newIdempotencyKey,
   StaleVersion,
 } from '@/lib/api-user';
-import type { AgreementName } from '@/lib/legal-text';
+import { agreementFor } from '@/lib/agreements';
+import { type AgreementName, DOCUMENT_NAMES } from '@/lib/legal-text';
 import {
   getShareItem,
   holdOf,
@@ -91,21 +92,9 @@ export const outcomeUnknown = (err: unknown) =>
   err instanceof ApiUserUnavailable ||
   (err instanceof ApiUserProblem && err.status >= 500);
 
-/**
- * The text api-user asks the person to agree to before it grants an upload (plan 4e: `403
- * terms_agreement_required` or `testimony_consent_required`), or null for any other answer.
- */
-export function agreementFirst(err: unknown): AgreementName | null {
-  if (!(err instanceof ApiUserProblem)) return null;
-  if (err.code === 'terms_agreement_required') return 'terms-of-use';
-  if (err.code === 'testimony_consent_required') return 'testimony-consent';
-  return null;
-}
-
 /** What a panel says when the person didn't agree (yet): their file is still theirs to send. */
 export function agreeFirstMessage(which: AgreementName, what: string): string {
-  const text = which === 'terms-of-use' ? 'terms of use' : 'testimony consent';
-  return `Your story is saved. To ${what}, please agree to the latest ${text}.`;
+  return `Your story is saved. To ${what}, please agree to the latest ${DOCUMENT_NAMES[which]}.`;
 }
 
 /**
@@ -120,7 +109,8 @@ export const AgreeAgain = createContext<
 
 /**
  * How many times one upload asks before it stops asking and says why: the terms of use and then
- * the testimony consent can each be needed once.
+ * what a story needs (the testimony consent and the sharing principles, asked together) can each be
+ * needed once.
  */
 export const AGREE_ASKS = 2;
 
@@ -260,7 +250,7 @@ export function useUploadRequest({
           if (outcomeUnknown(err) || gone()) throw err;
           // Agree first: api-user checks the agreements after finding a replay's grant too, so it
           // may have granted this one. Kept, it's replayed as it was once they agree.
-          if (agreementFirst(err)) throw err;
+          if (agreementFor(err)) throw err;
           writeAttempt(owner, slot, ready.draftId, null);
           if (!(err instanceof StaleVersion)) throw err;
           const now = await afterStale(again, gone);

@@ -20,7 +20,7 @@ export const tabId = (idBase: string, value: string) =>
 /**
  * Underlined tabs (Joel, 20 November 2026: as built for Consent & legal on 17
  * November). One row on a shared rule, the chosen tab bold and underlined in the primary
- * colour; under 768 px two rows of two, each cell with its own rule. The ARIA tabs pattern:
+ * colour; under 768 px two to a row, each cell with its own rule. The ARIA tabs pattern:
  * one tab in the Tab order, arrow keys move between tabs and choose (`onValueChange`). The page
  * draws the panel (`role="tabpanel"`, id `panelId`, `aria-labelledby={tabId(idBase, value)}`).
  */
@@ -81,7 +81,7 @@ function Tabs<T extends string>({
           aria-controls={panelId}
           tabIndex={value === t.value ? 0 : -1}
           onClick={() => onValueChange(t.value)}
-          // Under 768 px a 2×2 grid, each cell with its own underline (a 1 px rule; the chosen
+          // Under 768 px two to a row, each cell with its own underline (a 1 px rule; the chosen
           // one 3 px); from 768 px one row on a shared rule, the chosen one underlined.
           className="flex min-h-11 min-w-0 flex-col items-start justify-center px-3 py-2 text-left leading-snug text-secondary-text shadow-[inset_0_-1px_0_var(--color-border)] hover:text-foreground aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-[inset_0_-3px_0_var(--color-primary)] md:-mb-px md:px-4 md:shadow-none md:aria-selected:shadow-[inset_0_-3px_0_var(--color-primary)]"
           {...t.props}

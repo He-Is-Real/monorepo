@@ -49,7 +49,8 @@ const notFound = (what: string) =>
   );
 
 /**
- * api-public-read.yaml, tag Legal (plan 4e): the four legal texts, each a series of versions
+ * api-public-read.yaml, tag Legal (plan 4e): the four legal texts, the sharing principles and the Get
+ * ready texts, each a series of versions
  * numbered from 0 and kept for ever, unchanged. The latest is in force (a saved version takes
  * effect at once). Reference data anyone may read; never who saved a version (the audit log is
  * api-admin's).
@@ -71,7 +72,7 @@ export class LegalController {
     noQuery(query);
     if (!isDocument(document)) throw notFound('That legal text');
     const { versions, latest } = await this.legal.document(document);
-    // Every environment has version 0 of each text (data/0002); fail closed without one.
+    // Every environment has version 0 of each text (data/0002, 0004); fail closed without one.
     if (!latest) throw notFound('That legal text');
     const body = {
       document,

@@ -582,3 +582,15 @@ export const failWith = (
           body: JSON.stringify({ type: 'about:blank', ...problem }),
         });
   });
+
+/** The two boxes of the step before a first story (SP1): the page's own, not words in a text. */
+export const STORY_BOXES = {
+  consent: /I agree to the testimony consent/,
+  principles: /I have read and will follow the sharing principles/,
+};
+
+/** Ticks both boxes of the step before a first story. */
+export async function tickStoryBoxes(page: Page) {
+  for (const words of Object.values(STORY_BOXES))
+    await page.locator('label').filter({ hasText: words }).click();
+}

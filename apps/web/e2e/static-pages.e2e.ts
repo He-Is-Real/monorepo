@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
+import { WEB_DOWN_URL } from './servers';
+import { TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 import {
   expectAllTargets,
   expectNoHorizontalOverflow,
@@ -86,6 +88,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await shots(page, info.project.name, scheme, p.path.slice(1));
       });
     }
+
+    test('Get ready: the opened guidelines fit too', async ({ page }, info) => {
+      await page.goto('/get-ready');
+      for (const summary of await page.locator('main summary').all()) {
+        await summary.click();
+      }
+      await expect(
+        page.getByText('Take your time.', { exact: true }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectAllTargets(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shots(page, info.project.name, scheme, 'get-ready-open');
+    });
 
     test('FAQs: an opened answer fits too', async ({ page }, info) => {
       await page.goto('/faqs');
@@ -198,6 +214,54 @@ test.describe('behaviour', () => {
       'utf8',
     ).trimEnd();
     expect(await response.text()).toContain(licence);
+  });
+
+  test('Get ready: the latest guidelines open by subject, and the highlighted themes and latest questions show (REQ-BRW-095, REQ-BRW-096, REQ-BRW-097)', async ({
+    page,
+  }) => {
+    await page.goto('/get-ready');
+    const tip = page.getByText('Face a window');
+    await expect(tip).toBeHidden();
+    await page.getByText('Lighting', { exact: true }).click();
+    await expect(tip).toBeVisible();
+    // The stub's highlighted themes, by category, and none of the others.
+    await expect(page.locator('[data-starter-topics] li')).toHaveText([
+      'Gratitude',
+      'Hope',
+      'A',
+      'Addiction',
+      'Depression',
+      'Healing',
+      'Illness',
+      'Loneliness',
+      'Loss',
+      'Parenting',
+      'Relationships',
+    ]);
+    const questions = page.getByRole('main').locator('ol > li');
+    await expect(questions).toHaveCount(6);
+    // Only the latest version, 1, has this one.
+    await expect(questions.last()).toHaveText(
+      'Who would you like to tell first?',
+    );
+    await expect(
+      page.getByText(
+        'Practical tips on recording a testimony with clarity and authenticity.',
+      ),
+    ).toBeVisible();
+    await expect(page.locator('main audio')).toHaveCount(0);
+    await expect(page.getByText(/audio coming soon/i)).toHaveCount(0);
+  });
+
+  test('Get ready: while the guides can’t be read, it says so and keeps the quick tips (REQ-BRW-055)', async ({
+    page,
+  }) => {
+    await page.goto(`${WEB_DOWN_URL}/get-ready`);
+    const problem = page.locator('[data-guides-problem]');
+    await expect(problem).toContainText(TRY_AGAIN_LATER);
+    await expect(
+      page.getByRole('heading', { name: 'Quick tips' }),
+    ).toBeVisible();
   });
 
   test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {

@@ -377,7 +377,7 @@ const MAX_PAGES = 10;
 
 export function shareApi(api: ApiUser) {
   return {
-    /** The person's account: where they stand with the terms and the testimony consent. */
+    /** The person's account: where they stand with each text they agree to. */
     account: async () => {
       const { data } = await api.get<Account>('/v1/account');
       if (!data?.termsOfUse || !data.testimonyConsent)

@@ -179,7 +179,7 @@ components:
     Forbidden:
       description: |
         Authenticated, but the role or ownership check failed, or the person must agree first (plan 4e:
-        `terms_agreement_required`, `testimony_consent_required`).
+        `terms_agreement_required`, `testimony_consent_required`, `sharing_principles_required`).
       content:
         application/problem+json:
           schema:
@@ -1908,17 +1908,24 @@ components:
     LegalDocumentName:
       type: string
       description: |
-        Plan 4e's four legal texts, each a series of immutable versions numbered from 0 (the latest is in
-        force): `terms-of-use` (people agree before using their account; it says they must be 18 or over),
+        Plan 4e's four legal texts, the sharing principles and the Get ready page's two texts, each a series
+        of immutable versions numbered from 0 (the latest is in force): `terms-of-use` (people agree before using their account; it says they must be 18 or over),
         `testimony-consent` (agreed before a person's first story and again for a newer version; covers every
         story they submit), `social-media-sharing-consent` (the optional box at the end of an upload, per
-        story) and `privacy-notice` (shown on the site with its past versions; nobody agrees to it).
+        story), `privacy-notice` (shown on the site with its past versions; nobody agrees to it),
+        `sharing-principles` (not a legal text: the principles a story is expected to honour; agreed
+        beside the testimony consent, SP1), and `preparation-guidelines` and
+        `guiding-questions` (not legal texts: Admins edit them, `/get-ready` shows the latest of each to
+        everyone, and nobody agrees to them).
       enum:
         [
           terms-of-use,
           testimony-consent,
           social-media-sharing-consent,
           privacy-notice,
+          sharing-principles,
+          preparation-guidelines,
+          guiding-questions,
         ]
 
     LegalDocumentVersion:
@@ -1991,7 +1998,7 @@ components:
 
     AdminLegalDocumentVersionList:
       type: object
-      description: 'For `/admin/consent`: the latest version with its Markdown, and every version, newest first.'
+      description: 'For `/admin/consent` and `/admin/get-ready`: the latest version with its Markdown, and every version, newest first.'
       required: [document, latest, data]
       additionalProperties: false
       properties:
@@ -2006,8 +2013,8 @@ components:
 
     AgreementName:
       type: string
-      description: 'What a person agrees to on their account (plan 4e): the terms of use, or the testimony consent.'
-      enum: [terms-of-use, testimony-consent]
+      description: 'What a person agrees to on their account (plan 4e, SP1): the terms of use, the testimony consent, or the sharing principles.'
+      enum: [terms-of-use, testimony-consent, sharing-principles]
 
     Agree:
       type: object
@@ -2374,6 +2381,12 @@ components:
             Plan 4e: the testimony consent, which covers every story the person submits. `agreed` is `null`
             until their first story. When it isn't `upToDate` the person agrees again (with the redline)
             before starting or changing a story; their published stories stay up meanwhile.
+          $ref: '#/components/schemas/AgreementState'
+        sharingPrinciples:
+          description: |
+            SP1: the sharing principles, agreed beside the testimony consent and by the same rules. Absent
+            only while a release's servers are live before its database update (WORK-033): nothing asks
+            for them then.
           $ref: '#/components/schemas/AgreementState'
 
     AccountPatch:
@@ -2753,16 +2766,21 @@ components:
         agreements:
           type: object
           description: |
-            Plan 4e: the versions of the terms of use and the testimony consent the person agreed to, and when
-            (`null`: not agreed). Each version's words are public at `/terms` and on api-public-read.
+            Plan 4e, SP1: the versions of the terms of use, the testimony consent and the sharing principles the
+            person agreed to, and when (`null`: not agreed). Each version's words are public on
+            api-public-read.
           additionalProperties: false
-          required: [termsOfUse, testimonyConsent]
+          required: [termsOfUse, testimonyConsent, sharingPrinciples]
           properties:
             termsOfUse:
               oneOf:
                 - $ref: '#/components/schemas/Agreement'
                 - type: 'null'
             testimonyConsent:
+              oneOf:
+                - $ref: '#/components/schemas/Agreement'
+                - type: 'null'
+            sharingPrinciples:
               oneOf:
                 - $ref: '#/components/schemas/Agreement'
                 - type: 'null'

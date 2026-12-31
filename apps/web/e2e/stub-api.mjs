@@ -19,7 +19,7 @@
 // waiting), then answers for the words without that ending, or 503 when released with `?fail`
 // (request-events.e2e.ts: two searches kept in flight together).
 //
-// The legal routes (plan 4e) serve the four texts' versions from legal-fixtures.mjs (version 0 is
+// The legal routes (plan 4e) serve the texts' versions from legal-fixtures.mjs (version 0 is
 // the database's seed, with a few later versions so redlines and "Previous versions" show), on
 // every port that answers: `/v1/legal/documents/{document}` and `…/versions/{version}`.
 //

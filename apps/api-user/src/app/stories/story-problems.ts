@@ -118,7 +118,7 @@ export function weeklyLimitReached(availableAt: string) {
 /** CreateDraftStory's and EditStory's refusals as problems. */
 export function commandProblem(err: unknown): unknown {
   if (err instanceof HttpException) return err;
-  // Plan 4e: the person hasn't agreed to the latest terms of use or testimony consent.
+  // Plan 4e: the person hasn't agreed to the latest terms of use, testimony consent or sharing principles.
   const refusal = agreementRefusalOf(err);
   if (refusal) return refusal;
   const over = storyLimitOf(err);
@@ -173,7 +173,7 @@ export async function submitProblem(
   now: SubmitLimitsNow,
 ): Promise<unknown> {
   if (err instanceof HttpException) return err;
-  // Plan 4e: not agreed to the latest terms or testimony consent (403), or the sharing box's
+  // Plan 4e: not agreed to a latest text (403), or the sharing box's
   // version isn't the latest any more (409); refused in the transaction, nothing committed.
   const refusal = agreementRefusalOf(err);
   if (refusal) return refusal;

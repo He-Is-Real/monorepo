@@ -494,11 +494,11 @@ DEFINE EVENT OVERWRITE story_words_changed ON story
     };
   };
 -- Plan 4e, Joel 2026-11-01: "agree first", in the database. The person's own writes to their
--- story (create, edit, submit; plus the sharing pointer) need the terms of use and the testimony
--- consent at the latest version (fn::legal::require_testimony). Pressing Edit (-> editing,
--- content unchanged) and deleting need neither. Other writers (workflow's media processing,
+-- story (create, edit, submit; plus the sharing pointer) need the terms of use, the testimony
+-- consent and the sharing principles (SP1) at the latest version (fn::legal::require_testimony). Pressing Edit (-> editing,
+-- content unchanged) and deleting need none of them. Other writers (workflow's media processing,
 -- api-admin's moderation and theme deletions, system users) aren't the person agreeing: the
--- testimony consent is checked once more when a story is approved (story_approval_testimony).
+-- testimony consent alone is checked once more when a story is approved (story_approval_testimony).
 DEFINE EVENT OVERWRITE story_agreements ON story
   WHEN $event IN ['CREATE', 'UPDATE']
   THEN {

@@ -235,9 +235,10 @@ export async function loadDataset(
     migrator,
     `LET $terms = fn::legal::latest('termsOfUseAgreement');
        LET $testimony = fn::legal::latest('testimonyConsent');
+       LET $principles = fn::legal::latest('sharingPrinciples');
        FOR $i IN 0..$people {
          LET $u = type::record('user', 'sp_' + <string> $i);
-         CREATE $u CONTENT { clerkUserId: 'fixture_' + record::id($u), termsOfUse: $terms, termsOfUseAgreedAt: time::now(), testimonyConsent: $testimony, testimonyConsentAgreedAt: time::now() } RETURN NONE;
+         CREATE $u CONTENT { clerkUserId: 'fixture_' + record::id($u), termsOfUse: $terms, termsOfUseAgreedAt: time::now(), testimonyConsent: $testimony, testimonyConsentAgreedAt: time::now(), sharingPrinciples: $principles, sharingPrinciplesAgreedAt: time::now() } RETURN NONE;
          CREATE type::record('submitterLimits', record::id($u)) SET user = $u, trusted = true RETURN NONE;
        };
        CREATE user:sp_moderator SET clerkUserId = 'fixture_sp_moderator' RETURN NONE;

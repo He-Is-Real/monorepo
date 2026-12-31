@@ -9,6 +9,7 @@ import {
   useAccountState,
 } from '@/components/auth/account-bootstrap';
 import { Button, Notice, Text } from '@heisreal/web-ui';
+import { storyAgreementsNeeded } from '@/lib/agreements';
 import {
   forgetBlockListSearch,
   keepBlockListSearch,
@@ -19,10 +20,11 @@ import {
   stepReturnPath,
   withReturnTo,
 } from '@/lib/return-path';
+import { changedTitle } from './agreement-words';
 
 /** The terms of use on the person's account: at sign-up, and after the terms change (plan 4e). */
 export const TERMS_AGREEMENT_PATH = '/consent/terms';
-/** The testimony consent after a newer version is saved (plan 4e, the banner's step). */
+/** The testimony consent and the sharing principles after a newer version (the banner's step). */
 export const TESTIMONY_CONSENT_PATH = '/consent/testimony';
 
 /**
@@ -113,10 +115,10 @@ const subscribe = (listener: () => void) => {
  *   Until then the site is theirs to read, but not to use signed in: the database refuses their
  *   hearts and stories. Someone sent there from Share by a refusal (`goToTermsInPage`) can go Back
  *   to the words they were writing.
- * - **The banner:** someone who agreed to an older testimony consent than the latest is asked to
- *   read what changed and agree again (`/consent/testimony`). It only gates starting or changing a
- *   story: their published stories stay up whatever they choose. Someone who has never agreed is
- *   asked when they start their first story, not here.
+ * - **The banner:** someone who agreed to an older testimony consent or older sharing principles
+ *   (SP1) than the latest is asked to read what changed and agree again (`/consent/testimony`). It
+ *   only gates starting or changing a story: their published stories stay up whatever they choose.
+ *   Someone who has never agreed is asked when they start their first story, not here.
  *
  * If the bootstrap failed or hasn't answered, nothing happens: it blocks nothing.
  */
@@ -165,11 +167,12 @@ export function ConsentPrompts() {
     router.replace(withReturn(TERMS_AGREEMENT_PATH, here));
   }, [needsTerms, here, router]);
 
+  const changed =
+    account.status === 'ready' && account.account.termsOfUse.upToDate
+      ? storyAgreementsNeeded(account.account).filter((a) => a.agreed !== null)
+      : [];
   const showBanner =
-    account.status === 'ready' &&
-    account.account.termsOfUse.upToDate &&
-    account.account.testimonyConsent.upToDate === false &&
-    account.account.testimonyConsent.agreed !== null &&
+    changed.length > 0 &&
     !dismissed &&
     pathname !== TESTIMONY_CONSENT_PATH &&
     pathname !== '/share';
@@ -186,7 +189,7 @@ export function ConsentPrompts() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="min-w-0 flex-[1_1_20rem]">
             <Text as="h2" weight="bold" tone="normal" id="consent-banner-title">
-              Our testimony consent has changed
+              {changedTitle(changed.map((a) => a.document))}
             </Text>
             <Text size="small">
               Please read what’s changed and agree before you start or change a

@@ -258,13 +258,13 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     expect(words(String(await latest()))).toBe(before);
   });
 
-  it('every fixture person agreed to the latest terms and testimony consent, kept across resets (plan 4e)', async () => {
+  it('every fixture person agreed to the latest terms, testimony consent and sharing principles, kept across resets (plan 4e)', async () => {
     const migrator = await t.migrator();
     const agreed = () =>
       rows<Record<string, unknown>>(
         migrator,
-        `SELECT id, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
-           FROM user WHERE string::starts_with(<string> record::id(id), 'seed_') ORDER BY id`,
+        `SELECT id, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt,
+           sharingPrinciples, sharingPrinciplesAgreedAt FROM user WHERE string::starts_with(<string> record::id(id), 'seed_') ORDER BY id`,
       );
     const before = await agreed();
     expect(before).toHaveLength(DATASET.people.length + 1);
@@ -275,6 +275,8 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
         termsOfUseAgreedAt: expect.any(String),
         testimonyConsent: 'testimonyConsent:0',
         testimonyConsentAgreedAt: expect.any(String),
+        sharingPrinciples: 'sharingPrinciples:0',
+        sharingPrinciplesAgreedAt: expect.any(String),
       });
     }
     await reset(seeder, vars());
@@ -353,19 +355,30 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
         `SELECT VALUE id FROM user WHERE clerkUserId = 'user_tester_new'`,
       ),
     ).toHaveLength(1);
-    // C1: both are on the latest terms of use and testimony consent, so the behavioural suites
+    // C1: both are on the latest of each text, so the behavioural suites
     // can share a story straight after a reset.
     expect(
       await rows(
         migrator,
         `SELECT clerkUserId AS clerk,
            termsOfUse = fn::legal::latest('termsOfUseAgreement') AND termsOfUseAgreedAt != NONE AS terms,
-           testimonyConsent = fn::legal::latest('testimonyConsent') AND testimonyConsentAgreedAt != NONE AS testimony
+           testimonyConsent = fn::legal::latest('testimonyConsent') AND testimonyConsentAgreedAt != NONE AS testimony,
+           sharingPrinciples = fn::legal::latest('sharingPrinciples') AND sharingPrinciplesAgreedAt != NONE AS principles
            FROM user WHERE clerkUserId IN ['user_tester_known', 'user_tester_new'] ORDER BY clerk`,
       ),
     ).toEqual([
-      { clerk: 'user_tester_known', terms: true, testimony: true },
-      { clerk: 'user_tester_new', terms: true, testimony: true },
+      {
+        clerk: 'user_tester_known',
+        terms: true,
+        testimony: true,
+        principles: true,
+      },
+      {
+        clerk: 'user_tester_new',
+        terms: true,
+        testimony: true,
+        principles: true,
+      },
     ]);
   });
 
@@ -429,7 +442,8 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       `CREATE user:newcomer CONTENT {
          clerkUserId: 'user_newcomer', createdAt: time::now() - 400d,
          termsOfUse: fn::legal::latest('termsOfUseAgreement'), termsOfUseAgreedAt: time::now(),
-         testimonyConsent: fn::legal::latest('testimonyConsent'), testimonyConsentAgreedAt: time::now()
+         testimonyConsent: fn::legal::latest('testimonyConsent'), testimonyConsentAgreedAt: time::now(),
+         sharingPrinciples: fn::legal::latest('sharingPrinciples'), sharingPrinciplesAgreedAt: time::now()
        };
        CREATE user:newcomer_two SET clerkUserId = 'user_newcomer_not_signed_in';`,
     );
@@ -456,7 +470,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       await rows(
         migrator,
         `SELECT clerkUserId AS clerk, termsOfUse, termsOfUseAgreedAt, testimonyConsent,
-           testimonyConsentAgreedAt, createdAt > time::now() - 1h AS fresh,
+           testimonyConsentAgreedAt, sharingPrinciples, sharingPrinciplesAgreedAt, createdAt > time::now() - 1h AS fresh,
            (SELECT VALUE devSeed FROM ONLY type::record('submitterLimits', record::id($parent.id))) AS devSeed
            FROM user
            WHERE clerkUserId IN ['user_newcomer', 'user_newcomer_not_signed_in'] ORDER BY clerk`,

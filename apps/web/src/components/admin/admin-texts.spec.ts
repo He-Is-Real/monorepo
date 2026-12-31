@@ -1,7 +1,7 @@
 import { pageSentAt } from '@/lib/server-clock';
-import { tabDate } from './admin-consent';
+import { tabDate } from './admin-texts';
 
-describe('the date on an Admin consent tab', () => {
+describe('the date on a text’s tab in the admin editor', () => {
   afterEach(() => jest.useRealTimers());
 
   it('says the year unless it is this year by our server’s clock, whatever the device’s is set to', () => {

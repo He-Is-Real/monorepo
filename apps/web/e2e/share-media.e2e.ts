@@ -58,7 +58,11 @@ async function person(
   const auth = { authorization: `Bearer ${fixtureToken(id)}` };
   return {
     /** A newer version is saved after the page loaded: the person's is older than the latest. */
-    agreements: async (set: { terms?: number; testimony?: number }) =>
+    agreements: async (set: {
+      terms?: number;
+      testimony?: number;
+      principles?: number;
+    }) =>
       expect(
         (
           await request.post(
@@ -1994,9 +1998,9 @@ test.describe('behaviour', () => {
     expect([requests, videos.length, videos[0].done]).toEqual([3, 1, true]);
   });
 
-  // Plan 4e: a newer testimony consent or terms of use saved while the person was on the page
-  // makes api-user refuse the upload request (403). The same agree-again screen a refused save
-  // opens (Joel, 2026-11-01, option B), and the upload carries on once they agree.
+  // Plan 4e: a newer testimony consent, sharing principles or terms of use saved while the person
+  // was on the page makes api-user refuse the upload request (403). The same agree-again screen a
+  // refused save opens (Joel, 2026-11-01, option B), and the upload carries on once they agree.
   const AGAIN = [
     {
       code: 'testimony_consent_required',
@@ -2005,6 +2009,14 @@ test.describe('behaviour', () => {
       box: /I agree to version 3 of the testimony consent/,
       agreed: { document: 'testimony-consent', version: 3 },
       text: 'testimony consent',
+    },
+    {
+      code: 'sharing_principles_required',
+      older: { principles: 0 },
+      heading: 'Our sharing principles have changed',
+      box: /I have read and will follow version 1 of the sharing principles/,
+      agreed: { document: 'sharing-principles', version: 1 },
+      text: 'sharing principles',
     },
     {
       code: 'terms_agreement_required',
@@ -2045,6 +2057,7 @@ test.describe('behaviour', () => {
       await expect(page.getByLabel('Title')).toHaveValue('My video');
       expect(await me.agreed()).toEqual([
         { document: 'testimony-consent', version: 3 },
+        { document: 'sharing-principles', version: 1 },
         again.agreed,
       ]);
       const { requests, videos } = await me.uploads();
@@ -2075,8 +2088,8 @@ test.describe('behaviour', () => {
         alert(page, `please agree to the latest ${again.text}`),
       ).toBeVisible();
       expect((await me.uploads()).videos).toEqual([]);
-      // Only the testimony consent agreed before the story began.
-      expect(await me.agreed()).toHaveLength(1);
+      // Only the two texts agreed before the story began.
+      expect(await me.agreed()).toHaveLength(2);
       // Trying again asks again; agreeing then carries the upload on.
       await page.getByRole('button', { name: 'Try again' }).click();
       await step(page, again.heading);

@@ -2007,7 +2007,7 @@ describe('video and audio uploads', () => {
     ]);
   });
 
-  it('a resume or a replay signs no new link until the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017)', async () => {
+  it('a resume or a replay signs no new link until the person agrees to the latest terms, testimony consent and sharing principles (plan 4e) (REQ-CON-017, REQ-CON-061)', async () => {
     await person('rex');
     const p = await t.person('user_rex');
     const id = await draft('rex');
@@ -2058,10 +2058,15 @@ describe('video and audio uploads', () => {
     expect(await again()).toEqual(
       Array(3).fill([403, 'testimony_consent_required']),
     );
+    await agree(p, 'testimonyConsent');
+    await publishVersion(t, 'sharingPrinciples');
+    expect(await again()).toEqual(
+      Array(3).fill([403, 'sharing_principles_required']),
+    );
     // Refused before anything was renewed: the draft wasn't touched.
     expect(await renewed()).toEqual([]);
 
-    await agree(p, 'testimonyConsent');
+    await agree(p, 'sharingPrinciples');
     expect((await again()).map(([status]) => status)).toEqual([200, 200, 200]);
     expect(await renewed()).toHaveLength(1);
   });

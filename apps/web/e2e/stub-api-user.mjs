@@ -4,9 +4,11 @@
 // libs/contracts/openapi/api-user.yaml.
 //
 // - `GET /v1/account`, the signed-in header's account bootstrap (plan 4e): where the session stands
-//   with the terms of use and the testimony consent (`AgreementState`). By default on the latest
-//   terms (sessions starting `unaccepted` are new accounts that haven't agreed yet) and without a
-//   testimony consent; a session's seed sets either (`terms`, `testimony`: a version, or null).
+//   with the terms of use, the testimony consent and the sharing principles (`AgreementState`). By
+//   default on the latest terms (sessions starting `unaccepted` are new accounts that haven't
+//   agreed yet) and without a testimony consent; a session's seed sets any of them (`terms`,
+//   `testimony`, `principles`: a version, or null). A session seeded with a testimony consent is on
+//   the latest sharing principles unless it says otherwise: the two are asked for together (SP1).
 // - `POST /v1/account/agreements/{agreement}` (plan 4e): the version the page showed, accepted only
 //   if it's the latest (legal-fixtures.mjs, which stub-api.mjs serves too), else 409
 //   `agreement_version_changed`. A seed's `staleOnce` lists texts whose next agreement (or the
@@ -176,7 +178,7 @@ const readBytes = (req) =>
     req.on('end', () => done(Buffer.concat(chunks)));
   });
 
-// --- api-admin: the four legal texts (plan 4e) ------------------------------------------------
+// --- api-admin: the legal texts and sharing principles (plan 4e) ------------------------------
 /** Session → text → versions, oldest first (index = number), from legal-fixtures.mjs. */
 const adminState = new Map();
 const versionsFor = (session, document) => {
@@ -1575,14 +1577,23 @@ const seeded = (version, fallback) =>
 const termsUpToDate = (s) => s.terms?.version === LATEST['terms-of-use'];
 const testimonyUpToDate = (s) =>
   s.testimony?.version === LATEST['testimony-consent'];
-/** The database's "agree first" (plan 4e): 403 before the latest terms (and testimony consent). */
-const refusedForAgreements = (res, s, story = true) =>
-  !termsUpToDate(s)
-    ? (shareProblem(res, 403, 'Forbidden', 'terms_agreement_required'), true)
+const principlesUpToDate = (s) =>
+  s.principles?.version === LATEST['sharing-principles'];
+/**
+ * The database's "agree first" (plan 4e, SP1): 403 before the latest terms (and, for a story, the
+ * latest testimony consent, then the latest sharing principles).
+ */
+const refusedForAgreements = (res, s, story = true) => {
+  const code = !termsUpToDate(s)
+    ? 'terms_agreement_required'
     : story && !testimonyUpToDate(s)
-      ? (shareProblem(res, 403, 'Forbidden', 'testimony_consent_required'),
-        true)
-      : false;
+      ? 'testimony_consent_required'
+      : story && !principlesUpToDate(s)
+        ? 'sharing_principles_required'
+        : null;
+  if (code) shareProblem(res, 403, 'Forbidden', code);
+  return code !== null;
+};
 
 /** One person per session. `seed` (POST /__e2e/sessions/…) sets the starting state. */
 const sessions = new Map();
@@ -1599,6 +1610,12 @@ function newSession(id, seed = {}) {
         : { version: LATEST['terms-of-use'], agreedAt: AGREED_AT },
     ),
     testimony: seeded(seed.testimony, null),
+    principles: seeded(
+      seed.principles,
+      Number.isInteger(seed.testimony)
+        ? { version: LATEST['sharing-principles'], agreedAt: AGREED_AT }
+        : null,
+    ),
     // Texts whose next agreement (or submission's sharing box) answers 409
     // `agreement_version_changed` once, as if a newer version had just been saved.
     staleOnce: new Set(seed.staleOnce ?? []),
@@ -1874,6 +1891,7 @@ function myDataOf(s, token, mine, clerkUserId) {
     agreements: {
       termsOfUse: agreementOf(s.terms),
       testimonyConsent: agreementOf(s.testimony),
+      sharingPrinciples: agreementOf(s.principles),
     },
     favourites: [...mine].map(([storyId]) => ({
       storyId,
@@ -2816,7 +2834,7 @@ async function handle(req, res) {
     return res.end();
   }
   // Test set-up only: the session's agreements change after the page loaded (`{ terms,
-  // testimony }`: a version, or null), as when a newer version is saved: the person's version is
+  // testimony, principles }`: a version, or null), as when a newer version is saved: the person's version is
   // older than the latest from then on.
   const agreementsSet =
     /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/agreements$/.exec(path);
@@ -2825,6 +2843,7 @@ async function handle(req, res) {
     const body = (await readJson(req)) ?? {};
     s.terms = seeded(body.terms, s.terms);
     s.testimony = seeded(body.testimony, s.testimony);
+    s.principles = seeded(body.principles, s.principles);
     res.writeHead(204);
     return res.end();
   }
@@ -2939,14 +2958,15 @@ async function handle(req, res) {
   }
   if (path === '/v1/account' && req.method === 'GET') {
     if (!signedIn()) return;
-    // Plan 4e: where the session stands with the terms and the testimony consent; `admin…`
-    // sessions are Admins.
+    // Plan 4e: where the session stands with the terms, the testimony consent and the sharing
+    // principles; `admin…` sessions are Admins.
     const s = shareSession(token);
     return cached(req, res, {
       ...ACCOUNT,
       role: roleOf(token),
       termsOfUse: agreementState(s.terms, 'terms-of-use'),
       testimonyConsent: agreementState(s.testimony, 'testimony-consent'),
+      sharingPrinciples: agreementState(s.principles, 'sharing-principles'),
     });
   }
   // Agree (plan 4e): the version the page showed, accepted only if it's still the latest.
@@ -2955,9 +2975,11 @@ async function handle(req, res) {
     if (!signedIn()) return;
     const s = shareSession(token);
     const document = agree[1];
-    const key = { 'terms-of-use': 'terms', 'testimony-consent': 'testimony' }[
-      document
-    ];
+    const key = {
+      'terms-of-use': 'terms',
+      'testimony-consent': 'testimony',
+      'sharing-principles': 'principles',
+    }[document];
     if (!key) return problem(res, 404, 'Not found', 'not_found');
     const body = await readJson(req);
     if (

@@ -26,7 +26,7 @@ const SECTIONS = {
   stories:
     'Every story you have started or shared, whatever its status, newest first: its words, themes and name on the story, and whether it is on the site now. "pageUrl" is the link to the story’s page on our site while it is on the site, and empty (null) while it is not. "statusHistory" is everything that happened to it, oldest first: what happened ("action": sent for review, taken down to edit, sent back for changes, approved, not accepted, hidden or shown again, or a new file or picture added while editing), who did it ("person" is you, "moderator" one of our moderators, but never which one, and "system" the site itself, which hides a story while its video or audio can’t play and shows it again once it can), the status it was left in (editing, pending, approved, hidden or rejected), any feedback a moderator gave you, which edit of the story it was about ("storyVersion"), and when. When you sent it, "senderIp" is the internet (IP) address you sent it from: we keep it for 30 days, so we can block the address of someone who breaks our terms, then delete it, so older entries have none. "senderEmail" is the email address you sent it with: we keep it as long as the story, so we can stop abuse. A video or audio story has its id at Bunny, the company that stores and plays our videos, and a link to download it as an MP4 file ("mp4Url": the largest size Bunny made, up to 1080p; empty for a file Bunny made no MP4 of, which is any file it finished before we turned MP4 copies on in November 2026, or one it hasn’t finished yet); a story’s picture has a link to the picture. These links work for 7 days, until the time in "linksExpireAt"; ask for a new file to get new ones. "deletesAt" is when we will delete the story: a draft, or a story you were changing after sending it, once nobody has touched it for a while, or a story we didn’t accept, a while after we decided. "socialMediaSharingConsent" is the version of our social media sharing consent you ticked for that story at the end of its upload, and when (null if you didn’t tick it). We only ever share a story while it is on the site.',
   agreements:
-    'The versions of our terms of use and our testimony consent you agreed to, and when (null if you haven’t). The words of every version are on our site. Deleting your account withdraws them, and we keep no record of them afterwards.',
+    'The versions of our terms of use, our testimony consent and our sharing principles you agreed to, and when (null if you haven’t). Their words are on our site, under “Your consent” on My profile. Deleting your account withdraws them, and we keep no record of them afterwards.',
   favourites:
     'The stories you hearted, newest first, and when. Hearts are private: nobody else sees them, not even the story’s author. The stories belong to their authors, so this file only says which ones, with a link to each one’s page on our site ("pageUrl") while it is public, and empty (null) while it is not.',
   limits:
@@ -179,6 +179,10 @@ export function toExport(
       testimonyConsent: agreementOf(
         held.user?.testimonyVersion,
         held.user?.testimonyAt,
+      ),
+      sharingPrinciples: agreementOf(
+        held.user?.principlesVersion,
+        held.user?.principlesAt,
       ),
     },
     favourites: held.hearts.map((h) => ({

@@ -208,7 +208,8 @@ describe('download my data', () => {
          stories: (SELECT VALUE record::id(id) FROM story WHERE submitter = $u),
          history: (SELECT VALUE record::id(story) + ' ' + status + ' ' + actor
            FROM storyStatusLog WHERE story.submitter = $u),
-         agreements: (SELECT VALUE [record::id(termsOfUse), record::id(testimonyConsent)]
+         agreements: (SELECT VALUE [record::id(termsOfUse), record::id(testimonyConsent),
+           record::id(sharingPrinciples)]
            FROM ONLY $u),
          hearts: (SELECT VALUE record::id(story) FROM favourite WHERE person = $u),
          submissions: (SELECT VALUE at FROM submissionLog WHERE person = $u),
@@ -484,10 +485,11 @@ describe('download my data', () => {
       ann_audio: 'editing',
     });
     // The versions she agreed to, and when (plan 4e).
-    expect(held['agreements']).toEqual([0, 0]);
+    expect(held['agreements']).toEqual([0, 0, 0]);
     expect(file.agreements).toEqual({
       termsOfUse: { version: 0, agreedAt: expect.any(String) },
       testimonyConsent: { version: 0, agreedAt: expect.any(String) },
+      sharingPrinciples: { version: 0, agreedAt: expect.any(String) },
     });
     // Same-millisecond rows may come in either order: compare what is there.
     expect(
@@ -897,7 +899,11 @@ describe('download my data', () => {
     expect(body).toMatchObject({
       account: { id: 'cy' },
       stories: [],
-      agreements: { termsOfUse: null, testimonyConsent: null },
+      agreements: {
+        termsOfUse: null,
+        testimonyConsent: null,
+        sharingPrinciples: null,
+      },
       favourites: [],
       submissions: [],
       uploads: [],

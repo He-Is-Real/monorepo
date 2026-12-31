@@ -193,6 +193,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       expect(mine[0]).toMatchObject({
         termsOfUse: 'termsOfUseAgreement:0',
         testimonyConsent: 'testimonyConsent:0',
+        sharingPrinciples: 'sharingPrinciples:0',
       });
       for (const table of LEGAL_TABLES) {
         expect(

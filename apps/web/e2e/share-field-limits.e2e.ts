@@ -7,6 +7,7 @@ import {
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
+import { tickStoryBoxes } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // The share page's text limits count characters as api-user and the database do (code points:
@@ -18,7 +19,6 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
 const TEXT =
   'I was lost for years, and I did not think anyone could reach me. '.repeat(5);
-const ART9 = /I agree to the testimony consent/;
 const EMOJI = '🙏';
 
 /** A new person for this test: their session in the stub, and in the page's storage. */
@@ -66,7 +66,7 @@ async function toWrite(page: Page) {
   await page.goto(SHARE);
   await page.getByRole('button', { name: 'Write my story' }).click();
   await step(page, 'Your story and your data');
-  await page.locator('label').filter({ hasText: ART9 }).click();
+  await tickStoryBoxes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Prepare your story');
   await page.getByRole('button', { name: 'Start writing' }).click();

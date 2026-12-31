@@ -175,7 +175,8 @@ export async function startVideoStory(
 
   await page.getByText('Upload a video file').click();
   // Which steps this person sees: "Your data" only until they've agreed to the latest
-  // testimony consent (plan 4e: the first time, or a redline after it changes).
+  // testimony consent and sharing principles (plan 4e, SP1: the first time, or a redline after
+  // one changes).
   const askTestimony = await page
     .getByRole('navigation', { name: 'Steps' })
     .getByText(/Your data/)
@@ -184,10 +185,11 @@ export async function startVideoStory(
   if (askTestimony) {
     await expect(
       page.getByRole('heading', {
-        name: /^(Your story and your data|Our testimony consent has changed)$/,
+        name: /^(Your story and your data|Our sharing principles|Our .* ha(s|ve) changed)$/,
       }),
     ).toBeVisible();
-    await tick(page.getByRole('main').getByRole('checkbox'));
+    for (const box of await page.getByRole('main').getByRole('checkbox').all())
+      await tick(box);
     await page
       .getByRole('main')
       .getByRole('button', { name: 'Continue', exact: true })

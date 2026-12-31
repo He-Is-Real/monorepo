@@ -18,7 +18,7 @@ import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
 import { Erasure } from '../erasure/erasure';
 import { agree, type Account, readAccount } from './account.store';
-import { type AgreementState, isAgreementName } from './agreements';
+import { AGREEMENTS, type AgreementState, isAgreementName } from './agreements';
 
 const invalid = (pointer: string, message: string) =>
   new ProblemException(
@@ -85,9 +85,9 @@ export class AccountController {
   }
 
   /**
-   * Command `Agree` (plan 4e): the person agrees to the latest version of the terms of use or
-   * the testimony consent, the version the page showed, in their own session. Idempotent;
-   * an older version is `409 agreement_version_changed`. No `If-Match` or `Idempotency-Key` (a
+   * Command `Agree` (plan 4e): the person agrees to the latest version of the terms of use, the
+   * testimony consent or the sharing principles, the version the page showed, in their own session.
+   * Idempotent; an older version is `409 agreement_version_changed`. No `If-Match` or `Idempotency-Key` (a
    * listed exception to the If-Match and Idempotency-Key rule).
    */
   @Post('agreements/:agreement')
@@ -99,7 +99,7 @@ export class AccountController {
     @Body() body: unknown,
   ): Promise<AgreementState> {
     if (!isAgreementName(agreement)) {
-      throw invalid('/agreement', 'terms-of-use or testimony-consent');
+      throw invalid('/agreement', Object.keys(AGREEMENTS).join(' or '));
     }
     const version = parseAgree(body);
     return this.people.run(req, ({ session, user }) =>

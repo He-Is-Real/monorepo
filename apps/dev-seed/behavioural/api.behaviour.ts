@@ -3,11 +3,12 @@ import { DATASET } from '../src/app/dataset';
 import { API_URL } from './playwright.config';
 
 // api-public-read on dev, after a reset: it serves exactly the approved dummy stories,
-// public through the fixture people's real agreements (plan 4e), and the four legal texts.
+// public through the fixture people's real agreements (plan 4e), the four legal texts, the
+// sharing principles and the Get ready texts.
 const approved = DATASET.stories.filter((s) => s.status === 'approved');
 const unpublished = DATASET.stories.filter((s) => s.status !== 'approved');
 
-test('serves the four legal texts, each with its versions', async ({
+test('serves the four legal texts, the sharing principles and the Get ready texts, each with its versions', async ({
   request,
 }) => {
   for (const document of [
@@ -15,6 +16,9 @@ test('serves the four legal texts, each with its versions', async ({
     'testimony-consent',
     'social-media-sharing-consent',
     'privacy-notice',
+    'sharing-principles',
+    'preparation-guidelines',
+    'guiding-questions',
   ]) {
     const res = await request.get(`${API_URL}/v1/legal/documents/${document}`);
     expect(res.status(), document).toBe(200);

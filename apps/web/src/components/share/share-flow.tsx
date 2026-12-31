@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { backWithoutAgreeing } from '@/components/consent/consent-prompts';
+import { storyAgreed, storyAgreementsAsked } from '@/lib/agreements';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
+import type { AgreementName } from '@/lib/legal-text';
 import type { ShareLegal } from '@/lib/share-legal';
-import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
+import { AgreeAgainScreen, askedKey, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
 import { noteAgreed, personActed } from './draft-retry';
 import { NotSavedOnStep } from './not-saved-notice';
@@ -52,15 +54,16 @@ import { WriteStep } from './write-step';
 
 /**
  * The submit flow for written stories (M2 plan PR 4), from the mockup authenticated/submit.html,
- * reordered so consent comes first: Choose → Your story and your data (the testimony consent, plan 4e: only when
- * the person hasn't agreed to its latest version, with what changed if they agreed to an older
- * one) → Prepare (prompts, guidance only, never stored) → Write → Details (optional first name, no
- * email: Clerk has it) → Review (the optional social media sharing box; 18+ is in the terms of use
- * agreed at sign-up) → submitted for review. Where a written story is written, a video or audio
- * one gets its title (title-step.tsx), then uploads its file on the next step (upload-panel.tsx).
+ * reordered so consent comes first: Choose → Your story and your data (the testimony consent and
+ * the sharing principles, plan 4e and SP1: each only when the person hasn't agreed to its latest
+ * version, with what changed if they agreed to an older one) → Prepare (prompts, guidance only,
+ * never stored) → Write → Details (optional first name, no email: Clerk has it) → Review (the
+ * optional social media sharing box; 18+ is in the terms of use agreed at sign-up) → submitted for
+ * review. Where a written story is written, a video or audio one gets its title (title-step.tsx),
+ * then uploads its file on the next step (upload-panel.tsx).
  *
- * Everything personal happens in the browser, against api-user. Nothing is stored
- * before the testimony consent is agreed; the draft is created once it has a title and text, and autosaves
+ * Everything personal happens in the browser, against api-user. Nothing is stored before both are
+ * agreed; the draft is created once it has a title and text, and autosaves
  * (use-draft.ts). The database enforces the agreements and the weekly limit; the page says them plainly.
  *
  * This file holds the flow: what's loaded, the step showing and how steps hand over. Each step is
@@ -204,14 +207,16 @@ function SignedInFlow({
         calls.openDrafts(),
       ]);
       if (visit.current !== mine) return;
-      // Plan 4e: the testimony consent first, unless they agreed to its latest version.
-      const askConsent = !account.testimonyConsent.upToDate;
+      // Plan 4e, SP1: the testimony consent and the sharing principles first, unless they agreed
+      // to the latest version of both.
+      const askConsent = !storyAgreed(account);
       noteAgreed(owner, account);
       // Resuming a draft (?draft=…, kept in the address after it was created).
       const resume = resumeWith(id, account);
       const opening = resume === 'draft';
-      const read = { account, limits, themes, drafts, askConsent, opening };
-      setLoaded({ state: 'ready', ...read });
+      const asking = storyAgreementsAsked(account);
+      const read = { account, limits, themes, drafts, askConsent, asking };
+      setLoaded({ state: 'ready', ...read, opening });
       if (resume === 'consent') setStep('consent');
       if (id && opening) {
         try {
@@ -266,18 +271,19 @@ function SignedInFlow({
   }, [draft.themesChanged, reloadThemes]);
 
   // A save or submission was refused until the person agrees (a newer version was saved while they
-  // wrote): the testimony consent's step, then back to where they were; the terms of use on their
+  // wrote): the consent step, then back to where they were; the terms of use on their
   // own page, coming back to this draft. The draft stays in this tab meanwhile.
   const askAgreement = useCallback(
-    async (which: 'testimony-consent' | 'terms-of-use') => {
+    async (which: AgreementName) => {
       if (which === 'terms-of-use') {
         toTermsKeepingWords();
         return;
       }
       try {
         const account = await calls.account();
+        const asking = storyAgreementsAsked(account);
         setLoaded((l) =>
-          l.state === 'ready' ? { ...l, account, askConsent: true } : l,
+          l.state === 'ready' ? { ...l, account, askConsent: true, asking } : l,
         );
         // Asked meanwhile for another reason, by a story just started: it goes on from there.
         resumeAt.current =
@@ -322,7 +328,7 @@ function SignedInFlow({
       />
     );
   }
-  const { account, limits, themes, drafts, askConsent } = loaded;
+  const { account, limits, themes, drafts, askConsent, asking } = loaded;
   if (!account.termsOfUse.upToDate) return <TermsFirst />;
 
   const order = stepOrder(askConsent, draft.format);
@@ -364,7 +370,7 @@ function SignedInFlow({
   const complete = (s: Step) =>
     stepComplete(s, {
       started,
-      consented: account.testimonyConsent.upToDate,
+      consented: storyAgreed(account),
       format: draft.format,
       fields: draft.fields,
       file,
@@ -410,20 +416,19 @@ function SignedInFlow({
       case 'consent':
         return (
           <AgreementStep
-            key={account.testimonyConsent.agreed?.version ?? 'none'}
-            document="testimony-consent"
-            agreed={account.testimonyConsent.agreed}
+            key={askedKey(asking)}
+            asked={asking}
             userId={owner}
             api={api}
             heading={(text) => (
               <StepHeading heading={heading}>{text}</StepHeading>
             )}
-            onAgreed={async (testimonyConsent) => {
+            onAgreed={async (states) => {
               // Agreed once for the account (REQ-CON-012): nothing later in this visit asks again
               // (REQ-SHR-003), until a save says a newer version needs agreeing (`askAgreement`).
               setLoaded({
                 ...loaded,
-                account: { ...account, testimonyConsent },
+                account: { ...account, ...states },
                 askConsent: false,
               });
               const back = resumeAt.current;
@@ -560,14 +565,8 @@ function SignedInFlow({
               heading={again.agreeHeading}
               owner={owner}
               api={api}
-              onAgreed={(state) => {
-                setLoaded({
-                  ...loaded,
-                  account: {
-                    ...account,
-                    [AGREEMENT_KEY[agreeing.which]]: state,
-                  },
-                });
+              onAgreed={(states) => {
+                setLoaded({ ...loaded, account: { ...account, ...states } });
                 again.settle(true);
               }}
               onBack={() => again.settle(false)}

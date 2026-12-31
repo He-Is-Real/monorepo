@@ -145,15 +145,16 @@ LET $s = (SELECT VALUE story FROM storyFile WHERE format = 'video' LIMIT 1)[0];
 SELECT id, title, fn::story::status_of($this) AS status, submitter,
   (SELECT id, format, sizeBytes, storyVersion FROM storyFile WHERE story = $parent.id) AS files
   FROM ONLY $s;
-SELECT id, status, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt
+SELECT id, status, termsOfUse, termsOfUseAgreedAt, testimonyConsent, testimonyConsentAgreedAt,
+  sharingPrinciples, sharingPrinciplesAgreedAt
   FROM user WHERE testimonyConsent != NONE LIMIT 2;
 SELECT VALUE fn::story::status_of($this) FROM story;
-SELECT id, publishedAt FROM termsOfUseAgreement, testimonyConsent, socialMediaSharingConsent, privacyNotice;
+SELECT id, release_date FROM termsOfUseAgreement, testimonyConsent, socialMediaSharingConsent, privacyNotice, sharingPrinciples, preparationGuidelines, guidingQuestions;
 EOF
 ```
 
 Expect: the story with its file rows, people with consent pointers and dates, stories in their
-states, the legal texts.
+states, the legal texts, the sharing principles and the Get ready texts.
 
 ### 7. Replay erasures since the backup
 

@@ -12,13 +12,13 @@ Notes that name 2.0.8 were measured on that version.
 
 ## Files and tests
 
-| Path                                      | What                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| `libs/database/schema/schema-0N-*.surql`  | Declarative schema, one file per area, applied in name order as one step     |
-| `libs/database/schema/access-clerk.surql` | `DEFINE ACCESS clerk`, only when `$clerk_jwt_public_key` is set              |
-| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0001 settings, 0002 legal texts v0, 0003 theme Other) |
-| `libs/database/schema/migrate.py`         | The migration runner: the migrate Job and the tests both use it              |
-| `libs/database/integration/*.int-spec.ts` | Integration tests against a real SurrealDB                                   |
+| Path                                      | What                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `libs/database/schema/schema-0N-*.surql`  | Declarative schema, one file per area, applied in name order as one step                                                     |
+| `libs/database/schema/access-clerk.surql` | `DEFINE ACCESS clerk`, only when `$clerk_jwt_public_key` is set                                                              |
+| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0001 settings, 0002 legal texts v0, 0003 theme Other, 0004 sharing principles and Get ready texts v0) |
+| `libs/database/schema/migrate.py`         | The migration runner: the migrate Job and the tests both use it                                                              |
+| `libs/database/integration/*.int-spec.ts` | Integration tests against a real SurrealDB                                                                                   |
 
 ```bash
 pnpm nx run database:test-integration    # needs Docker
@@ -148,8 +148,8 @@ their fence (see "Transactions").
     are the owner's and those services' only; api-user reads `submitter` only once the owner is
     erased (erasure's delete needs it). Housekeeping never reads the words (`slug`, `title`,
     `body`, `bylineName`).
-  - **Create:** the person's own draft, live, after agreeing to the latest terms of use and
-    testimony consent (`story_agreements`). `version` and `createdAt` are the server's.
+  - **Create:** the person's own draft, live, after agreeing to the latest terms of use,
+    testimony consent and sharing principles (`story_agreements`). `version` and `createdAt` are the server's.
   - **Write scope, dropped silently outside it:** content fields only by the person, and
     only while `editing` (`story_owner_content_lock`); never api-admin or
     workflow. File pointers only through a new `storyFile` row (`storyFile_attach`, api-user's
@@ -451,21 +451,23 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 
 ### Legal texts and agreements (`schema-05-legal-texts.surql`; plan 4e)
 
-- `termsOfUseAgreement`, `testimonyConsent`, `socialMediaSharingConsent`, `privacyNotice`: id = the
+- `termsOfUseAgreement`, `testimonyConsent`, `socialMediaSharingConsent`, `privacyNotice`,
+  `sharingPrinciples`, `preparationGuidelines`, `guidingQuestions` (the last three are not legal
+  texts; nobody agrees to the last two and nothing points to them): id = the
   version number from 0, `content` (Markdown), `release_date` (the database's), `publishedBy` (the
   admin; api-admin and system users read it). Everyone reads them, the public included. Only
   api-admin's login creates them, only the next number (`legal_version_number`), and with
   `publishedBy` (`legal_published_by`; system users may omit it). Nobody changes or deletes one,
-  the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0002 seeds
-  version 0.
-- **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `story.socialMediaSharingConsent`, each
-  with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
+  the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0002 and 0004
+  seed version 0.
+- **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `user.sharingPrinciples` (SP1),
+  `story.socialMediaSharingConsent`, each with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
   session moves one (`agreement_not_own`), only to the latest version
   (`agreement_version_changed`), never cleared (`agreement_kept`) except by erasure or deleting the
   story. System users load data as given.
 - **Agree first:** creating, editing or submitting a story and an upload made for the person need
-  the latest terms of use and testimony consent (`terms_agreement_required`,
-  `testimony_consent_required`); a heart needs the latest terms. Withdrawing, deleting and erasure
+  the latest terms of use, testimony consent and sharing principles (`terms_agreement_required`,
+  `testimony_consent_required`, `sharing_principles_required`); a heart needs the latest terms. Withdrawing, deleting and erasure
   need nothing. Specs: `agreements`.
 
 ### Settings and limits (`schema-06-settings-and-logs.surql`)
@@ -519,26 +521,26 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 Every table in the schema; `person-linked.int-spec.ts` fails if a new one isn't classified there
 and here.
 
-| Table             | Holds or links                                                                                                                          | Class  | On create/update                                                             | After erasure                                                 |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `user`            | the person (Clerk id until erasure)                                                                                                     | root   | fence; binding and erasure rules; `status` → `deleted` only by erasure       | stub: id, `createdAt`, `status`                               |
-| `story`           | testimony; `submitter`                                                                                                                  | linked | submitter live; owner and agreement rules                                    | deleted                                                       |
-| `storyStatusLog`  | a story's status history; `story`, `by`, `senderIp` (30 days), `senderEmail`, `staffEmail`                                              | linked | step rules; submitter live (the pointer move)                                | deleted (cascade)                                             |
-| `storySearch`     | a published story's words; `story`                                                                                                      | linked | events only, with the write that publishes or unpublishes the story          | deleted with the story                                        |
-| `storyFile`       | one uploaded file; `person`, `story`                                                                                                    | linked | created by api-user, processed by workflow, cleaned by housekeeping; live    | deleted                                                       |
-| `mediaJob`        | a media job about one file; `file`                                                                                                      | linked | api-user and workflow create; file's person live; one open per file and kind | deleted with the file                                         |
-| `favourite`       | a heart; `person`, `story`                                                                                                              | linked | person and story owner live; latest terms; story public                      | deleted                                                       |
-| `idempotencyKey`  | `[service, user record, key]`; `{id, version}`                                                                                          | linked | user live (webhook keys exempt); people: own keys only                       | deleted; any key deleted by housekeeping once expired         |
-| `submitterLimits` | per-person limits and trusted mark; `user`, `changedBy`                                                                                 | linked | user live; `changedBy` required from api-admin; `devSeed` dev only           | deleted                                                       |
-| `submissionLog`   | recent first submissions; `person`                                                                                                      | linked | written by `story_limits` only; person live                                  | deleted                                                       |
-| `uploadLog`       | recent uploads: when and the kind of file; `person`                                                                                     | linked | written by `storyFile_attach` only; person live                              | deleted                                                       |
-| `fence`           | counters                                                                                                                                | none   | events only; `PERMISSIONS NONE`                                              | stays (no data)                                               |
-| `erasedIdentity`  | sha256 of an erased Clerk id: pseudonymous; no link, no date                                                                            | kept   | api-user creates and reads; nobody updates or deletes                        | kept for ever                                                 |
-| `pendingDeletion` | Bunny ids, deleted stories' folders, a Clerk id until deleted; no link                                                                  | kept   | erasure and story deletes; api-user and housekeeping retry and delete        | gone once done, a folder after its final pass                 |
-| `staffMember`     | staff emails and roles (Staff page); no user link                                                                                       | none   | api-admin only; `@heisreal.today`; never the last Admin (fenced)             | removed on the Staff page; not erased (staff, not story data) |
-| `blockedEmail`    | a blocked email (block list); no user link                                                                                              | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
-| `blockedIp`       | a blocked IP address (block list); no user link                                                                                         | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
-| reference tables  | `submissionSettings`, `themeCategory`, `theme`, `themeCatalog`, the four legal texts, `service`, `_migration*`, `_identity`, `_setting` | none   | —                                                                            | —                                                             |
+| Table             | Holds or links                                                                                                                                                                                            | Class  | On create/update                                                             | After erasure                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `user`            | the person (Clerk id until erasure)                                                                                                                                                                       | root   | fence; binding and erasure rules; `status` → `deleted` only by erasure       | stub: id, `createdAt`, `status`                               |
+| `story`           | testimony; `submitter`                                                                                                                                                                                    | linked | submitter live; owner and agreement rules                                    | deleted                                                       |
+| `storyStatusLog`  | a story's status history; `story`, `by`, `senderIp` (30 days), `senderEmail`, `staffEmail`                                                                                                                | linked | step rules; submitter live (the pointer move)                                | deleted (cascade)                                             |
+| `storySearch`     | a published story's words; `story`                                                                                                                                                                        | linked | events only, with the write that publishes or unpublishes the story          | deleted with the story                                        |
+| `storyFile`       | one uploaded file; `person`, `story`                                                                                                                                                                      | linked | created by api-user, processed by workflow, cleaned by housekeeping; live    | deleted                                                       |
+| `mediaJob`        | a media job about one file; `file`                                                                                                                                                                        | linked | api-user and workflow create; file's person live; one open per file and kind | deleted with the file                                         |
+| `favourite`       | a heart; `person`, `story`                                                                                                                                                                                | linked | person and story owner live; latest terms; story public                      | deleted                                                       |
+| `idempotencyKey`  | `[service, user record, key]`; `{id, version}`                                                                                                                                                            | linked | user live (webhook keys exempt); people: own keys only                       | deleted; any key deleted by housekeeping once expired         |
+| `submitterLimits` | per-person limits and trusted mark; `user`, `changedBy`                                                                                                                                                   | linked | user live; `changedBy` required from api-admin; `devSeed` dev only           | deleted                                                       |
+| `submissionLog`   | recent first submissions; `person`                                                                                                                                                                        | linked | written by `story_limits` only; person live                                  | deleted                                                       |
+| `uploadLog`       | recent uploads: when and the kind of file; `person`                                                                                                                                                       | linked | written by `storyFile_attach` only; person live                              | deleted                                                       |
+| `fence`           | counters                                                                                                                                                                                                  | none   | events only; `PERMISSIONS NONE`                                              | stays (no data)                                               |
+| `erasedIdentity`  | sha256 of an erased Clerk id: pseudonymous; no link, no date                                                                                                                                              | kept   | api-user creates and reads; nobody updates or deletes                        | kept for ever                                                 |
+| `pendingDeletion` | Bunny ids, deleted stories' folders, a Clerk id until deleted; no link                                                                                                                                    | kept   | erasure and story deletes; api-user and housekeeping retry and delete        | gone once done, a folder after its final pass                 |
+| `staffMember`     | staff emails and roles (Staff page); no user link                                                                                                                                                         | none   | api-admin only; `@heisreal.today`; never the last Admin (fenced)             | removed on the Staff page; not erased (staff, not story data) |
+| `blockedEmail`    | a blocked email (block list); no user link                                                                                                                                                                | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
+| `blockedIp`       | a blocked IP address (block list); no user link                                                                                                                                                           | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
+| reference tables  | `submissionSettings`, `themeCategory`, `theme`, `themeCatalog`, the four legal texts, `sharingPrinciples`, `preparationGuidelines`, `guidingQuestions`, `service`, `_migration*`, `_identity`, `_setting` | none   | —                                                                            | —                                                             |
 
 - **Staff links.** `storyStatusLog.by`, the legal texts' `publishedBy` and the settings' and
   themes' `changedBy` point at staff `user` rows, which become stubs like anyone's.

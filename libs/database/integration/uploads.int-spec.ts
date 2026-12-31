@@ -609,7 +609,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     });
   });
 
-  it('renews a grant (a resume) only while the person has the latest terms and testimony consent, as a new grant (plan 4e) (REQ-CON-017)', async () => {
+  it('renews a grant (a resume) only while the person has the latest terms, testimony consent and sharing principles, as a new grant (plan 4e) (REQ-CON-017, REQ-CON-061)', async () => {
     const rex = await person('rex');
     await video(rex, 'rex_v');
     const v = vid();
@@ -631,6 +631,9 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     await publishVersion(t, 'testimonyConsent');
     expect(error(await renew())).toMatch(/testimony_consent_required:/);
     await agree(rex, 'testimonyConsent');
+    await publishVersion(t, 'sharingPrinciples');
+    expect(error(await renew())).toMatch(/sharing_principles_required:/);
+    await agree(rex, 'sharingPrinciples');
     expect(await renew()).toMatchObject({ ok: true });
   });
 });

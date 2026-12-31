@@ -19,6 +19,7 @@ const GUARD_FUNCTIONS = [
   'legal::latest',
   'legal::require_terms',
   'legal::require_testimony',
+  'legal::require_principles',
 ];
 
 /** The schema files are declarative and idempotent; seeds run once; only the migrator changes the schema. */

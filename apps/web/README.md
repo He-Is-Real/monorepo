@@ -96,15 +96,19 @@ sent anywhere else.
 - The header's bootstrap answer drives `src/components/consent/consent-prompts.tsx`, in the
   browser only: anyone who hasn't agreed to the latest terms of use (a new account, or the terms
   changed since) is sent to `/consent/terms?redirect_url=<this page>` (sign-in, the step itself,
-  and the legal texts' own pages stay open). Someone on an older testimony consent sees a banner under the
-  header leading to `/consent/testimony` (not on `/share`, which asks in the flow; someone who never
-  agreed is asked before their first story). "Not now" lasts for the page load. A failed bootstrap
-  blocks nothing.
+  and the legal texts' own pages stay open). Someone on an older testimony consent, or on older
+  sharing principles, sees one banner under the header leading to `/consent/testimony`, the step for
+  both (not on `/share`, which asks in the flow; someone who never agreed is asked before their first
+  story). "Not now" lasts for the page load. A failed bootstrap blocks nothing.
+- Before a story the step asks for the testimony consent and, under it, the sharing principles
+  (`src/lib/agreements.ts`): only the ones the person isn't up to date with, each with its own fold,
+  redline and box, and one Continue. An account answer without `sharingPrinciples` (an api-user or
+  database released later) asks for the testimony consent only.
 - The steps read the latest version (and, when agreeing again, the version agreed before) from
   api-public-read on the server (`src/lib/legal.ts`) and show one word-level redline between them
   (`src/lib/redline.ts`, jsdiff) with the full text a click away. The box is the page's own, outside
   the text: first time "I am 18 or over and agree to the terms of use.", then "I agree to version N
-  of …".
+  of …"; the sharing principles' says "I have read and will follow the sharing principles.".
 - Ticking agrees through api-user (`POST /v1/account/agreements/{agreement}` with the version
   shown). If a newer version was saved meanwhile, api-user answers `409` and the page shows it.
 - The social media sharing box is optional, at the end of Share, for that story only; it sends the
@@ -147,13 +151,15 @@ stub session (localStorage `e2e-session`), so parallel tests never share hearts.
 - Every legal text (those pages, the agreement steps, the submit flow and the admin preview) goes
   through one renderer, `src/lib/markdown.ts` (markdown-it, raw HTML off, links only to https:,
   mailto: and this site): headings, lists, tables, links, bold and inline `code`.
-- `/admin/consent` (Admins): one screen for the four texts (terms of use,
-  testimony consent, social media sharing consent, privacy notice). Edit the next version in a
+- `/admin/consent` (Admins): one screen for the five texts (terms of use,
+  testimony consent, social media sharing consent, privacy notice, sharing principles). Edit the next version in a
   plain text box, see the redline against the latest and a live preview, and save it after a
   confirmation. Versions are never edited or deleted. If another admin saved meanwhile, api-admin
   answers `409` and the page offers to reload. It calls api-admin from the browser through the
   same client as api-user (`src/lib/api-user.ts`, with `API_ADMIN_URL`), so the token boundary
   above is unchanged.
+- `/admin/get-ready` (Admins): the same editor for the preparation guidelines and the questions to
+  guide you. `/get-ready` shows the latest of each, and the highlighted themes as its starter topics.
 - `/admin/limits` (Admins): the submission limits in plain words with their units, pre-filled
   with the values in force; Save lists the changes and asks to confirm. If another admin saved
   meanwhile, api-admin answers `412` and the page asks to reload. The admin pages share one

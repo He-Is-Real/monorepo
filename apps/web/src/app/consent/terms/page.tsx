@@ -25,5 +25,5 @@ export default function TermsAgreementPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return <AgreementShell document="terms-of-use" searchParams={searchParams} />;
+  return <AgreementShell asks="terms" searchParams={searchParams} />;
 }

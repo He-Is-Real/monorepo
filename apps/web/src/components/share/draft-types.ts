@@ -1,3 +1,4 @@
+import type { AgreementName } from '@/lib/legal-text';
 import type { KeptChanges } from './draft-kept';
 import type { SavesByItself } from './draft-online';
 import type { SubmitAttempt } from './draft-storage';
@@ -78,10 +79,10 @@ export interface Draft extends SavesByItself {
    */
   themesChanged: number;
   /**
-   * A save was refused until the person agrees (plan 4e: `testimony_consent_required` or
-   * `terms_agreement_required`); the flow asks, and the draft stays on this device meanwhile.
+   * A save was refused until the person agrees (lib/agreements.ts, `agreementFor`); the flow asks,
+   * and the draft stays on this device meanwhile.
    */
-  agreementNeeded: 'testimony-consent' | 'terms-of-use' | null;
+  agreementNeeded: AgreementName | null;
   update: (change: Partial<StoryFields>) => void;
   /** Saves now; true when the server has everything on screen. */
   flush: () => Promise<boolean>;

@@ -168,7 +168,7 @@ function reused(err: unknown): unknown {
  * own stories and the commands that create, edit, upload to and submit a draft. Everything runs in
  * the person's own database session, but for the upload grant on api-user's own login.
  * The database refuses the person's story writes until they have agreed to the latest terms of
- * use and testimony consent (plan 4e: 403, agreements.ts), and checks the weekly limit (story_limits).
+ * use, testimony consent and sharing principles (plan 4e, SP1: 403, agreements.ts), and checks the weekly limit (story_limits).
  */
 @RequiresRole('User')
 @Controller()

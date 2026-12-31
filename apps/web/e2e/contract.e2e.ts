@@ -108,7 +108,7 @@ test('the founder’s video routes fit the contract', async ({ request }) => {
   expect((await check(request, '/v1/site-videos/contact')).status).toBe(404);
 });
 
-test('the four legal texts and their versions fit the contract (plan 4e)', async ({
+test('the four legal texts, the sharing principles, the Get ready texts and their versions fit the contract (plan 4e)', async ({
   request,
 }) => {
   for (const document of [
@@ -116,6 +116,9 @@ test('the four legal texts and their versions fit the contract (plan 4e)', async
     'testimony-consent',
     'social-media-sharing-consent',
     'privacy-notice',
+    'sharing-principles',
+    'preparation-guidelines',
+    'guiding-questions',
   ]) {
     const { status, body } = await check(
       request,
@@ -357,6 +360,8 @@ test('the stub api-user’s submit flow answers fit the contract', async ({
   expect((await create()).status).toBe(403);
   expect((await agree('terms-of-use', 2)).status).toBe(200);
   expect((await agree('testimony-consent', 3)).status).toBe(200);
+  expect((await create()).status).toBe(403);
+  expect((await agree('sharing-principles', 1)).status).toBe(200);
   // A refusal with field errors (the form reads their pointers).
   expect((await create({ title: ' ' })).status).toBe(400);
   const created = await create();

@@ -6,7 +6,8 @@ import {
 import { startPublicRead } from './app';
 
 /**
- * Plan 4e: the four legal texts as /privacy, /terms and every agree page read them, on
+ * Plan 4e: the legal texts as /privacy, /terms and every agree page read them, the texts /get-ready
+ * reads, and the sharing principles (no page shows them), on
  * api-public-read's read-only login. Every response is checked against the contract.
  */
 describe('GET /v1/legal/documents on SurrealDB', () => {
@@ -64,6 +65,34 @@ describe('GET /v1/legal/documents on SurrealDB', () => {
       version: 1,
       content: '## Privacy notice, version 1',
       latest: true,
+    });
+  });
+
+  it.each([
+    ['preparation-guidelines', '## Lighting'],
+    ['guiding-questions', '1. Describe an encounter'],
+  ])(
+    'serves %s as /get-ready reads it (REQ-BRW-095)',
+    async (document, words) => {
+      const res = await fetch(`${url}/v1/legal/documents/${document}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        document,
+        latest: { version: 0, content: expect.stringContaining(words) },
+      });
+    },
+  );
+
+  it('serves the sharing principles by version to everyone (REQ-CON-062)', async () => {
+    const res = await fetch(
+      `${url}/v1/legal/documents/sharing-principles/versions/0`,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      document: 'sharing-principles',
+      version: 0,
+      latest: true,
+      content: expect.stringContaining('## 1. Biblical Integrity'),
     });
   });
 

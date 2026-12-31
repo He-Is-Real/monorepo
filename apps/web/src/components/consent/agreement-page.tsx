@@ -19,26 +19,32 @@ import {
   Text,
   TextLink,
 } from '@heisreal/web-ui';
-import type { AgreementName } from '@/lib/legal-text';
+import { type Asked, storyAgreementsNeeded } from '@/lib/agreements';
+import type { Account } from '@/lib/api-user';
 import { personalApiUser, usePersonalSession } from '@/lib/personal-session';
 import { signInHref } from '@/lib/return-path';
 
-const KEY = {
-  'terms-of-use': 'termsOfUse',
-  'testimony-consent': 'testimonyConsent',
-} as const;
+/** What a step asks for: the terms of use, or what a story needs (SP1). */
+export type StepAsks = 'terms' | 'story';
+
+/** What the person still has to agree to at the step (none: they go straight on). */
+const askedFor = (asks: StepAsks, account: Account): Asked[] => {
+  if (asks === 'story') return storyAgreementsNeeded(account);
+  const { agreed, upToDate } = account.termsOfUse;
+  return upToDate ? [] : [{ document: 'terms-of-use', agreed }];
+};
 
 /**
- * /consent/terms and /consent/testimony (plan 4e): the signed-in person's agreement step on its
+ * /consent/terms and /consent/testimony (plan 4e, SP1): the signed-in person's agreement step on its
  * own page, then back to `returnTo`. Who is signed in and where they stand come from the header's
  * account bootstrap, in the browser; someone already on the latest version goes
  * straight on.
  */
 export function AgreementPage({
-  document,
+  asks,
   returnTo,
 }: {
-  document: AgreementName;
+  asks: StepAsks;
   /** A same-site path to go on to afterwards (return-path.ts). */
   returnTo: string;
 }) {
@@ -51,9 +57,9 @@ export function AgreementPage({
     () => (session.status === 'signed-in' ? personalApiUser(session) : null),
     [session],
   );
-  const state =
-    account.status === 'ready' ? account.account[KEY[document]] : null;
-  const upToDate = state?.upToDate === true;
+  const person = account.status === 'ready' ? account.account : null;
+  const asked = person ? askedFor(asks, person) : null;
+  const upToDate = asked?.length === 0;
 
   useEffect(() => {
     if (upToDate) router.replace(returnTo);
@@ -89,7 +95,7 @@ export function AgreementPage({
       </Notice>
     );
   }
-  if (!state || !api || !userId || upToDate) {
+  if (!person || !asked || !api || !userId || upToDate) {
     return (
       <div aria-busy="true" className="min-h-[16rem]">
         <Text role="status" tone="quiet">
@@ -101,20 +107,19 @@ export function AgreementPage({
   return (
     <AgreementStep
       key={userId}
-      document={document}
-      agreed={state.agreed}
+      asked={asked}
       userId={userId}
       api={api}
       heading={h1}
       onAgreed={() => router.replace(returnTo)}
       after={
-        document === 'testimony-consent' ? (
+        asks === 'story' ? (
           <section
             aria-label="Not now"
             className="mt-8 space-y-3 border-t border-border pt-6"
           >
             <Text tone="quiet">
-              {state.agreed
+              {person.testimonyConsent.agreed
                 ? 'Not now? Your published stories stay up. You just can’t start a new one until you agree.'
                 : 'Not now? You can read every story without agreeing. You just can’t start one until you do.'}
             </Text>

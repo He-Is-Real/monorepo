@@ -11,6 +11,8 @@ import {
   restartWait,
   StaleVersion,
 } from '@/lib/api-user';
+import { agreementFor } from '@/lib/agreements';
+import type { AgreementName } from '@/lib/legal-text';
 import type { Unanswered } from '@/lib/load-answered';
 import { problemText } from '@/lib/try-again-later';
 import type { ShareApi, SubmissionLimits, ThemeCategory } from './share-api';
@@ -18,7 +20,6 @@ import type { Step } from './share-steps';
 import { MY_SUBMISSIONS } from './save-and-exit';
 import type { SharingChoice } from './sharing-consent';
 import {
-  agreementNeeded,
   chooseThemesAgain,
   failure,
   outcomeUnknown,
@@ -40,7 +41,7 @@ export interface SubmitOptions {
   waiting: boolean;
   refreshLimits: () => void;
   refreshThemes: () => Promise<ThemeCategory[] | null>;
-  onAgreementNeeded: (which: 'testimony-consent' | 'terms-of-use') => void;
+  onAgreementNeeded: (which: AgreementName) => void;
   onEdit: (step: Step) => void;
   onDone: () => void;
 }
@@ -220,14 +221,14 @@ export function useSubmit(o: SubmitOptions) {
     // Refused: nothing was submitted or shared; the box is the person's again.
     if (!outcomeUnknown(err) && !changed && draftId) settle(draftId, from);
     const restarting = restartWait(err);
-    const which = agreementNeeded(err);
+    const which = agreementFor(err);
     if (
       err instanceof ApiUserProblem &&
       err.code === 'agreement_version_changed'
     ) {
       await sharingRenewed(from);
     } else if (which) {
-      // A newer testimony consent (or terms) was saved while they wrote: agree, then come back.
+      // A newer version of a text they agree to was saved while they wrote: agree, then come back.
       o.onAgreementNeeded(which);
     } else if (err instanceof StaleVersion && draftId) {
       await stale(draftId, again, chosen, from);

@@ -102,6 +102,11 @@ for (const viewport of [
         latestVersion: expect.any(Number),
         upToDate: false,
       },
+      sharingPrinciples: {
+        agreed: null,
+        latestVersion: expect.any(Number),
+        upToDate: false,
+      },
     });
 
     // One Clerk session for the whole page: the terms step sees the person the header

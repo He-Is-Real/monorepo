@@ -9,12 +9,13 @@ import {
   type GetToken,
   isNoAnswer,
 } from '@/lib/api-user';
+import type { AgreementKey } from '@/lib/legal-text';
 
 /**
  * The account bootstrap (M2): once a page has loaded signed in, the browser calls api-user's
  * `GET /v1/account` once, with the person's Clerk token. The first call creates the
  * person's account row, which staff need before api-admin knows them; the answer says where
- * they stand with the terms of use and the testimony consent (plan 4e).
+ * they stand with the texts they agree to (plan 4e, SP1).
  *
  * Once per page load and signed-in person: client-side navigation keeps the header, so it
  * doesn't call again, and a different person signing in calls again. Nothing is stored in the
@@ -42,11 +43,9 @@ const listeners = new Set<() => void>();
  * into every account the bootstrap reports for them, so an answer that was already on its way
  * when they agreed (and so still says "not up to date") can't send them back to the step.
  */
-let confirmed: {
-  userId: string;
-  termsOfUse?: AgreementState;
-  testimonyConsent?: AgreementState;
-} | null = null;
+let confirmed:
+  ({ userId: string } & Partial<Record<AgreementKey, AgreementState>>) | null =
+  null;
 
 function reconcile(
   userId: string | null,
@@ -55,8 +54,11 @@ function reconcile(
   if (bootstrap.status !== 'ready' || !userId || confirmed?.userId !== userId)
     return bootstrap;
   const account = bootstrap.account;
-  const newer = (mine: AgreementState | undefined, theirs: AgreementState) =>
-    mine && (mine.agreed?.version ?? -1) >= (theirs.agreed?.version ?? -1)
+  const newer = <T extends AgreementState | undefined>(
+    mine: AgreementState | undefined,
+    theirs: T,
+  ) =>
+    mine && (mine.agreed?.version ?? -1) >= (theirs?.agreed?.version ?? -1)
       ? mine
       : theirs;
   return {
@@ -67,6 +69,10 @@ function reconcile(
       testimonyConsent: newer(
         confirmed.testimonyConsent,
         account.testimonyConsent,
+      ),
+      sharingPrinciples: newer(
+        confirmed.sharingPrinciples,
+        account.sharingPrinciples,
       ),
     },
   };
@@ -186,7 +192,7 @@ export function useAccountState(userId?: string | null): AccountBootstrap {
  */
 export function confirmAgreement(
   userId: string,
-  agreement: 'termsOfUse' | 'testimonyConsent',
+  agreement: AgreementKey,
   agreed: AgreementState,
 ): void {
   if (confirmed?.userId !== userId) confirmed = { userId };

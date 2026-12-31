@@ -17,8 +17,8 @@ DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
   FOR create WHERE $auth = service:api_user,                       -- created on first use
   -- risk: RISK-002 (api-user's login may erase any account; the backup restores the rows, not the media)
   FOR update WHERE $auth IN [service:api_user, service:api_admin]  -- erasure (status)
-    -- plan 4e: the person's own session agrees to the terms of use and the testimony consent
-    -- (user_agreements: those four fields only)
+    -- plan 4e, SP1: the person's own session agrees to the terms of use, the testimony consent and
+    -- the sharing principles (user_agreements: those six fields only)
     OR (id = $auth AND $auth.status != 'deleted')
     OR ($auth = service:housekeeping AND termsOfUse = NONE
       AND createdAt < fn::account::never_agreed_before()),
@@ -111,25 +111,32 @@ DEFINE INDEX OVERWRITE user_clerk    ON user FIELDS clerkUserId UNIQUE;
 -- agreeing (fn::legal::check_pointer has the rules). termsOfUse: before using the account (one
 -- "I am 18 or over and agree to the terms of use"; NONE until then: api-user creates the row on
 -- first use, and only the person's own session can agree). testimonyConsent: NONE until their
--- first testimony; it covers every story they submit. Both move forward to the latest version
--- when the person re-agrees, and are cleared only by erasure (fn::account::erase).
+-- first testimony; it covers every story they submit. sharingPrinciples (SP1): the same, beside
+-- the testimony consent. Each moves forward to the latest version when the person re-agrees, and
+-- is cleared only by erasure (fn::account::erase).
 DEFINE FIELD OVERWRITE termsOfUse       ON user TYPE option<record<termsOfUseAgreement>>;
 DEFINE FIELD OVERWRITE termsOfUseAgreedAt ON user TYPE option<datetime>
   VALUE IF $this.termsOfUse = NONE { NONE } ELSE IF $value != $before { time::now() } ELSE { $before };
 DEFINE FIELD OVERWRITE testimonyConsent ON user TYPE option<record<testimonyConsent>>;
 DEFINE FIELD OVERWRITE testimonyConsentAgreedAt ON user TYPE option<datetime>
   VALUE IF $this.testimonyConsent = NONE { NONE } ELSE IF $value != $before { time::now() } ELSE { $before };
+DEFINE FIELD OVERWRITE sharingPrinciples ON user TYPE option<record<sharingPrinciples>>;
+DEFINE FIELD OVERWRITE sharingPrinciplesAgreedAt ON user TYPE option<datetime>
+  VALUE IF $this.sharingPrinciples = NONE { NONE } ELSE IF $value != $before { time::now() } ELSE { $before };
 DEFINE EVENT OVERWRITE user_agreements ON user
   WHEN $event IN ['CREATE', 'UPDATE']
   THEN {
     LET $erasing = $before.status != 'deleted' AND $after.status = 'deleted';
-    IF $after.status = 'deleted' AND ($after.termsOfUse != NONE OR $after.testimonyConsent != NONE) {
+    IF $after.status = 'deleted' AND ($after.termsOfUse != NONE OR $after.testimonyConsent != NONE
+       OR $after.sharingPrinciples != NONE) {
       THROW 'agreement_kept: an erased account keeps no agreement (plan 4e)';
     };
     fn::legal::check_pointer('termsOfUseAgreement', $after.id, $before.termsOfUse, $after.termsOfUse,
       $before.termsOfUseAgreedAt, $after.termsOfUseAgreedAt, $erasing);
     fn::legal::check_pointer('testimonyConsent', $after.id, $before.testimonyConsent,
       $after.testimonyConsent, $before.testimonyConsentAgreedAt, $after.testimonyConsentAgreedAt, $erasing);
+    fn::legal::check_pointer('sharingPrinciples', $after.id, $before.sharingPrinciples,
+      $after.sharingPrinciples, $before.sharingPrinciplesAgreedAt, $after.sharingPrinciplesAgreedAt, $erasing);
     -- The person's own session writes nothing else on their row.
     IF $auth = $after.id AND ($before.clerkUserId != $after.clerkUserId
        OR $before.status != $after.status) {
@@ -323,7 +330,7 @@ DEFINE FUNCTION OVERWRITE fn::erasure::retry_after($attempts: int) {
 --   (user_erasure_favourites); then the stories (the cascade takes their status log and others'
 --   hearts, and their files' records), idempotency keys, limits and the submission and upload logs. The stub's status is 'deleted',
 --   with no date and no reason ($reason only decides whether the Clerk account is queued).
--- Plan 4e: the stub keeps no agreement (the terms and testimony pointers are cleared with it), and
+-- Plan 4e: the stub keeps no agreement (the terms, testimony and sharing principles pointers are cleared with it), and
 -- nothing else kept (the tombstone) records consent. On a caller's own
 -- permissions (api-user's rights are exactly these); anyone else's leave nothing done.
 -- Housekeeping's login runs it too, for an account that never agreed to the terms of use and is 30
@@ -351,7 +358,7 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
     -- The stub first: api-user reads a story's submitter only once its owner is erased
     -- (the story table's field rule), which the story delete below needs.
     UPDATE $u SET status = 'deleted', clerkUserId = NONE,
-      termsOfUse = NONE, testimonyConsent = NONE;
+      termsOfUse = NONE, testimonyConsent = NONE, sharingPrinciples = NONE;
     DELETE story WHERE submitter = $u;              -- cascades the status log, hearts and files
     DELETE idempotencyKey WHERE record::id(id)[1] = $u;   -- keys are scoped by user record
     DELETE submitterLimits WHERE user = $u;         -- Their limits and trusted mark

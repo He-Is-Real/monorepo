@@ -6,6 +6,7 @@ import {
   restartingProblem,
 } from '@/components/errors/problem';
 import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
+import { agreementFor } from '@/lib/agreements';
 import type { AgreementName } from '@/lib/legal-text';
 import type { Prepared } from './picture-file';
 import { tooLarge } from './picture-file';
@@ -20,7 +21,6 @@ import type { ShareApi, StoryFormat, UploadTarget } from './share-api';
 import {
   AGREE_ASKS,
   agreeFirstMessage,
-  agreementFirst,
   forgetAttempt,
   outcomeUnknown,
   type useUploadRequest,
@@ -211,7 +211,7 @@ async function refused(
   if (err instanceof ApiUserProblem && err.problem.code === 'image_changed') {
     return changed(w, picture, w.current().draftId);
   }
-  const which = agreementFirst(err);
+  const which = agreementFor(err);
   if (which) {
     // Once they agree, the picture is asked for again: its kept request is replayed, so a
     // grant made before the refusal is finished rather than made (and counted) again.

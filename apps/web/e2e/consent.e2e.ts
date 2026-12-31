@@ -21,11 +21,13 @@ import {
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
-// Plan 4e: agreeing to the terms of use and the testimony consent, and the admins' page that
-// saves new versions of the four legal texts, on the signed-in server against the stub api-user
-// (stub-api-user.mjs, checked against the contracts in contract.e2e.ts). The texts and their
-// versions are legal-fixtures.mjs: terms of use 0–2, testimony consent 0–3, social media sharing
-// 0–1, privacy notice 0–1. What the database records and refuses is api-user's integration tests.
+// Plan 4e, SP1: agreeing to the terms of use, the testimony consent and the sharing principles, and
+// the admins' page that saves new versions of the four legal texts, the sharing principles and the
+// Get ready texts, on the signed-in server against the stub api-user (stub-api-user.mjs, checked
+// against the contracts in contract.e2e.ts). The texts and their versions are legal-fixtures.mjs:
+// terms of use 0–2, testimony consent 0–3, social media sharing 0–1, privacy notice 0–1, sharing
+// principles 0–1, guidelines 0, questions 0–1. What the database records and refuses is api-user's
+// integration tests.
 
 /** A new person for this test: their session in the stub, and in the page's storage. */
 async function person(
@@ -94,7 +96,7 @@ test.describe('behaviour', () => {
     await expect(form.getByRole('switch')).toHaveCount(0);
     await expect(form.getByRole('link', { name: /full terms/ })).toHaveCount(0);
     await expect(
-      form.locator('[data-privacy-notice-link]').getByRole('link', {
+      page.locator('[data-privacy-notice-link]').getByRole('link', {
         name: 'privacy notice',
       }),
     ).toHaveAttribute('href', '/privacy');
@@ -147,7 +149,7 @@ test.describe('behaviour', () => {
       /\[added: .*and in your own words.*\]/,
     ]);
     await expect(text).toHaveCount(0);
-    await expect(form.locator('[data-privacy-notice-link]')).toBeVisible();
+    await expect(page.locator('[data-privacy-notice-link]')).toBeVisible();
 
     // Nothing about it is kept: a new visit starts folded, with the switch off.
     await page.reload();
@@ -511,6 +513,95 @@ test.describe('behaviour', () => {
     await expectStoriesAtItsTop(`${WEB_SIGNED_IN_URL}/stories`);
   });
 
+  // SP1: the sharing principles are asked for like the testimony consent, beside it.
+  test('changed sharing principles: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, { testimony: 3, principles: 0 });
+    await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+    const banner = page.locator('[data-consent-banner]');
+    await expect(banner).toContainText('Our sharing principles have changed');
+    await banner.getByRole('link', { name: 'Read what’s changed' }).click();
+    await expect(page).toHaveURL(
+      /\/consent\/testimony\?redirect_url=%2Fabout$/,
+    );
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Our sharing principles have changed',
+      }),
+    ).toBeVisible();
+    // The testimony consent they are up to date with isn't asked for again.
+    await expect(page.locator('[data-agreement]')).toHaveCount(1);
+    const form = page.locator('[data-agreement="sharing-principles"]');
+    await expect(form).toContainText(
+      'You agreed to version 0 on 26 Oct 2026. Please agree to version 1 to carry on.',
+    );
+    await form.getByText('Read the sharing principles (version 1)').click();
+    await form
+      .getByRole('switch', { name: 'Show what changed since version 0' })
+      .click();
+    await expect(form.locator('[data-redline] ins')).toHaveText([
+      '[added: in love,]',
+    ]);
+    await expect(page.getByRole('region', { name: 'Not now' })).toContainText(
+      'Your published stories stay up.',
+    );
+    await tick(
+      page,
+      'I have read and will follow version 1 of the sharing principles.',
+    );
+    await page.getByRole('button', CONTINUE).click();
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/about`);
+    await expect(banner).toHaveCount(0);
+    expect(await me.agreed()).toEqual([
+      { document: 'sharing-principles', version: 1 },
+    ]);
+  });
+
+  test('both story texts changed: one banner and one step, each with its own box and what changed (REQ-CON-024, REQ-CON-052, REQ-CON-061)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, { testimony: 1, principles: 0 });
+    await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+    const both = 'Our testimony consent and sharing principles have changed';
+    const banner = page.locator('[data-consent-banner]');
+    await expect(banner).toContainText(both);
+    await banner.getByRole('link', { name: 'Read what’s changed' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: both }),
+    ).toBeVisible();
+    for (const [document, words] of [
+      ['testimony-consent', 'version 1 of the testimony consent'],
+      ['sharing-principles', 'version 0 of the sharing principles'],
+    ]) {
+      const text = page.locator(`[data-agreement="${document}"]`);
+      await expect(text).toContainText(`You agreed to ${words} on`);
+      await expect(text.getByRole('checkbox')).toHaveCount(1);
+      await expect(text.getByRole('checkbox')).not.toBeChecked();
+    }
+    // One box is not enough: the other text says so, and nothing is sent.
+    await tick(page, 'I agree to version 3 of the testimony consent.');
+    await page.getByRole('button', CONTINUE).click();
+    const principles = page.locator('[data-agreement="sharing-principles"]');
+    await expect(principles).toContainText('Tick the box to continue.');
+    await expect(principles.getByRole('checkbox')).toBeFocused();
+    expect(await me.agreed()).toEqual([]);
+    await tick(
+      page,
+      'I have read and will follow version 1 of the sharing principles.',
+    );
+    await page.getByRole('button', CONTINUE).click();
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/about`);
+    await expect(banner).toHaveCount(0);
+    expect(await me.agreed()).toEqual([
+      { document: 'testimony-consent', version: 3 },
+      { document: 'sharing-principles', version: 1 },
+    ]);
+  });
+
   test('someone who never agreed to the testimony consent sees no banner', async ({
     page,
     request,
@@ -636,9 +727,48 @@ test.describe('behaviour', () => {
     ).toContainText('v2 · ');
   });
 
+  test('/admin/consent: the sharing principles are saved as their next version, and no version links to a page (REQ-CON-061, REQ-CON-062, REQ-CON-029)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {}, 'admin');
+    await page.goto(
+      `${WEB_SIGNED_IN_URL}/admin/consent?text=sharing-principles`,
+    );
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Sharing principles' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-current-version]')).toContainText(
+      'Current: version 1',
+    );
+    await expect(
+      page
+        .locator('[data-preview]')
+        .getByRole('heading', { name: '1. Biblical Integrity' }),
+    ).toBeVisible();
+    const text = page.getByLabel('New text (version 2) · Markdown');
+    await text.fill(`${await text.inputValue()}\n\nOne more paragraph.`);
+    await page.getByRole('button', { name: 'Save as version 2…' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toHaveAccessibleName(
+      'Save version 2 of sharing principles?',
+    );
+    await confirm.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('[data-publish-status="done"]')).toHaveText(
+      'Saved version 2. It’s in force now.',
+    );
+    await expect(
+      page.getByRole('tab', { name: 'Sharing principles' }),
+    ).toContainText('v2 · ');
+    await page.getByText('See all versions').click();
+    const versions = page.locator('[data-versions="sharing-principles"]');
+    await expect(versions.locator('[data-version]')).toHaveCount(3);
+    await expect(versions.getByRole('link')).toHaveCount(0);
+  });
+
   // Joel, 2026-11-17: underlined tabs with each text's current version and date, and
   // the chosen text in the address.
-  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text (REQ-CON-033)', async ({
+  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text (REQ-CON-033, REQ-CON-061)', async ({
     page,
     request,
   }) => {
@@ -659,6 +789,7 @@ test.describe('behaviour', () => {
     await expect(tab('Testimony consent')).toContainText(`v3 · ${when(22)}`);
     await expect(tab('Social media sharing')).toContainText(`v1 · ${when(15)}`);
     await expect(tab('Privacy notice')).toContainText(`v1 · ${when(25)}`);
+    await expect(tab('Sharing principles')).toContainText(`v1 · ${when(28)}`);
     await expect(tab('Terms of use')).toHaveAttribute('aria-selected', 'true');
 
     await tab('Privacy notice').click();
@@ -689,13 +820,14 @@ test.describe('behaviour', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/consent?text=nonsense`);
     await expect(tab('Terms of use')).toHaveAttribute('aria-selected', 'true');
 
-    // Phones: two rows of two; from 768 px one row.
+    // Phones: two to a row; from 768 px one row.
     const boxes = await Promise.all(
       [
         'Terms of use',
         'Testimony consent',
         'Social media sharing',
         'Privacy notice',
+        'Sharing principles',
       ].map(async (name) => {
         const box = await tab(name).boundingBox();
         if (!box) throw new Error('not rendered');
@@ -703,7 +835,41 @@ test.describe('behaviour', () => {
       }),
     );
     const rows = new Set(boxes.map((b) => Math.round(b.y))).size;
-    expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 2 : 1);
+    expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 3 : 1);
+  });
+
+  test('/admin/get-ready: the guidelines and the questions are edited as the consent texts are, with the subjects opening in the preview (REQ-ADM-046, REQ-CON-029)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {}, 'admin');
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/get-ready`);
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toContainText(/^Preparation guidelinesv0 · /);
+    await expect(tabs.nth(1)).toContainText(/^Questions to guide youv1 · /);
+    const preview = page.locator('[data-preview]');
+    const text = page.getByLabel('New text (version 1) · Markdown');
+    await text.fill('First words.\n\n## Lighting\n\n- **A tip.** Its text.');
+    await expect(preview.getByText('First words.')).toBeVisible();
+    await expect(preview.getByText('Its text.')).toBeHidden();
+    await preview.getByText('Lighting', { exact: true }).click();
+    await expect(preview.getByText('Its text.')).toBeVisible();
+
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(/\?text=guiding-questions$/);
+    const questions = page.getByLabel('New text (version 2) · Markdown');
+    await questions.fill('1. Only this one?');
+    await expect(preview.locator('ol > li')).toHaveText(['Only this one?']);
+    await page.getByRole('button', { name: 'Save as version 2…' }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Save' })
+      .click();
+    await expect(page.locator('[data-publish-status="done"]')).toHaveText(
+      'Saved version 2. It’s in force now.',
+    );
+    await expect(tabs.nth(1)).toContainText('v2 · ');
   });
 
   test('/admin/consent: another admin saved first, so nothing is saved and it asks to reload (REQ-SAV-001, REQ-ADM-041)', async ({
@@ -789,22 +955,32 @@ test.describe('layout', () => {
     ['first terms', { terms: null }, '/consent/terms', 'unaccepted'],
     ['changed terms', { terms: 0 }, '/consent/terms', ''],
     ['testimony consent', { testimony: 1 }, '/consent/testimony', ''],
+    [
+      'both story texts',
+      { testimony: 1, principles: 0 },
+      '/consent/testimony',
+      '',
+    ],
     ['admin consent', {}, '/admin/consent', 'admin'],
+    ['admin get ready', {}, '/admin/get-ready', 'admin'],
   ] as const) {
     test(`${name}: fits, with its targets`, async ({ page, request }) => {
       await person(page, request, seed, prefix);
       await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      if (path === '/admin/consent') {
+      if (path.startsWith('/admin/')) {
         await expect(page.locator('[data-preview]')).toBeVisible();
       } else {
-        await expect(page.locator('[data-agreement]')).toBeVisible();
+        const texts = page.locator('[data-agreement]');
+        await expect(texts).toHaveCount(name === 'both story texts' ? 2 : 1);
         // Opened, and for a changed text with what changed shown, it still fits.
-        await page.locator('[data-folded-text] summary').click();
-        if (name !== 'first terms') await page.getByRole('switch').click();
-        await expect(page.locator('[data-folded-text]')).toHaveAttribute(
-          'open',
-        );
+        for (const text of await texts.all()) {
+          await text.locator('[data-folded-text] summary').click();
+          if (name !== 'first terms') await text.getByRole('switch').click();
+          await expect(text.locator('[data-folded-text]')).toHaveAttribute(
+            'open',
+          );
+        }
       }
       await expectNoHorizontalOverflow(page);
       await expectAllTargets(page);

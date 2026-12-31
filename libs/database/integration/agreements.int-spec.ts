@@ -14,7 +14,7 @@ import {
 import { approve, draft, ERASE, grantUpload, submit } from './support/world';
 
 /**
- * Plan 4e (Joel, 2026-10-31 and 2026-11-01): the four immutable version tables, the pointers on
+ * Plan 4e (Joel, 2026-10-31 and 2026-11-01): the immutable version tables, the pointers on
  * the user and the story, and "agree first" enforced by the database on the person's own writes.
  */
 describe('consent, privacy and terms (plan 4e)', () => {
@@ -40,7 +40,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
   afterAll(() => t?.close());
 
   describe('the version tables', () => {
-    it('the migration seeds version 0 of each, and everyone reads them (REQ-CON-045)', async () => {
+    it('the migration seeds version 0 of each, and everyone reads them (REQ-CON-045, REQ-CON-062)', async () => {
       const ann = await t.person('user_ann');
       const publicRead = await t.service('api_public_read');
       for (const table of LEGAL_TABLES) {
@@ -57,96 +57,118 @@ describe('consent, privacy and terms (plan 4e)', () => {
       }
     });
 
-    it('only api-admin saves a version, as the next number, at the database’s time (REQ-CON-044, REQ-CON-045)', async () => {
-      const t2 = await TestDatabase.create();
-      try {
-        for (const service of [
-          'api_user',
-          'api_public_read',
-          'workflow',
-        ] as const) {
-          const r = await outcome(
-            await t2.service(service),
-            `CREATE privacyNotice:1 CONTENT { content: 'Mine' }`,
+    it.each(['privacyNotice', 'sharingPrinciples'] as const)(
+      'only api-admin saves a version of %s, as the next number, at the database’s time (REQ-CON-044, REQ-CON-045, REQ-CON-062)',
+      async (table) => {
+        const t2 = await TestDatabase.create();
+        try {
+          for (const service of [
+            'api_user',
+            'api_public_read',
+            'workflow',
+          ] as const) {
+            const r = await outcome(
+              await t2.service(service),
+              `CREATE ${table}:1 CONTENT { content: 'Mine' }`,
+            );
+            const n = await rows(
+              await t2.migrator(),
+              `SELECT VALUE id FROM ${table}`,
+            );
+            expect({ service, r: r.ok && r.result, n: n.length }).toMatchObject(
+              {
+                n: 1,
+              },
+            );
+          }
+          await createPeople(t2, { eve: 'user_eve' });
+          const eve = await t2.person('user_eve');
+          await outcome(eve, `CREATE ${table}:1 CONTENT { content: 'Mine' }`);
+          expect(
+            await rows(await t2.migrator(), `SELECT VALUE id FROM ${table}`),
+          ).toHaveLength(1);
+
+          const skip = await outcome(
+            await t2.service('api_admin'),
+            `CREATE ${table}:2 CONTENT { content: 'Skips 1', publishedBy: user:eve }`,
           );
-          const n = await rows(
-            await t2.migrator(),
-            `SELECT VALUE id FROM privacyNotice`,
+          expect(skip).toMatchObject({ ok: false });
+          expect(!skip.ok && skip.error).toContain('legal_version_number');
+
+          // Joel, 2026-11-04: each version names the admin who published it.
+          const anonymous = await outcome(
+            await t2.service('api_admin'),
+            `CREATE ${table}:1 CONTENT { content: 'Version one' }`,
           );
-          expect({ service, r: r.ok && r.result, n: n.length }).toMatchObject({
-            n: 1,
-          });
-        }
-        await createPeople(t2, { eve: 'user_eve' });
-        const eve = await t2.person('user_eve');
-        await outcome(
-          eve,
-          `CREATE privacyNotice:1 CONTENT { content: 'Mine' }`,
-        );
-        expect(
-          await rows(await t2.migrator(), `SELECT VALUE id FROM privacyNotice`),
-        ).toHaveLength(1);
+          expect(!anonymous.ok && anonymous.error).toContain(
+            'legal_published_by',
+          );
 
-        const skip = await outcome(
-          await t2.service('api_admin'),
-          `CREATE privacyNotice:2 CONTENT { content: 'Skips 1', publishedBy: user:eve }`,
-        );
-        expect(skip).toMatchObject({ ok: false });
-        expect(!skip.ok && skip.error).toContain('legal_version_number');
-
-        // Joel, 2026-11-04: each version names the admin who published it.
-        const anonymous = await outcome(
-          await t2.service('api_admin'),
-          `CREATE privacyNotice:1 CONTENT { content: 'Version one' }`,
-        );
-        expect(!anonymous.ok && anonymous.error).toContain(
-          'legal_published_by',
-        );
-
-        const before = new Date();
-        const saved = await rows<{ release_date: string; publishedBy: string }>(
-          await t2.service('api_admin'),
-          `CREATE privacyNotice:1 CONTENT { content: 'Version one', publishedBy: user:eve,
+          const before = new Date();
+          const saved = await rows<{
+            release_date: string;
+            publishedBy: string;
+          }>(
+            await t2.service('api_admin'),
+            `CREATE ${table}:1 CONTENT { content: 'Version one', publishedBy: user:eve,
              release_date: d'2001-01-01T00:00:00Z' }`,
+          );
+          expect(
+            new Date(saved[0]?.release_date ?? 0).getTime(),
+          ).toBeGreaterThanOrEqual(before.getTime() - 5000);
+          expect(saved[0]?.publishedBy).toBe('user:eve');
+          expect(await publishVersion(t2, table)).toBe(2);
+          // Version 0 is the migration's (data/0002, data/0004): no admin published it.
+          expect(
+            await rows(
+              await t2.migrator(),
+              `SELECT VALUE publishedBy FROM ${table} ORDER BY id`,
+            ),
+          ).toEqual([undefined, 'user:eve', 'user:legal_admin']);
+        } finally {
+          await t2.close();
+        }
+      },
+    );
+
+    it('nobody changes or deletes a saved version, the migrator included (REQ-CON-002, REQ-CON-062, REQ-ADM-046)', async () => {
+      for (const table of LEGAL_TABLES) {
+        for (const db of [admin, migrator]) {
+          for (const sql of [
+            `UPDATE ${table}:0 SET content = 'Changed'`,
+            `DELETE ${table}:0`,
+            `UPSERT ${table}:0 CONTENT { content: 'Changed' }`,
+          ]) {
+            await outcome(db, sql);
+          }
+        }
+        const [row] = await truth<{ content: string }>(
+          `SELECT content FROM ${table}:0`,
         );
-        expect(
-          new Date(saved[0]?.release_date ?? 0).getTime(),
-        ).toBeGreaterThanOrEqual(before.getTime() - 5000);
-        expect(saved[0]?.publishedBy).toBe('user:eve');
-        expect(await publishVersion(t2, 'privacyNotice')).toBe(2);
-        // Version 0 is the migration's (data/0002): no admin published it.
-        expect(
-          await rows(
-            await t2.migrator(),
-            `SELECT VALUE publishedBy FROM privacyNotice ORDER BY id`,
-          ),
-        ).toEqual([undefined, 'user:eve', 'user:legal_admin']);
-      } finally {
-        await t2.close();
+        expect(row?.content, table).toBeTruthy();
+        expect(row?.content, table).not.toBe('Changed');
+        const migratorTry = await outcome(
+          migrator,
+          `UPDATE ${table}:0 SET content = 'Changed'`,
+        );
+        expect(!migratorTry.ok && migratorTry.error, table).toContain(
+          'legal_version_kept',
+        );
       }
     });
 
-    it('nobody changes or deletes a saved version, the migrator included (REQ-CON-002)', async () => {
-      for (const db of [admin, migrator]) {
-        for (const sql of [
-          `UPDATE testimonyConsent:0 SET content = 'Changed'`,
-          `DELETE testimonyConsent:0`,
-          `UPSERT testimonyConsent:0 CONTENT { content: 'Changed' }`,
-        ]) {
-          await outcome(db, sql);
-        }
-      }
+    it('version 0 of the sharing principles is the five principles, with no draft mark (REQ-CON-061)', async () => {
       const [row] = await truth<{ content: string }>(
-        `SELECT content FROM testimonyConsent:0`,
+        `SELECT content FROM sharingPrinciples:0`,
       );
-      expect(row?.content).not.toBe('Changed');
-      const migratorTry = await outcome(
-        migrator,
-        `UPDATE testimonyConsent:0 SET content = 'Changed'`,
-      );
-      expect(!migratorTry.ok && migratorTry.error).toContain(
-        'legal_version_kept',
-      );
+      expect(row?.content.match(/^## .+$/gm)).toEqual([
+        '## 1. Biblical Integrity',
+        '## 2. The Purpose of Testimony',
+        '## 3. Unity in Christ',
+        '## 4. Love and Truth Together',
+        '## 5. Led by the Holy Spirit',
+      ]);
+      expect(row?.content).not.toContain('Draft');
     });
   });
 
@@ -194,33 +216,36 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(!timeAlone.ok && timeAlone.error).toContain('agreement_time');
     });
 
-    it('refuses a version that is no longer the latest (the page shows the change), and never clears one (REQ-CON-018)', async () => {
-      const cat = await t.person('user_cat');
-      expect((await agree(cat, 'testimonyConsent', 0)).length).toBe(1);
-      const next = await publishVersion(t, 'testimonyConsent', 'Version one');
-      const tooOld = await outcome(
-        await t.person('user_dan'),
-        `UPDATE $auth SET testimonyConsent = testimonyConsent:0, testimonyConsentAgreedAt = time::now()`,
-      );
-      expect(!tooOld.ok && tooOld.error).toContain('agreement_version_changed');
-      expect((await agree(cat, 'testimonyConsent', next)).length).toBe(1);
-      expect(
-        await truth(
-          `SELECT VALUE record::id(testimonyConsent) FROM ONLY user:cat`,
-        ),
-      ).toEqual([next]);
+    it.each(['testimonyConsent', 'sharingPrinciples'] as const)(
+      'refuses a %s version that is no longer the latest (the page shows the change), and never clears one (REQ-CON-018, REQ-CON-061)',
+      async (text) => {
+        const cat = await t.person('user_cat');
+        expect((await agree(cat, text, 0)).length).toBe(1);
+        const next = await publishVersion(t, text, 'Version one');
+        const tooOld = await outcome(
+          await t.person('user_dan'),
+          `UPDATE $auth SET ${text} = ${text}:0, ${text}AgreedAt = time::now()`,
+        );
+        expect(!tooOld.ok && tooOld.error).toContain(
+          'agreement_version_changed',
+        );
+        expect((await agree(cat, text, next)).length).toBe(1);
+        expect(
+          await truth(`SELECT VALUE record::id(${text}) FROM ONLY user:cat`),
+        ).toEqual([next]);
 
-      const cleared = await outcome(
-        cat,
-        `UPDATE $auth SET testimonyConsent = NONE, testimonyConsentAgreedAt = NONE`,
-      );
-      expect(!cleared.ok && cleared.error).toContain('agreement_kept');
-      const back = await outcome(
-        cat,
-        `UPDATE $auth SET testimonyConsent = testimonyConsent:0, testimonyConsentAgreedAt = time::now()`,
-      );
-      expect(!back.ok && back.error).toContain('agreement_version_changed');
-    });
+        const cleared = await outcome(
+          cat,
+          `UPDATE $auth SET ${text} = NONE, ${text}AgreedAt = NONE`,
+        );
+        expect(!cleared.ok && cleared.error).toContain('agreement_kept');
+        const back = await outcome(
+          cat,
+          `UPDATE $auth SET ${text} = ${text}:0, ${text}AgreedAt = time::now()`,
+        );
+        expect(!back.ok && back.error).toContain('agreement_version_changed');
+      },
+    );
 
     it('a person writes nothing else on their own row', async () => {
       const ann = await t.person('user_ann');
@@ -242,7 +267,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
     });
     afterAll(() => t3?.close());
 
-    it('stores no story, and no heart, before the latest terms and testimony consent (REQ-CON-017, REQ-SHR-129)', async () => {
+    it('stores no story, and no heart, before the latest terms, testimony consent and sharing principles (REQ-CON-017, REQ-CON-061, REQ-SHR-129)', async () => {
       const noTerms = await outcome(
         pat,
         `CREATE story:p1 CONTENT { submitter: $auth, slug: 'p1', title: 'T', primaryFormat: 'written', body: 'B' }`,
@@ -253,43 +278,65 @@ describe('consent, privacy and terms (plan 4e)', () => {
       await agree(pat, 'termsOfUse');
       const noTestimony = await draft(pat, 'p1').catch((e: Error) => e.message);
       expect(String(noTestimony)).toContain('testimony_consent_required');
+      await agree(pat, 'testimonyConsent');
+      const noPrinciples = await draft(pat, 'p1').catch(
+        (e: Error) => e.message,
+      );
+      expect(String(noPrinciples)).toContain('sharing_principles_required');
       expect(
         await rows(await t3.migrator(), `SELECT VALUE id FROM story`),
       ).toEqual([]);
-      await agree(pat, 'testimonyConsent');
+      await agree(pat, 'sharingPrinciples');
       expect(await draft(pat, 'p1')).toHaveLength(1);
     });
 
-    it('a newer testimony consent stops edits, uploads and submission until re-agreed; pressing Edit never (REQ-CON-017)', async () => {
-      await draft(pat, 'p2');
-      await draft(pat, 'p3');
-      await submit(pat, 'p3');
-      await publishVersion(t3, 'testimonyConsent', 'Version one');
-      const edit = await outcome(pat, `UPDATE story:p2 SET title = 'New'`);
-      expect(!edit.ok && edit.error).toContain('testimony_consent_required');
-      const [{ version }] = await rows<{ version: number }>(
-        await t3.migrator(),
-        `SELECT version FROM ONLY story:p2`,
-      ).then((r) => r as [{ version: number }]);
-      const upload = await grantUpload(await t3.service('api_user'), {
-        video: 'vid-p2',
-        story: 'p2',
-        person: 'pat',
-        version,
-      });
-      expect(!upload.ok && upload.error).toContain(
-        'testimony_consent_required',
-      );
-      const takenDown = await outcome(
-        pat,
-        `CREATE storyStatusLog CONTENT { story: story:p3, action: 'editStarted' }`,
-      );
-      expect(takenDown.ok).toBe(true);
-      await agree(pat, 'testimonyConsent');
-      expect((await outcome(pat, `UPDATE story:p2 SET title = 'New'`)).ok).toBe(
-        true,
-      );
-    });
+    it.each([
+      ['testimonyConsent', 'testimony_consent_required'],
+      ['sharingPrinciples', 'sharing_principles_required'],
+    ] as const)(
+      'a newer %s stops edits, uploads and submission until re-agreed; pressing Edit never (REQ-CON-017, REQ-CON-061)',
+      async (table, code) => {
+        const t5 = await TestDatabase.create();
+        try {
+          await createPeople(t5, { sam: 'user_sam' });
+          const sam = await t5.person('user_sam');
+          await agreeAll(sam);
+          await draft(sam, 'p2');
+          await draft(sam, 'p3');
+          await submit(sam, 'p3');
+          await publishVersion(t5, table, 'Version one');
+          const edit = await outcome(sam, `UPDATE story:p2 SET title = 'New'`);
+          expect(!edit.ok && edit.error).toContain(code);
+          const [{ version }] = await rows<{ version: number }>(
+            await t5.migrator(),
+            `SELECT version FROM ONLY story:p2`,
+          ).then((r) => r as [{ version: number }]);
+          const upload = await grantUpload(await t5.service('api_user'), {
+            video: 'vid-p2',
+            story: 'p2',
+            person: 'sam',
+            version,
+          });
+          expect(!upload.ok && upload.error).toContain(code);
+          const sent = await submit(sam, 'p2').then(
+            () => 'sent',
+            (e: Error) => e.message,
+          );
+          expect(sent).toContain(code);
+          const takenDown = await outcome(
+            sam,
+            `CREATE storyStatusLog CONTENT { story: story:p3, action: 'editStarted' }`,
+          );
+          expect(takenDown.ok).toBe(true);
+          await agree(sam, table);
+          expect(
+            (await outcome(sam, `UPDATE story:p2 SET title = 'New'`)).ok,
+          ).toBe(true);
+        } finally {
+          await t5.close();
+        }
+      },
+    );
 
     it('newer terms stop a heart until re-agreed (REQ-CON-017)', async () => {
       const t4 = await TestDatabase.create();
@@ -392,9 +439,27 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(!r.ok && r.error).toContain('testimony_consent_required');
     });
 
-    it('deleting the account is the withdrawal: the stub keeps no agreement (REQ-CON-022)', async () => {
+    it('approving never needs the sharing principles (REQ-MOD-146)', async () => {
+      await run(
+        migrator,
+        `CREATE user:no_principles CONTENT { clerkUserId: 'user_no_principles',
+           testimonyConsent: testimonyConsent:0, testimonyConsentAgreedAt: time::now() };
+         CREATE story:no_principles CONTENT { submitter: user:no_principles, slug: 'no-principles', title: 'T', primaryFormat: 'written', body: $body,
+           themeRefs: [theme:common] };
+         CREATE storyStatusLog CONTENT { story: story:no_principles, action: 'sent', actor: 'person' };`,
+        { body: 'x'.repeat(250) },
+      );
+      const r = await outcome(
+        admin,
+        `CREATE storyStatusLog CONTENT { story: story:no_principles, action: 'approved', by: user:moderator, staffEmail: 'moderator@heisreal.today' }`,
+      );
+      expect(r).toMatchObject({ ok: true });
+    });
+
+    it('deleting the account is the withdrawal: the stub keeps no agreement (REQ-CON-022, REQ-CON-061)', async () => {
       const ann = await t.person('user_ann');
       await agree(ann, 'testimonyConsent');
+      await agree(ann, 'sharingPrinciples');
       await run(apiUser, ERASE, {
         clerkUserId: 'user_ann',
         reason: 'account_deleted',

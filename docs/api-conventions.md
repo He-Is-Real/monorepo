@@ -7,11 +7,11 @@ brackets).
 
 ## Services and who calls them
 
-| Service           | Serves                                                                                                                                                         | Auth                                | In the database                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
-| `api-public-read` | Anonymous public queries: published stories, themes and the four legal texts (terms of use, testimony consent, sharing consent, privacy notice), every version | None                                | Its own login; sees only public tables     |
-| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks        | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token |
-| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e)                                                            | Clerk JWT, role Moderator or higher | Its own login                              |
+| Service           | Serves                                                                                                                                                                                                      | Auth                                | In the database                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `api-public-read` | Anonymous public queries: published stories, themes, the four legal texts (terms of use, testimony consent, sharing consent, privacy notice), the sharing principles and the Get ready texts, every version | None                                | Its own login; sees only public tables     |
+| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks                                                     | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token |
+| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e), the sharing principles and the Get ready texts                                                         | Clerk JWT, role Moderator or higher | Its own login                              |
 
 - **Anything personal goes to `api-user`; anything public goes to `api-public-read`.**
   `api-public-read` has no auth code at all.
@@ -72,8 +72,8 @@ brackets).
   log.
 - **The account bootstrap:** web's header calls `GET /v1/account` once each time a page loads
   signed in. The first call creates the person's `user` row (so staff can use `api-admin`), and
-  `termsOfUse` and `testimonyConsent` say which version the person agreed to and whether it is the
-  latest (plan 4e): not on the latest terms, the header takes them to the terms step. Its failure
+  `termsOfUse`, `testimonyConsent` and `sharingPrinciples` say which version the person agreed to and
+  whether it is the latest (plan 4e, SP1): not on the latest terms, the header takes them to the terms step. Its failure
   blocks nothing.
 - Services never call each other. Async work goes out as CloudEvents on Pub/Sub to the worker
   tier; the job payloads are in `worker.yaml`.
@@ -107,7 +107,7 @@ brackets).
   copy. Theme renames need nothing (themes are fetched by reference); deleting a theme
   removes it from every story in the same transaction (`theme_delete` event).
 - **Anonymous queries read only published stories** (and reference data: `theme`,
-  `themeCategory` and the four legal texts' versions), and ask for approved stories themselves
+  `themeCategory` and the versions of the four legal texts, the sharing principles and the Get ready texts), and ask for approved stories themselves
   too. Personal queries read the person's own rows, as the person. Moderation and the
   Admins' story view read `story` on `api-admin`.
 - `story` and `storyStatusLog` hold Art 9 data: they are on the erasure checklist.
@@ -195,18 +195,18 @@ short-lived upload credentials.
   (`apps/api-admin/src/app/staff-problem.filter.ts`). `clean-cause.ts` takes secrets out of it, and an
   unforeseen error's may, rarely, name personal data. The shared `ProblemFilter` sends none.
 
-  | Status | When                                                                                                                                           |
-  | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-  | 400    | Malformed or invalid request; missing `Idempotency-Key`                                                                                        |
-  | 401    | Missing or invalid Clerk token                                                                                                                 |
-  | 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`)                      |
-  | 404    | Not found, or not visible to the caller                                                                                                        |
-  | 409    | The resource's state doesn't allow it (not a draft, locked, in use; `agreement_version_changed`, `document_changed`)                           |
-  | 412    | `If-Match` doesn't match the current version                                                                                                   |
-  | 422    | `Idempotency-Key` reused with a different body                                                                                                 |
-  | 428    | `If-Match` missing                                                                                                                             |
-  | 5XX    | The service couldn't answer (e.g. the database is down): a bare `title` and `status`, never the cause (`ServerError`), except to staff (below) |
-  | 503    | `service_restarting`: the database is restarting (Spot). `Retry-After` and `retryAfterSeconds` say when to try again (`ServiceRestarting`)     |
+  | Status | When                                                                                                                                                     |
+  | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 400    | Malformed or invalid request; missing `Idempotency-Key`                                                                                                  |
+  | 401    | Missing or invalid Clerk token                                                                                                                           |
+  | 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`, `sharing_principles_required`) |
+  | 404    | Not found, or not visible to the caller                                                                                                                  |
+  | 409    | The resource's state doesn't allow it (not a draft, locked, in use; `agreement_version_changed`, `document_changed`)                                     |
+  | 412    | `If-Match` doesn't match the current version                                                                                                             |
+  | 422    | `Idempotency-Key` reused with a different body                                                                                                           |
+  | 428    | `If-Match` missing                                                                                                                                       |
+  | 5XX    | The service couldn't answer (e.g. the database is down): a bare `title` and `status`, never the cause (`ServerError`), except to staff (below)           |
+  | 503    | `service_restarting`: the database is restarting (Spot). `Retry-After` and `retryAfterSeconds` say when to try again (`ServiceRestarting`)               |
 
   Contracts list every status an operation can answer, `5XX` included: api-public-read's
   integration tests and web's e2e stub are checked against the contract (`@heisreal/contracts/testing`).
@@ -266,8 +266,8 @@ Joel's Q2 (2026-11-01): the database, not the routes, enforces "agree first"; ro
 consent decorators or guard.
 
 - A person agrees in their own session to the latest version of the terms of use (before using
-  their account; it includes being 18 or over) and of the testimony consent (before their first
-  story, and again before the next one when a newer version is saved). `POST
+  their account; it includes being 18 or over), and of the testimony consent and the sharing
+  principles (before their first story, and again before the next one when a newer version is saved). `POST
 /v1/account/agreements/{agreement}` with `{ version }`: the page sends the version it showed.
   The social media sharing consent is optional, per story, and travels with the submission
   (`POST /v1/stories/{id}/submit`, `{ socialMediaSharingConsent: { version } }`); it can't be
@@ -275,15 +275,15 @@ consent decorators or guard.
 - The database refuses the person's own writes until they have agreed, and its message starts
   with a code the API turns into a problem:
 
-  | The person's write                                                          | Needs                                         | Refused as                                                    |
-  | --------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------- |
-  | Create, edit or submit a story; request an upload URL (`api-user`)          | The latest terms of use and testimony consent | `403 terms_agreement_required` / `testimony_consent_required` |
-  | Heart a story, `PUT /v1/account/favourites/{storyId}`                       | The latest terms of use                       | `403 terms_agreement_required`                                |
-  | Edit a story (start editing), delete a story or a heart, delete the account | Nothing                                       |                                                               |
-  | Agree, or tick sharing, on a version that is no longer the latest           | (refused)                                     | `409 agreement_version_changed`: the page shows what changed  |
+  | The person's write                                                          | Needs                                                             | Refused as                                                                                    |
+  | --------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+  | Create, edit or submit a story; request an upload URL (`api-user`)          | The latest terms of use, testimony consent and sharing principles | `403 terms_agreement_required` / `testimony_consent_required` / `sharing_principles_required` |
+  | Heart a story, `PUT /v1/account/favourites/{storyId}`                       | The latest terms of use                                           | `403 terms_agreement_required`                                                                |
+  | Edit a story (start editing), delete a story or a heart, delete the account | Nothing                                                           |                                                                                               |
+  | Agree, or tick sharing, on a version that is no longer the latest           | (refused)                                                         | `409 agreement_version_changed`: the page shows what changed                                  |
 
 - Approving (`api-admin`) and publishing need the submitter's testimony consent, any version: an
-  older one still covers the stories it was given for.
+  older one still covers the stories it was given for. Neither needs the sharing principles.
 - Request bodies carry only the version a page showed, never a consent decision for someone else:
   only the person's own session can set their agreements, and only to the latest version, with the
   database's time. Deleting the account is the withdrawal: their agreements go with it.

@@ -10,7 +10,12 @@ import {
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
-import { accountButton, openAccountMenu, browseFilters } from './helpers';
+import {
+  accountButton,
+  openAccountMenu,
+  browseFilters,
+  tickStoryBoxes,
+} from './helpers';
 import {
   FAKE_MEDIA,
   imitate,
@@ -238,9 +243,6 @@ const step = (page: Page, name: string) =>
   expect(
     page.getByRole('heading', { level: 2, name, exact: true }),
   ).toBeFocused();
-const tick = (page: Page, words: RegExp) =>
-  page.locator('label').filter({ hasText: words }).click();
-const ART9 = /I agree to the testimony consent/;
 const TEXT =
   'I was lost for years, and I did not think anyone could reach me. '.repeat(5);
 const continueButton = (page: Page) =>
@@ -422,6 +424,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
   ],
   [
     'admin-',
+    '/admin/get-ready',
+    'Get ready texts',
+    (p) => p.locator('[data-preview]'),
+  ],
+  [
+    'admin-',
     '/admin/staff',
     'Staff',
     (p) => p.locator('[data-staff-member="joel@heisreal.today"]'),
@@ -516,7 +524,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Write my story' }).click();
       await step(page, 'Your story and your data');
       await expectAccessible(page);
-      await tick(page, ART9);
+      await tickStoryBoxes(page);
       await continueButton(page).click();
       await step(page, 'Prepare your story');
       await expectAccessible(page);
@@ -751,24 +759,28 @@ for (const scheme of ['light', 'dark'] as const) {
 
     for (const [document, seed, prefix] of [
       ['terms', {}, 'unaccepted'],
-      ['testimony', { testimony: 1 }, ''],
+      ['testimony', { testimony: 1, principles: 0 }, ''],
     ] as const) {
-      test(`signed in: agreeing to the ${document === 'terms' ? 'terms' : 'testimony consent'}, with its text opened, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
+      test(`signed in: agreeing to the ${document === 'terms' ? 'terms' : 'testimony consent and the sharing principles'}, with each text opened, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
         page,
         request,
       }) => {
         await person(page, request, seed, prefix);
         await open(page, `${WEB_SIGNED_IN_URL}/consent/${document}`, /./, (p) =>
-          p.locator('[data-agreement]'),
+          p.locator('[data-agreement]').first(),
         );
         await expect(page).toHaveURL(new RegExp(`/consent/${document}`));
         await expectAccessible(page);
-        // The text opened and, for a changed text, what changed shown.
-        await page.locator('[data-folded-text] summary').click();
-        await expect(page.locator('[data-folded-text]')).toHaveAttribute(
-          'open',
-        );
-        if (document === 'testimony') await page.getByRole('switch').click();
+        // Each text opened and, for a changed text, what changed shown.
+        const texts = page.locator('[data-agreement]');
+        await expect(texts).toHaveCount(document === 'testimony' ? 2 : 1);
+        for (const text of await texts.all()) {
+          await text.locator('[data-folded-text] summary').click();
+          await expect(text.locator('[data-folded-text]')).toHaveAttribute(
+            'open',
+          );
+          if (document === 'testimony') await text.getByRole('switch').click();
+        }
         await expectAccessible(page);
       });
     }

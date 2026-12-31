@@ -563,12 +563,18 @@ export class TestDatabase {
 
 // ---------------------------------------------------------------- fixtures
 
-/** Plan 4e's four version tables (the texts people agree to, and the privacy notice). */
+/**
+ * The seven version tables: plan 4e's four legal texts (the ones people agree to, and the privacy
+ * notice), the sharing principles and the Get ready page's two.
+ */
 export const LEGAL_TABLES = [
   'termsOfUseAgreement',
   'testimonyConsent',
   'socialMediaSharingConsent',
   'privacyNotice',
+  'sharingPrinciples',
+  'preparationGuidelines',
+  'guidingQuestions',
 ] as const;
 export type LegalTable = (typeof LEGAL_TABLES)[number];
 
@@ -632,15 +638,15 @@ export async function publishVersion(
 
 /**
  * The person agrees, in their own session, to the latest version of the terms of use
- * ('termsOfUse') or the testimony consent ('testimonyConsent'), as api-user's agree command does.
+ * ('termsOfUse'), the testimony consent ('testimonyConsent') or the sharing principles
+ * ('sharingPrinciples'), as api-user's agree command does.
  */
 export function agree(
   person: SurrealQueryable,
-  pointer: 'termsOfUse' | 'testimonyConsent',
+  pointer: 'termsOfUse' | 'testimonyConsent' | 'sharingPrinciples',
   version?: number,
 ): Promise<Row[]> {
-  const table =
-    pointer === 'termsOfUse' ? 'termsOfUseAgreement' : 'testimonyConsent';
+  const table = pointer === 'termsOfUse' ? 'termsOfUseAgreement' : pointer;
   return rows(
     person,
     `LET $v = IF $version = NONE { fn::legal::latest($table) } ELSE { type::record($table, $version) };
@@ -649,9 +655,13 @@ export function agree(
   );
 }
 
-/** The person agrees to the latest terms of use and testimony consent (most suites' setup). */
+/** The person agrees to the latest terms, testimony consent and sharing principles (most suites' setup). */
 export async function agreeAll(person: SurrealQueryable): Promise<void> {
-  for (const pointer of ['termsOfUse', 'testimonyConsent'] as const) {
+  for (const pointer of [
+    'termsOfUse',
+    'testimonyConsent',
+    'sharingPrinciples',
+  ] as const) {
     const r = await agree(person, pointer);
     if (r.length !== 1) throw new Error(`${pointer}: not agreed`);
   }
