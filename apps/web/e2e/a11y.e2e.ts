@@ -412,8 +412,8 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
   ],
   [
     'moderator-ai-check-',
-    '/moderation/mod_video',
-    'The night I stopped running',
+    '/moderation/mod_wait_06',
+    'Waiting story 6',
     (p) => p.locator('[data-ai-area]'),
   ],
   [
@@ -824,6 +824,40 @@ for (const scheme of ['light', 'dark'] as const) {
         await expectAccessible(page);
       });
     }
+
+    test('the AI check’s runs keep their ratings readable while pointed at (REQ-LOOK-051)', async ({
+      page,
+    }, info) => {
+      test.skip(
+        info.project.name.startsWith('phone'),
+        'no pointer that hovers',
+      );
+      await page.addInitScript(
+        (s) => window.localStorage.setItem('e2e-session', s),
+        `moderator-ai-check-${randomUUID().slice(0, 8)}`,
+      );
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/moderation/mod_video`,
+        'The night I stopped running',
+        (p) => p.locator('[data-ai-area]'),
+      );
+      await page.getByText('See all 3 runs').click();
+      const runs = page.locator('[data-ai-runs] label');
+      for (const [i, tone] of ['danger', 'warning', 'success'].entries()) {
+        const row = runs.nth(i);
+        const resting = await row.evaluate(
+          (el) => getComputedStyle(el).backgroundColor,
+        );
+        await expect(row.locator('[data-slot=status-badge]')).toHaveAttribute(
+          'data-tone',
+          tone,
+        );
+        await row.hover();
+        await expect(row).not.toHaveCSS('background-color', resting);
+        await expectAccessible(page);
+      }
+    });
 
     test('the site’s error page, for a failure on the server and a crash in the browser, meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,

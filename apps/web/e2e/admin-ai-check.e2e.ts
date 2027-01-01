@@ -275,7 +275,7 @@ test.describe('/admin/ai-check', () => {
     await expect(finder(page)).toHaveValue('A habit that became a faith');
   });
 
-  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-013)', async ({
+  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-025)', async ({
     page,
   }) => {
     await open(page, 'moderator-ai', LIVE);
@@ -553,7 +553,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('while the AI check is off, the page says so (REQ-AIC-011)', async ({
+  test('while the AI check is off, the page says so (REQ-AIC-023)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-off', LIVE);

@@ -185,7 +185,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   until opened. `items` of `{ id, title, content }`; `idPrefix` starts the ids. For one "show
   more", use `Disclosure`.
 - `PopoverPanel`: the panel of a pop-up menu (Radix Popover content, in a portal). Inside a
-  `Popover.Root`; pass padding only.
+  `Popover.Root`; pass padding only. Taller than the space, it scrolls. `container` draws it in
+  that element, so Tab reaches it from what opened it (the AI check's guidance).
 - `Button` and `buttonVariants`: the site's buttons (Joel, 20 November 2026): 44 px tall
   by default, semibold words, 8 px corners and the site's keyboard focus (the 2 px outline with a
   gap) on every kind. `variant`: `default`, `danger` (can't be undone: delete, reject), `caution`

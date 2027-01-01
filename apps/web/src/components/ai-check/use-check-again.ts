@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { emptyAnswer } from '@/components/admin/staff-problem';
 import { moderationProblem } from '@/components/moderation/moderation-api';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -13,7 +13,9 @@ const GIVE_UP_MS = 10 * 60_000;
 /**
  * "Check again with AI": one press asks for one rating and waits for it, so the button can't start
  * two. While a rating is on its way (asked for here, or the story is queued), it looks every few
- * seconds, for 10 minutes at most.
+ * seconds, for 10 minutes at most, however slow the reads are. While the page is hidden it runs no
+ * timer. `shown`: the check as the card shows it, where a story still queued after the 10 minutes has
+ * no rating that could be made, until the server says anything newer.
  */
 export function useCheckAgain(
   id: string,
@@ -27,32 +29,65 @@ export function useCheckAgain(
   );
   const [problem, setProblem] = useState<ReactNode>(null);
   const [gaveUp, setGaveUp] = useState(false);
+  /** The server's answer that was still "queued" when the 10 minutes ended. */
+  const [lost, setLost] = useState<StoryAiCheck>();
+  const latest = useRef(check);
+  useEffect(() => {
+    latest.current = check;
+  }, [check]);
+  /** This card's own look that has no answer yet. */
+  const pending = useRef<Promise<void> | null>(null);
+  const queued = check?.state === 'queued';
+  const overdue = queued && lost === check;
   const arrived =
     asked && asked !== 'sending'
       ? check?.runs.find((r) => r.id === asked.ratingId)
       : undefined;
   const waiting = !!asked && !arrived && !gaveUp;
-  const expecting =
-    (waiting && asked !== 'sending') || (check?.state === 'queued' && !gaveUp);
+  const expecting = (waiting && asked !== 'sending') || (queued && !overdue);
 
   useEffect(() => {
     if (!expecting) return;
     const until = Date.now() + GIVE_UP_MS;
-    let timer: ReturnType<typeof setTimeout>;
+    let looking: ReturnType<typeof setTimeout> | undefined;
+    let ending: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
-    // The next look waits for this one's answer, so a slow connection never piles them up.
+    const pause = () => {
+      clearTimeout(looking);
+      clearTimeout(ending);
+    };
+    // The next look waits for the last one's answer, also when the page was hidden or the wait began
+    // again meanwhile, so a slow connection never piles them up.
     const next = () => {
-      timer = setTimeout(() => {
-        if (Date.now() >= until) return setGaveUp(true);
-        void look().then(() => {
-          if (!stopped) next();
+      clearTimeout(looking);
+      if (stopped || document.visibilityState !== 'visible') return;
+      if (pending.current) {
+        void pending.current.then(next);
+        return;
+      }
+      looking = setTimeout(() => {
+        pending.current = look().finally(() => {
+          pending.current = null;
         });
+        next();
       }, LOOK_MS);
     };
-    next();
+    // Back in view, the page itself reads the story at once; the 10 minutes went on meanwhile.
+    const run = () => {
+      pause();
+      if (document.visibilityState !== 'visible') return;
+      ending = setTimeout(() => {
+        setGaveUp(true);
+        setLost(latest.current);
+      }, until - Date.now());
+      next();
+    };
+    run();
+    document.addEventListener('visibilitychange', run);
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      pause();
+      document.removeEventListener('visibilitychange', run);
     };
   }, [expecting, look]);
 
@@ -80,7 +115,9 @@ export function useCheckAgain(
   }
 
   const news = newsOf(waiting, !!asked && gaveUp, arrived);
-  return { waiting, problem, news, ask: () => void ask() };
+  const shown: StoryAiCheck | undefined =
+    check && overdue ? { ...check, state: 'failed' } : check;
+  return { shown, waiting, problem, news, ask: () => void ask() };
 }
 
 /** What the card says of the rating asked for on this page. */
