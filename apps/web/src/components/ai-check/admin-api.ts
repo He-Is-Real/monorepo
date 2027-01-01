@@ -97,7 +97,7 @@ export async function ask<T>(
   client: ApiUser,
   path: string,
   body?: unknown,
-  options?: Pick<CommandOptions, 'keepalive'>,
+  options?: Pick<CommandOptions, 'keepalive' | 'signal'>,
 ): Promise<T> {
   const { data, reference } = await client.command<T>(path, {
     method: 'POST',
