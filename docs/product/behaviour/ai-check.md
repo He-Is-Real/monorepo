@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-051
+Next id: REQ-AIC-052
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -59,3 +59,4 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-048** A finished test shows how many stories are as expected and how many are not, each kind of miss, and each working story's expected range, rating and areas, listed as not as expected, changed since a chosen earlier version, or all. [AITS-13]
 - **REQ-AIC-049** The final check shows only counts on the AI check page, and says why. [AITS-8]
 - **REQ-AIC-050** On the AI check page a Moderator sees the test results of the version in use, and no button to start a test. [AITS-13]
+- **REQ-AIC-051** While test stories are not sent to the AI, an Admin cannot start a test or a final check, and the AI check page says the check is off. Earlier results still show. [AICB-1]

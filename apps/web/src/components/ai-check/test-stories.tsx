@@ -41,6 +41,7 @@ function Section({
   next,
   draft,
   versions,
+  sent,
   onTest,
 }: {
   client: ApiUser;
@@ -52,6 +53,8 @@ function Section({
   draft: boolean;
   /** Every saved version, once read. */
   versions: unknown;
+  /** Whether test stories are sent to the AI now; undefined until it is known. */
+  sent: boolean | undefined;
   /** Null for a Moderator. */
   onTest: ((set: TestSet) => void) | null;
 }) {
@@ -67,6 +70,7 @@ function Section({
           held={results.finalCheck?.run.total ?? HELD_BACK}
           what={draft ? 'the draft' : `version ${tested.version}`}
           busy={progress !== null}
+          sent={sent}
           onTest={onTest}
         />
       )}
@@ -132,6 +136,7 @@ function Intro({
   held,
   what,
   busy,
+  sent,
   onTest,
 }: {
   working: number;
@@ -139,6 +144,7 @@ function Intro({
   /** What a press tests: "the draft", "version 4". */
   what: string;
   busy: boolean;
+  sent: boolean | undefined;
   onTest: ((set: TestSet) => void) | null;
 }) {
   return (
@@ -153,7 +159,7 @@ function Intro({
           <Button
             type="button"
             wrap
-            disabled={busy}
+            disabled={busy || !sent}
             onClick={() => onTest('working')}
             className="w-full sm:w-auto"
           >
@@ -163,12 +169,22 @@ function Intro({
             type="button"
             variant="outline"
             wrap
-            disabled={busy}
+            disabled={busy || !sent}
             onClick={() => onTest('heldBack')}
             className="w-full sm:w-auto"
           >
             Final check on {held}
           </Button>
+          {sent === false && (
+            <Text
+              size="small"
+              tone="quiet"
+              className="w-full"
+              data-tests-off=""
+            >
+              The AI check is off.
+            </Text>
+          )}
         </div>
       )}
     </>
