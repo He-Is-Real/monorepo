@@ -175,8 +175,8 @@ test('gcp defaults to tf-deployer locally', () => {
   assert.match(result.stderr, new RegExp(`tf.sh: gcp as ${deployer}`));
 });
 
-test('images, cluster, stripe and axiom default to tf-deployer locally', () => {
-  for (const root of ['images', 'cluster', 'stripe', 'axiom']) {
+test('images, cluster, stripe, axiom and openrouter default to tf-deployer locally', () => {
+  for (const root of ['images', 'cluster', 'stripe', 'axiom', 'openrouter']) {
     const call = tofuCall(run([root, 'plan']));
     assert.equal(
       call.argv[0],
@@ -338,6 +338,18 @@ test('bunny refuses state pull and json', () => {
     'plan',
     '-out=x',
   ]);
+});
+
+test("openrouter refuses what would print the AI check's key", () => {
+  for (const args of [
+    ['state', 'pull'],
+    ['show', '-json', 'x'],
+    ['output', '-json'],
+  ]) {
+    const result = run(['openrouter', ...args]);
+    assert.equal(result.status, 1, args.join(' '));
+    assert.match(result.stderr, /tf\.sh openrouter plan-summary/);
+  }
 });
 
 test('other roots may use show -json', () => {
@@ -710,6 +722,7 @@ for (const [target, secret] of [
   ['stripe-mask', 'stripe-api-key'],
   ['axiom-mask', 'axiom-terraform-token'],
   ['cloudflare-mask', 'cloudflare-api-token'],
+  ['openrouter-mask', 'openrouter-management-key'],
 ]) {
   test(`${target} refused outside CI`, () => {
     const result = run([target]);

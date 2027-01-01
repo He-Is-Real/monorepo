@@ -10,14 +10,15 @@
 #   tools/scripts/tf.sh stripe-mask                 CI only: ::add-mask:: the Stripe API key
 #   tools/scripts/tf.sh axiom-mask                  CI only: ::add-mask:: the Axiom API token
 #   tools/scripts/tf.sh cloudflare-mask             CI only: ::add-mask:: the Cloudflare API token
+#   tools/scripts/tf.sh openrouter-mask             CI only: ::add-mask:: the OpenRouter management key
 #
-# Roots: bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|org.
+# Roots: bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|openrouter|org.
 #
 # Identity (TF_SH_IDENTITY: unset, `self`, or a service-account email):
 #   - an explicit TF_SH_IDENTITY wins (bootstrap and org accept only `self`);
 #   - otherwise, in GitHub Actions, the job's ambient credentials;
-#   - otherwise the root's CI identity: gcp, images, cluster, stripe, axiom, cloudflare as tf-deployer; bunny as
-#     tf-bunny; bootstrap and org always with your own credentials.
+#   - otherwise the root's CI identity: gcp, images, cluster, stripe, axiom, cloudflare, openrouter as
+#     tf-deployer; bunny as tf-bunny; bootstrap and org always with your own credentials.
 # Impersonation needs `gcloud auth login --update-adc` and Token Creator on the account.
 #
 # Every `plan` (bunny's too) is checked by tf-location-check.sh, the interim UK guard, for the
@@ -27,14 +28,14 @@
 #
 # Refuses debug logs (TF_LOG*, RUNNER_DEBUG=1): they can print secrets into public CI logs.
 # Always unsets TF_ENCRYPTION, which would replace the encryption config in code.
-# For bunny, refuses `state pull`, `show -json` and `output -json`: use plan-summary.
+# For bunny and openrouter, refuses `state pull`, `show -json` and `output -json`: use plan-summary.
 #
 # Exit codes: 64 usage, 1 refusal, otherwise tofu's.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 project=heisreal-dev
-roots='bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|org'
+roots='bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|openrouter|org'
 deployer="tf-deployer@${project}.iam.gserviceaccount.com"
 tf_bunny="tf-bunny@${project}.iam.gserviceaccount.com"
 
@@ -57,14 +58,15 @@ case "$1" in -h | --help) usage ;; esac
 target="$1"
 shift
 case "$target" in
-bootstrap | gcp | images | cluster | bunny | stripe | axiom | cloudflare | org) root="$target" ;;
+bootstrap | gcp | images | cluster | bunny | stripe | axiom | cloudflare | openrouter | org) root="$target" ;;
 bunny-cli | bunny-mask) root=bunny ;;
 stripe-mask) root=stripe ;;
 axiom-mask) root=axiom ;;
 cloudflare-mask) root=cloudflare ;;
-*) usage_error "unknown root '$target' (expected $roots, bunny-cli, bunny-mask, stripe-mask, axiom-mask or cloudflare-mask)" ;;
+openrouter-mask) root=openrouter ;;
+*) usage_error "unknown root '$target' (expected $roots, bunny-cli, bunny-mask, stripe-mask, axiom-mask, cloudflare-mask or openrouter-mask)" ;;
 esac
-case "$target" in stripe-mask | axiom-mask | cloudflare-mask) ;; *) [ $# -ge 1 ] || usage ;; esac
+case "$target" in stripe-mask | axiom-mask | cloudflare-mask | openrouter-mask) ;; *) [ $# -ge 1 ] || usage ;; esac
 
 # Debug logs: provider logs include API responses, Bunny keys and Secret Manager payloads.
 for var in TF_LOG TF_LOG_CORE TF_LOG_PROVIDER TF_LOG_PATH; do
@@ -125,8 +127,8 @@ if [ "$target" = bunny-cli ]; then
   BUNNYNET_API_KEY="$key" exec bunny "$@"
 fi
 
-if [ "$target" = stripe-mask ] || [ "$target" = axiom-mask ] || [ "$target" = cloudflare-mask ]; then
-  # The stripe, axiom and cloudflare roots read their key themselves (ephemeral); this only hides
+case "$target" in stripe-mask | axiom-mask | cloudflare-mask | openrouter-mask)
+  # The stripe, axiom, cloudflare and openrouter roots read their key themselves (ephemeral); this only hides
   # it from the rest of the job's log, should an error ever quote it. Prints nothing but
   # ::add-mask:: lines.
   [ "${GITHUB_ACTIONS:-}" = true ] || die "$target runs only in GitHub Actions"
@@ -135,6 +137,7 @@ if [ "$target" = stripe-mask ] || [ "$target" = axiom-mask ] || [ "$target" = cl
   stripe-mask) secret=stripe-api-key ;;
   axiom-mask) secret=axiom-terraform-token ;;
   cloudflare-mask) secret=cloudflare-api-token ;;
+  openrouter-mask) secret=openrouter-management-key ;;
   esac
   key="$(gcloud_as secrets versions access latest --secret="$secret" 2> /dev/null)" || {
     echo "$target: failed" >&2
@@ -147,7 +150,8 @@ if [ "$target" = stripe-mask ] || [ "$target" = axiom-mask ] || [ "$target" = cl
     [ -z "$trimmed" ] || [ "$trimmed" = "$line" ] || printf '::add-mask::%s\n' "$trimmed"
   done <<< "$key"
   exit 0
-fi
+  ;;
+esac
 
 # The organisation's settings belong to no environment (live/org); its location check blocks.
 if [ "$root" = org ]; then
@@ -326,9 +330,11 @@ if [ "$1" = plan ]; then
   exit "$status"
 fi
 
-if [ "$root" = bunny ]; then
-  # These print the Bunny keys from state in clear text.
-  refuse() { die "bunny: '$*' prints the Bunny keys; use 'tf.sh bunny plan-summary <plan>'"; }
+if [ "$root" = bunny ] || [ "$root" = openrouter ]; then
+  # These print the keys from state in clear text.
+  keys='the Bunny keys'
+  [ "$root" = bunny ] || keys="the AI check's key"
+  refuse() { die "$root: '$*' prints $keys; use 'tf.sh $root plan-summary <plan>'"; }
   case "$1" in
   state) [ "${2:-}" != pull ] || refuse "$@" ;;
   show | output)
