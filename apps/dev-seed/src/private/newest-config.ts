@@ -1,5 +1,4 @@
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { SurrealQueryable } from 'surrealdb';
 import { RefusedError } from '../app/config';
 import {
@@ -7,6 +6,7 @@ import {
   checkAiConfig,
   PRIVATE_FILES,
 } from '../app/private/files';
+import { privateFile } from './folder';
 
 /** The saved configuration with the highest version; a tested draft has none. */
 const NEWEST_SQL = /* surql */ `
@@ -31,7 +31,7 @@ export async function saveNewestConfig(
   const { version, systemPrompt, areas, model, principles } = newest;
   const config = checkAiConfig({ systemPrompt, areas, model, principles });
   writeFileSync(
-    join(dir, PRIVATE_FILES.aiConfig),
+    privateFile(dir, PRIVATE_FILES.aiConfig),
     `${JSON.stringify(config, null, 2)}\n`,
   );
   return version;

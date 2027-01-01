@@ -522,8 +522,8 @@ updates or deletes a row; a system user may (dev-seed's reset wipes and loads al
 - **`storyRating`**: one row per rating or failed attempt: `story` (a `story` or a `ratingTestStory`),
   `file` (the transcript's `storyFile`), `config`, `main` and `areaScores` (area key to score; whole
   numbers 0 to 100), `error`, `at` (the database's time), `tookMs`. Only workflow creates; only api-admin
-  reads, so workflow's create answers empty. A story's rating needs the story and its person live and bumps their fence
-  (`storyRating_fence`); the story's delete takes it (`story_erasure_cascade`), whoever deletes it.
+  reads, so workflow's create answers empty. A rating needs its story or test story to exist, and a story's
+  needs its person live and bumps their fence (`storyRating_fence`); the story's delete takes it (`story_erasure_cascade`), whoever deletes it.
 - **`ratingTestStory`**: `title`, `body`, `primaryFormat`, `themeRefs` and `transcript` with `story`'s and
   `storyFile`'s types and limits; `expected` `{ min, max }`, refused unless both are whole numbers 0 to
   100 and `min` is not above `max`; `expectedNote` (not blank); `heldBack`. api-admin and workflow read;

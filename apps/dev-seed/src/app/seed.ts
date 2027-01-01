@@ -1,5 +1,6 @@
 import { isPublished, STORY_STATUS } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
+import { RefusedError } from './config';
 import type { SeedVars } from './plan';
 import { TEST_STAFF_SUFFIX } from './staff';
 
@@ -207,6 +208,13 @@ FOR $s IN $stories {
 COMMIT TRANSACTION;
 `;
 
+const REHEARSED = 'dev-seed: rehearsed';
+/** The whole reset, undone at its end: an error before that end is one the reset would meet. */
+const REHEARSAL_SQL = RESET_SQL.replace(
+  'COMMIT TRANSACTION;',
+  `THROW '${REHEARSED}';\nCANCEL TRANSACTION;`,
+);
+
 /** What the database holds after a reset: counted, not assumed. */
 export const SUMMARY_SQL = /* surql */ `
 SELECT status, count() AS stories FROM
@@ -267,6 +275,25 @@ async function runQuery(
     throw new Error(withoutValues(cause ?? errors[0]));
   }
   return responses.map((r) => (r.success ? r.result : undefined));
+}
+
+/**
+ * Refuses what the database would refuse in a reset, and changes nothing: the private files must
+ * fit this database too (the Sharing Principles version they name, for one).
+ */
+export async function rehearse(
+  db: SurrealQueryable,
+  vars: SeedVars,
+): Promise<void> {
+  const message = await runQuery(
+    db,
+    REHEARSAL_SQL,
+    vars as unknown as Record<string, unknown>,
+  ).then(
+    () => 'the rehearsal had no end',
+    (err: Error) => err.message,
+  );
+  if (!message.includes(REHEARSED)) throw new RefusedError(message);
 }
 
 /** Resets the database to the dataset, then counts what's there. */

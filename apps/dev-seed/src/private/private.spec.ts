@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 import type { Bucket } from '@google-cloud/storage';
 import { NONSENSE_WORDS, nonsenseFiles } from '../../testing/nonsense';
 import { RefusedError } from '../app/config';
-import { privateFolder } from './folder';
+import { privateFile, privateFolder } from './folder';
 import { uploadPrivateFiles } from './upload';
 
 describe('the commands for the private files', () => {
@@ -21,7 +22,7 @@ describe('the commands for the private files', () => {
   afterEach(() => rmSync(dir, { recursive: true }));
 
   describe('upload-private', () => {
-    const upload = async (files: Record<string, string>) => {
+    const upload = async (files: Record<string, string>, failure?: Error) => {
       for (const [name, text] of Object.entries(files))
         writeFileSync(join(dir, name), text);
       const stored: Record<string, string> = {};
@@ -29,7 +30,10 @@ describe('the commands for the private files', () => {
       const bucket = {
         name: 'a-bucket',
         file: (name: string) => ({
-          save: async (text: string) => void (stored[name] = text),
+          save: async (text: string) => {
+            if (failure) throw failure;
+            stored[name] = text;
+          },
         }),
       } as unknown as Bucket;
       const error = await uploadPrivateFiles(dir, bucket).then(
@@ -65,6 +69,20 @@ describe('the commands for the private files', () => {
       expect(wrong.error).toBeInstanceOf(RefusedError);
       expect(wrong.stored).toEqual({});
     });
+
+    it('says which file could not be written and the error’s code, never the error’s own words', async () => {
+      const failing = async (code: unknown) =>
+        (
+          await upload(
+            nonsenseFiles(),
+            Object.assign(new Error('Quux plover'), { code }),
+          )
+        ).error?.message;
+      expect(await failing(403)).toBe(
+        "couldn't write gs://a-bucket/test-stories.json (403)",
+      );
+      expect(await failing('Quux plover')).toContain('(no error code)');
+    });
   });
 
   describe('--dir', () => {
@@ -75,15 +93,55 @@ describe('the commands for the private files', () => {
     it('is refused inside this repository, through a link or in another checkout too', () => {
       const link = join(dir, 'link');
       symlinkSync(__dirname, link);
-      const checkout = join(dir, 'checkout');
-      mkdirSync(join(checkout, 'apps/dev-seed/src/private'), {
-        recursive: true,
-      });
-      writeFileSync(join(checkout, 'apps/dev-seed/src/private/folder.ts'), '');
-      for (const inside of [__dirname, link, checkout, join(checkout, 'apps')])
+      for (const inside of [__dirname, link])
         expect(() => privateFolder(['--dir', inside]), inside).toThrow(
           /inside this repository/,
         );
+    });
+
+    /** An empty Git repository with this remote, and a folder inside it: no branch's files help. */
+    const checkout = (name: string, remote: string) => {
+      const folder = join(dir, name, 'notes');
+      mkdirSync(folder, { recursive: true });
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-C', join(dir, name), ...args]);
+      git('init', '--quiet');
+      git('remote', 'add', 'origin', remote);
+      return folder;
+    };
+
+    it('is refused in any checkout of this repository, whatever its branch holds, and not in another', () => {
+      for (const [i, remote] of [
+        'https://github.com/He-Is-Real/monorepo.git',
+        'https://github.com/he-is-real/monorepo',
+        'git@github.com:He-Is-Real/monorepo.git',
+        'https://github.com/someone/monorepo.git',
+        '/home/someone/monorepo',
+      ].entries())
+        expect(
+          () => privateFolder(['--dir', checkout(`ours-${i}`, remote)]),
+          remote,
+        ).toThrow(/inside this repository/);
+      const other = checkout(
+        'other',
+        'https://github.com/He-Is-Real/project.git',
+      );
+      expect(privateFolder(['--dir', other])).toContain('other');
+    });
+
+    it('may not hold a link that leads a file into this repository, or nowhere', () => {
+      const ours = checkout('ours', 'https://github.com/He-Is-Real/monorepo');
+      expect(privateFile(dir, 'ai-config.json')).toBe(
+        join(dir, 'ai-config.json'),
+      );
+      symlinkSync(join(ours, 'ai-config.json'), join(dir, 'ai-config.json'));
+      expect(() => privateFile(dir, 'ai-config.json')).toThrow(
+        /link to nothing/,
+      );
+      writeFileSync(join(ours, 'ai-config.json'), '{}');
+      expect(() => privateFile(dir, 'ai-config.json')).toThrow(
+        /inside this repository/,
+      );
     });
 
     it('is refused when it is missing or not a folder', () => {

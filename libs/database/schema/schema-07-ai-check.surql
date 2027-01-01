@@ -49,14 +49,15 @@ DEFINE FIELD OVERWRITE tookMs     ON storyRating TYPE int;
 DEFINE FUNCTION OVERWRITE fn::rating::score($v: any) {
   RETURN type::is_int($v) AND $v >= 0 AND $v <= 100;
 };
--- A story's rating links its person: none for an erased person or a story that is gone, and one racing
--- an erasure or a delete loses at commit, so no rating outlives its story. A test story has no person.
+-- No rating of a story or a test story that is gone. A story's rating also links its person: none for an
+-- erased one, and one racing an erasure or a delete loses at commit. A test story has no person.
 DEFINE EVENT OVERWRITE storyRating_fence ON storyRating
-  WHEN $event != 'DELETE' AND type::is_record($after.story, 'story')
+  WHEN $event != 'DELETE'
   THEN {
-    LET $submitter = (SELECT VALUE submitter FROM ONLY $after.story);
-    IF $submitter = NONE { THROW 'a rating needs an existing story' };
-    fn::person::live($submitter);
+    IF !record::exists($after.story) { THROW 'a rating needs an existing story' };
+    IF type::is_record($after.story, 'story') {
+      fn::person::live((SELECT VALUE submitter FROM ONLY $after.story));
+    };
   };
 
 -- ---------------------------------------------------------------- ratingTestStory

@@ -9,6 +9,9 @@ import {
 import type { Surreal } from 'surrealdb';
 import { DATASET } from '../src/app/dataset';
 import { buildVars, fakeUploads } from '../src/app/plan';
+import type { PrivateFiles } from '../src/app/private/files';
+import { RefusedError } from '../src/app/config';
+import { resetEverything } from '../src/app/reset-dev';
 import { reset } from '../src/app/seed';
 import { saveNewestConfig } from '../src/private/newest-config';
 import { devDatabase } from '../testing';
@@ -112,6 +115,53 @@ describe('the AI check’s private files (REQ-DEVS-007)', () => {
     expect(await refused((s) => (s.aiConfig.principles = 7))).toContain(
       'ai-config.json: principles',
     );
+  });
+
+  it('are refused before Clerk or Bunny is touched when only the database can tell one is wrong', async () => {
+    const before = await held();
+    const touched: string[] = [];
+    vi.stubGlobal('fetch', async (url: unknown) => {
+      touched.push(String(url));
+      throw new Error('no network');
+    });
+    try {
+      const resetWith = (change: (files: PrivateFiles) => void) => {
+        const files = nonsense();
+        change(files);
+        return resetEverything(
+          seeder,
+          { name: 'zone', host: 'bunny.example', region: 'de', password: 'x' },
+          DATASET.stories,
+          fakeUploads(),
+          (staff) => buildVars(DATASET, fakeUploads(), files, { staff }),
+          async () => {
+            touched.push('Clerk');
+            return [];
+          },
+        ).then(
+          () => undefined,
+          (err: unknown) => err as Error,
+        );
+      };
+      const version = await resetWith((f) => (f.aiConfig.principles = 7));
+      expect(version).toBeInstanceOf(RefusedError);
+      expect(version?.message).toContain('ai-config.json: principles');
+      const title = await resetWith(
+        (f) => (f.testStories[0].title = 'Zxq '.repeat(40)),
+      );
+      expect(title).toBeInstanceOf(RefusedError);
+      expect(title?.message).not.toMatch(NONSENSE_WORDS);
+      expect(touched).toEqual([]);
+
+      // Good files get past the rehearsal, to Clerk and then Bunny.
+      const unreachable = await resetWith(() => undefined);
+      expect(unreachable).not.toBeInstanceOf(RefusedError);
+      expect(touched[0]).toBe('Clerk');
+      expect(touched[1]).toContain('bunny.example');
+      expect(await held()).toEqual(before);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('get dev’s newest saved configuration back from save-config, never a draft, and the next reset loads it', async () => {

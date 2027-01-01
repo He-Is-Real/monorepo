@@ -8,8 +8,9 @@ refuses unless its settings say dev, and the reset itself refuses unless the dat
 
 ## What it does
 
-First it reads the two private files and checks them with the dataset: with one missing or wrong, it
-refuses (exit 2) and nothing changes. Then it makes sure dev's two staff test accounts exist in Clerk (`src/app/staff.ts`, "Signing in as
+First it reads the two private files, checks them with the dataset, and has the database rehearse the whole
+reset in a transaction that is always undone. With a file missing, or anything wrong, it refuses (exit 2)
+and nothing changes. Then it makes sure dev's two staff test accounts exist in Clerk (`src/app/staff.ts`, "Signing in as
 staff" below). Then it puts the dummy stories'
 pictures in place, and checks them again at the end ("The stories' pictures" below). In between, one transaction, all or nothing (`src/app/seed.ts`):
 
@@ -90,7 +91,8 @@ It replaces `ai-config.json` there with the highest version on dev, never a test
 private repository and upload it. It reads dev's database through kubectl, so it also needs the dev cluster's context
 (`infra/terraform/README.md`, "Looking at the cluster").
 
-Both commands refuse a folder inside a checkout of this repository, and print no content. An error or log
+Both commands refuse a folder, or a link to a file, inside a checkout of this repository (told by its Git
+remote's name), and print no content. An error or log
 line names the file, a story's id, the field and the rule, never a value: keep new errors that way.
 
 ## Media (uploaded once)

@@ -337,5 +337,22 @@ describe('the AI check’s tables', () => {
         error: expect.stringContaining('a rating needs an existing story'),
       });
     });
+
+    it('and so is one of a test story that a reset has removed', async () => {
+      const rate = `CREATE storyRating CONTENT {
+        story: ratingTestStory:old, config: ratingConfig:one, main: 40, tookMs: 5 }`;
+      await run(migrator, CREATE_TEST_STORY, { id: 'old', row: TEST_STORY });
+      expect(await outcome(workflow, rate)).toMatchObject({ ok: true });
+      await run(
+        migrator,
+        'DELETE storyRating WHERE story = ratingTestStory:old',
+      );
+      await run(migrator, 'DELETE ratingTestStory:old');
+      expect(await outcome(workflow, rate)).toEqual({
+        ok: false,
+        error: expect.stringContaining('a rating needs an existing story'),
+      });
+      expect(await ratings('ratingTestStory:old')).toEqual([]);
+    });
   });
 });

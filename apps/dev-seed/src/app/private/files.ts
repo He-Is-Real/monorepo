@@ -90,6 +90,15 @@ function parse(
   return { value, problems: check(value).map((p) => `${name}: ${p}`) };
 }
 
+/**
+ * What is safe to print of a Cloud Storage error: its code (`404`, `ECONNRESET`), when it looks like one.
+ * The SDK's message may quote the request, which holds a file's text.
+ */
+export function storageErrorCode(err: unknown): string {
+  const code = String((err as { code?: unknown } | null)?.code);
+  return /^(\d{3}|[A-Z][A-Z_]{1,40})$/.test(code) ? code : 'no error code';
+}
+
 /** Reads and checks both files in the bucket. Refuses when one is missing or has a problem. */
 export async function loadPrivateFiles(
   bucket: string,
@@ -100,9 +109,8 @@ export async function loadPrivateFiles(
       const [bytes] = await storage.bucket(bucket).file(name).download();
       return bytes.toString('utf8');
     } catch (err) {
-      const { name: kind, code } = err as Error & { code?: unknown };
       throw new RefusedError(
-        `couldn't read gs://${bucket}/${name} (${kind} ${code ?? 'without a code'})`,
+        `couldn't read gs://${bucket}/${name} (${storageErrorCode(err)})`,
       );
     }
   };
