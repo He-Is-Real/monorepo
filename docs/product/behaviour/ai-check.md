@@ -4,6 +4,18 @@ Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
 Next id: REQ-AIC-105
 
+## Contents
+
+- The configuration
+- The test stories
+- The AI Test Dataset
+- Whether it is on
+- How a rating is made
+- What Moderators see
+- The moderators' pages
+- The AI check page
+- The AI Test Dataset page
+
 The AI check rates a story before it is reviewed. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
 ## The configuration
