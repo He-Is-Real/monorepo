@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| AIC-4 | 2027-01-01 | The Download my data file says it leaves out the AI check's numbers | REQ-PRO-035 | in force | ai-check-terms.html |
 | HLT-1 | 2027-01-01 | When enlarged text would split the header's top row onto two lines, everyone gets the phone header | REQ-LOOK-039 | in force | header-enlarged-text.html (Joel: "HLT-1 actually stick to mobile view specifically where the top row becomes two lines the the site name and share your story section") |
 | J-2027-01-01b | 2027-01-01 | In the two-row header "Admin" is centred together with the other links, and the account is right-aligned | REQ-LOOK-053 | in force | chat (Joel: "when the admin button loads in it becomes off centre, also the profile icon is not properly right aligned, fix this") |
 | J-2027-01-01 | 2027-01-01 | The Get ready page no longer promises a video on how to share a story; it is only a wish | removed | in force | chat (Joel: "remove the comming soon video card from the site. it is only a wish ticket now - we dont want to overpromise") |
@@ -397,7 +398,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | PR-210 | 2026-11-11 | Assumptions listed for Joel in pull request 210 (moderators' queue and review), accepted as approved | REQ-MOD-022 | replaced by MDF2 | https://github.com/He-Is-Real/monorepo/pull/210, accepted by Joel 2026-11-27 |
 | RQ-119 | 2026-11-28 | Only the person reads, adds and removes their own hearts; a heart never changes once made | REQ-FAV-024 | in force | knowledge-system-rule-questions.html |
 | RQ-54 | 2026-11-28 | When the sign-in service or video host can't answer, there is no data file rather than a partial one | REQ-PRO-036 | in force | knowledge-system-rule-questions.html |
-| RQ-53 | 2026-11-28 | The data file says what it leaves out: who moderated, sign-in sessions and devices, anyone else's data | REQ-PRO-035 | in force | knowledge-system-rule-questions.html |
+| RQ-53 | 2026-11-28 | The data file says what it leaves out: who moderated, sign-in sessions and devices, anyone else's data | REQ-PRO-035 | replaced by AIC-4 | knowledge-system-rule-questions.html |
 | RQ-52 | 2026-11-28 | Download my data is one structured JSON file of everything held, with full links made when it is built | REQ-PRO-028, REQ-PRO-037, REQ-PRO-038 | in force | knowledge-system-rule-questions.html |
 | RQ-51 | 2026-11-28 | Contact is an email link, not a form, until emails exist | REQ-CON-037 | in force | knowledge-system-rule-questions.html |
 | RQ-50 | 2026-11-28 | Anything non-essential, such as analytics, needs the Visitor's opt-in first | REQ-CON-036 | in force | knowledge-system-rule-questions.html |
