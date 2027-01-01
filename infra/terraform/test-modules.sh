@@ -36,7 +36,7 @@
 #   stripe: what donors can give and that dev refuses a live key; then, with the real
 #     provider planning offline against a written state (stripe/tests/link-lifecycle.sh), that
 #     a new price replaces its Payment Link, that anything deactivated in the Dashboard is drift,
-#     and that the donor portal converges while the provider can't read its products.
+#     and that the donor portal offers the monthly price, added in place where it's missing.
 set -euo pipefail
 cd "$(dirname "$0")/modules"
 for tests in */tests; do
