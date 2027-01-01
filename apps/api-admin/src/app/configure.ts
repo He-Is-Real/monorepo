@@ -9,6 +9,11 @@ import { useSecurityHeaders, wideEvents } from '@heisreal/http';
  * over it before sign-in is checked or its body is read (REQ-LIM-007), then the body parsers.
  */
 export function configure(app: INestApplication): void {
-  app.use(wideEvents('api-admin'));
+  // The AI check's prompt and areas are private, so a refused save logs none of them (AIM-8).
+  app.use(
+    wideEvents('api-admin', 'request', {
+      bodyNeverLogged: ['/v1/admin/rating-configs'],
+    }),
+  );
   useSecurityHeaders(app);
 }
