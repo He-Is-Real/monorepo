@@ -323,6 +323,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
         couldntBeMade: 0,
       },
       finalCheck: null,
+      changedSinceRun: 0,
     });
   if (post && part === '/checks') {
     const { subject } = (await io.readJson(req)) ?? {};
