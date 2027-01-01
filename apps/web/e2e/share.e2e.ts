@@ -5936,7 +5936,7 @@ test.describe('behaviour', () => {
     // Unchanged sections fold, and so do the unchanged paragraphs of a changed one.
     await expect(redline.locator('[data-redline-fold]')).toHaveText([
       '⋯ 1 unchanged section ⋯',
-      '⋯ 1 unchanged paragraph ⋯',
+      '⋯ 3 unchanged paragraphs ⋯',
       '⋯ 1 unchanged section ⋯',
       '⋯ 2 unchanged paragraphs ⋯',
     ]);

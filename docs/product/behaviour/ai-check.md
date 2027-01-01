@@ -4,7 +4,7 @@ Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
 Next id: REQ-AIC-064
 
-The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
+The AI check rates a story before it is reviewed. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
 ## The configuration
 
