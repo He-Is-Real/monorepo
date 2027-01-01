@@ -2058,6 +2058,20 @@ components:
         upToDate:
           type: boolean
 
+    AiCheck:
+      type: object
+      description: |
+        What is sent to the AI now. Test stories can be sent while submitted stories are not.
+      required: [ratesSubmittedStories, ratesTestStories]
+      additionalProperties: false
+      properties:
+        ratesSubmittedStories:
+          type: boolean
+          description: Whether the stories people submit are sent to the AI.
+        ratesTestStories:
+          type: boolean
+          description: Whether test stories are sent to the AI.
+
     RatingArea:
       type: object
       description: |
@@ -2346,7 +2360,7 @@ components:
     RatingTestRun:
       type: object
       description: |
-        One press of "Test" or "Final check". Ten minutes after it started it counts as finished, whatever is missing.
+        One press of "Test" or "Final check", shown once two of its ratings are made. Ten minutes after it started it counts as finished, whatever is missing.
       required: [startedAt, total, rated, failed, finished]
       additionalProperties: false
       properties:
@@ -2488,7 +2502,7 @@ components:
     RatingTestResults:
       type: object
       description: |
-        A configuration's newest test run and final check. `run` is `null` before the first test.
+        A configuration's newest test run and final check. `run` is `null` until a first test has two ratings.
       required: [run, data, summary, finalCheck]
       additionalProperties: false
       properties:
@@ -2503,7 +2517,7 @@ components:
         summary:
           $ref: '#/components/schemas/RatingTestSummary'
         finalCheck:
-          description: Counts only, never which stories; `null` before the first final check.
+          description: Counts only, never which stories; `null` until a first final check has two ratings.
           oneOf:
             - type: object
               required: [run, summary]

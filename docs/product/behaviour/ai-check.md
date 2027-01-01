@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-010
+Next id: REQ-AIC-022
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -20,3 +20,7 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-007** When a draft is tested and then saved unchanged, the saved version shows the draft's test results. Moderators see the results of saved versions. [AICB-1]
 - **REQ-AIC-008** While a test story is kept back for the final check, nobody is shown anything about it or its rating except the final check's counts. [AITS-8]
 - **REQ-AIC-009** When a Moderator or Admin opens the AI check, it shows the story most recently rated with a saved version. [AIM-21]
+
+## Whether it is on
+
+- **REQ-AIC-021** Whether the AI check is on or off, Moderators and Admins can see if submitted stories are sent to the AI now, and if test stories are. They see nothing else about how the check is set up. [AICB-1]
