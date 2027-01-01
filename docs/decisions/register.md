@@ -5,6 +5,11 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| AITD-6 | 2027-01-01 | AI check test results are judged by today's ranges, and say how many changed since the test ran | REQ-AIC-062 | in force | ai-test-dataset.html |
+| AITD-5 | 2027-01-01 | The AI Test Dataset lists all 100 test stories, the 30 kept back marked and changed like the rest | REQ-AIC-008, REQ-AIC-063 | in force | ai-test-dataset.html |
+| AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-061, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
+| AITD-3 | 2027-01-01 | A test story keeps a version, who last changed it and when; staff change only its range and note | REQ-AIC-060, libs/database/schema/schema-07-ai-check.surql | in force | ai-test-dataset.html |
+| AITD-2 | 2027-01-01 | A reset of dev keeps no change made to a test story on the site | REQ-DEVS-007 | in force | ai-test-dataset.html |
 | J-2027-01-01 | 2027-01-01 | The Get ready page no longer promises a video on how to share a story; it is only a wish | removed | in force | chat (Joel: "remove the comming soon video card from the site. it is only a wish ticket now - we dont want to overpromise") |
 | AICB-2 | 2027-01-01 | An AI check run never says who asked for it | libs/contracts/openapi/api-admin.yaml | in force | ai-check-build-questions.html |
 | AICB-1 | 2027-01-01 | Decided, option A: the AI check's admin routes, its on or off read, and which stored ratings give each state | REQ-AIC-002, REQ-AIC-006, REQ-AIC-007, REQ-AIC-021, libs/contracts/openapi/api-admin.yaml | in force | ai-check-build-questions.html |

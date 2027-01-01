@@ -344,6 +344,32 @@ describe('the AI check (api-admin)', () => {
       );
     });
 
+    it('a test is judged by today’s ranges, and says how many working stories changed since it ran (REQ-AIC-062)', async () => {
+      // One test a minute ago and one dated a minute from now: the changes fall between them.
+      const earlier = await save(1);
+      const later = await save(2, config({ systemPrompt: 'Wobble' }));
+      for (const [{ id }, at] of [
+        [earlier, Date.now() - MINUTE],
+        [later, Date.now() + MINUTE],
+      ] as const) {
+        await rate(ratingId(at, 1), 'ratingTestStory:good1', id, { main: 90 });
+        await rate(ratingId(at, 2), 'ratingTestStory:good2', id, { main: 90 });
+      }
+      const found = async ({ id }: { id: string }) => {
+        const all = await tests.results(id, false);
+        expect(JSON.stringify(all)).not.toContain('changedAt');
+        return [all?.changedSinceRun, all?.summary.asExpected];
+      };
+      expect(await found(earlier)).toEqual([0, 2]);
+      await run(
+        migrator,
+        `UPDATE ratingTestStory:good2, ratingTestStory:keptgood
+           SET expected.min = 95, changedBy = user:other`,
+      );
+      expect(await found(earlier)).toEqual([1, 1]);
+      expect(await found(later)).toEqual([0, 1]);
+    });
+
     it('gives nothing but counts about a story kept back for the final check (REQ-AIC-008)', async () => {
       const { id } = await save(1);
       const at = Date.now();

@@ -67,10 +67,12 @@ DEFINE EVENT OVERWRITE storyRating_fence ON storyRating
 -- ---------------------------------------------------------------- ratingTestStory
 -- A story the AI check is tested on, with the rating we expect of it. Not a story: it has no owner,
 -- status or page. The shared fields have story's names and types (transcript: storyFile's), so the AI
--- check reads both alike. Only a system user writes one (dev-seed's reset).
+-- check reads both alike. Only a system user adds, removes or rewrites one (dev-seed's reset); api-admin
+-- changes what we expect of it, naming who did, and nothing else (ratingTestStory_save).
 DEFINE TABLE OVERWRITE ratingTestStory SCHEMAFULL PERMISSIONS
   FOR select WHERE $auth IN [service:api_admin, service:workflow],
-  FOR create, update, delete NONE;
+  FOR update WHERE $auth = service:api_admin,
+  FOR create, delete NONE;
 DEFINE FIELD OVERWRITE title         ON ratingTestStory TYPE string
   ASSERT string::len($value) > 0 AND string::len($value) <= 140;
 DEFINE FIELD OVERWRITE body          ON ratingTestStory TYPE option<string>
@@ -89,3 +91,18 @@ DEFINE FIELD OVERWRITE expected.max  ON ratingTestStory TYPE int;
 -- Why, in plain words, for a person to read. Never sent to the AI: it gives the answer away.
 DEFINE FIELD OVERWRITE expectedNote  ON ratingTestStory TYPE string ASSERT string::len(string::trim($value)) > 0;
 DEFINE FIELD OVERWRITE heldBack      ON ratingTestStory TYPE bool;            -- kept for the final check
+DEFINE FIELD OVERWRITE version       ON ratingTestStory TYPE int VALUE IF $before = NONE { 1 } ELSE { $before + 1 };   -- the version for If-Match
+-- Who last saved it on the site, and when: both NONE until somebody does.
+DEFINE FIELD OVERWRITE changedBy     ON ratingTestStory TYPE option<record<user>>;
+DEFINE FIELD OVERWRITE changedAt     ON ratingTestStory TYPE option<datetime>
+  VALUE IF changedBy = NONE { NONE } ELSE { time::now() };
+-- Compares everything but the fields a save may change, so a field added later is covered too.
+DEFINE EVENT OVERWRITE ratingTestStory_save ON ratingTestStory
+  WHEN $event = 'UPDATE' AND $auth != NONE
+  THEN {
+    LET $saved = ['expected', 'expectedNote', 'version', 'changedBy', 'changedAt'];
+    IF object::remove($before, $saved) != object::remove($after, $saved) {
+      THROW 'only a test story’s range and note can be changed';
+    };
+    IF $after.changedBy = NONE { THROW 'a test story’s save names who made it (changedBy)' };
+  };

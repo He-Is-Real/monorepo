@@ -8,6 +8,8 @@ import { RatingConfigsController } from './rating-configs.controller';
 import { RatingConfigsStore } from './rating-configs.store';
 import { RatingsController } from './ratings.controller';
 import { RatingsStore } from './ratings.store';
+import { TestDatasetController } from './test-dataset.controller';
+import { TestDatasetStore } from './test-dataset.store';
 import { TestResultsController } from './test-results.controller';
 import { TestStoriesStore } from './test-stories.store';
 
@@ -17,6 +19,7 @@ import { TestStoriesStore } from './test-stories.store';
     AiCheckController,
     RatingConfigsController,
     RatingsController,
+    TestDatasetController,
     TestResultsController,
   ],
   providers: [
@@ -25,6 +28,7 @@ import { TestStoriesStore } from './test-stories.store';
     ChecksStore,
     RatingConfigsStore,
     RatingsStore,
+    TestDatasetStore,
     TestStoriesStore,
   ],
 })

@@ -1583,7 +1583,7 @@ paths:
         Every working test story, unpaged, with what the configuration's newest test run gave it. A
         draft that was tested and then saved keeps its results: a saved version's include those of
         every draft with the same words. Of the stories kept back for the final check there are only
-        counts (`finalCheck`). A draft's results are for Admins only: to a Moderator, like no such
+        counts (`finalCheck`). Every result is judged by today's ranges. A draft's results are for Admins only: to a Moderator, like no such
         configuration, they are `404`.
       x-required-role: Moderator
       parameters:
@@ -1614,6 +1614,121 @@ paths:
           $ref: './components.yaml#/components/responses/Forbidden'
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-test-stories:
+    get:
+      tags: [AiCheck]
+      operationId: listRatingTestStories
+      summary: The AI Test Dataset
+      description: |
+        Every test story, unpaged, with the main rating we expect of it, those kept back for the final
+        check included. Without their words, and never with a rating.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The test stories.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingTestStoryList'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-test-stories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The test story.
+        schema:
+          type: string
+    get:
+      tags: [AiCheck]
+      operationId: getRatingTestStory
+      summary: One test story with its words
+      description: |
+        As in the list, with its words. Also one kept back for the final check.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The test story.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/ETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingTestStoryDetail'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags: [AiCheck]
+      operationId: saveRatingTestStory
+      summary: Change a test story's expected range and note
+      description: |
+        Command `SaveRatingTestStory`: a JSON Merge Patch of the range, the note or both, at the version
+        the page read. What is left out stays, one end of the range included. The body is never logged.
+        `400 validation_failed`: a lowest above the highest (`min_over_max`), an end that isn't a whole
+        number from 0 to 100 (`out_of_range`), an empty note, range or body (`required`), a note over 500
+        characters (`too_long`), or any other field (`unknown_field`). `412 stale_version` if someone saved
+        it since, `428` without `If-Match`.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/ifMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: './components.yaml#/components/schemas/SaveRatingTestStory'
+      responses:
+        '200':
+          $ref: './components.yaml#/components/responses/CommandApplied'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '412':
+          $ref: './components.yaml#/components/responses/PreconditionFailed'
+        '428':
+          $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
           $ref: '#/components/responses/ServiceRestarting'
         '5XX':
