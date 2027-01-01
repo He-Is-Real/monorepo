@@ -46,11 +46,18 @@ const startingOf = (set: TestSet, total: number | null): Progress => ({
   total,
 });
 
-interface Answer {
-  /** The configuration the results are of. */
-  config: string;
-  results: TestResults;
+/** What is known of one configuration (none before there is one); shown only while the page shows that one. */
+interface Of<T> {
+  config: string | undefined;
+  is: T;
 }
+const ofShown = <T>(known: Of<T> | null, config: string | undefined) =>
+  known && known.config === config ? known.is : null;
+/** `known`, unless it is of `config`. */
+const without =
+  <T>(config: string | undefined) =>
+  (known: Of<T> | null) =>
+    known?.config === config ? null : known;
 
 /**
  * One configuration's results on the test stories, and testing it. A test that is already on its
@@ -61,9 +68,9 @@ export function useTests(
   /** The configuration whose results to show; undefined before there is one. */
   config: string | undefined,
 ) {
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [problem, setProblem] = useState<ReactNode>(null);
+  const [answer, setAnswer] = useState<Of<TestResults> | null>(null);
+  const [progress, setProgress] = useState<Of<Progress> | null>(null);
+  const [problem, setProblem] = useState<Of<ReactNode> | null>(null);
   /** Why the results couldn't be read at all. */
   const [unread, setUnread] = useState<ReactNode>(null);
   /** The set whose test ended while the page watched. */
@@ -71,42 +78,59 @@ export function useTests(
   const [retry, setRetry] = useState(0);
   /** From the press until api-admin has said it started, whatever the page shows meanwhile. */
   const [starting, setStarting] = useState<TestSet | null>(null);
-  const watching = useRef<AbortController | null>(null);
+  const watching = useRef<(Of<AbortController> & { config: string }) | null>(
+    null,
+  );
+  /** How many finished tests watching has shown: a look that began before one is older than it. */
+  const finished = useRef(0);
   const showing = useRef(config);
   useEffect(() => {
     showing.current = config;
-    // Once the page is left it shows none: a test whose start is answered after that isn't watched.
-    return () => {
-      showing.current = undefined;
-    };
   }, [config]);
+  /** A test whose start is answered once the page is left isn't watched. */
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      watching.current?.is.abort();
+    };
+  }, []);
 
   /** Looks until `set` has a finished run that `isNew`, and shows its results. */
   const watch = useCallback(
     async (id: string, set: TestSet, isNew: (run: TestRun) => boolean) => {
-      watching.current?.abort();
+      watching.current?.is.abort();
       const stop = new AbortController();
-      watching.current = stop;
+      watching.current = { config: id, is: stop };
       try {
         const results = await waitForAnswer(async () => {
           const now = await read<TestResults>(client, paths.results(id));
           const run = runOf(now, set);
           if (!run || !isNew(run)) return null;
-          if (!stop.signal.aborted) setProgress(progressOf(set, run));
+          if (!stop.signal.aborted)
+            setProgress({ config: id, is: progressOf(set, run) });
           return run.finished ? now : null;
         }, stop.signal);
         if (stop.signal.aborted) return;
         if (results) {
-          setAnswer({ config: id, results });
+          finished.current++;
+          setAnswer({ config: id, is: results });
           setProblem(null);
           setEnded(set);
           const other = underway(results);
           if (other) return void watch(id, other, () => true);
         } else
-          setProblem('No results came in 10 minutes. You can test it again.');
+          setProblem({
+            config: id,
+            is: 'No results came in 10 minutes. You can test it again.',
+          });
       } catch (err) {
         if (stop.signal.aborted) return;
-        setProblem(staffProblem(err, 'The results couldn’t be loaded.'));
+        setProblem({
+          config: id,
+          is: staffProblem(err, 'The results couldn’t be loaded.'),
+        });
       }
       watching.current = null;
       setProgress(null);
@@ -117,15 +141,16 @@ export function useTests(
   useEffect(() => {
     if (!config) return;
     let gone = false;
+    const before = finished.current;
     read<TestResults>(client, paths.results(config)).then(
       (results) => {
-        if (gone) return;
-        setAnswer({ config, results });
+        if (gone || finished.current !== before) return;
+        setAnswer({ config, is: results });
         const set = underway(results);
         const run = set && runOf(results, set);
         // Unless a press here is already watching one.
         if (!set || !run || watching.current) return;
-        setProgress(progressOf(set, run));
+        setProgress({ config, is: progressOf(set, run) });
         void watch(config, set, () => true);
       },
       (err: unknown) =>
@@ -137,32 +162,50 @@ export function useTests(
     };
   }, [client, config, retry, watch]);
 
-  // Another configuration's test carries on without this page.
+  // The configuration shown before this one: its test carries on without this page.
   useEffect(
     () => () => {
-      watching.current?.abort();
-      watching.current = null;
-      setProgress(null);
-      setProblem(null);
+      if (watching.current?.config === config) {
+        watching.current?.is.abort();
+        watching.current = null;
+      }
+      setProgress(without(config));
+      setProblem(without(config));
       setUnread(null);
       setEnded(null);
     },
     [config],
   );
 
-  const results = answer && answer.config === config ? answer.results : null;
+  const results = ofShown(answer, config);
+  const said = ofShown(problem, config);
 
-  /** Tests the configuration `configId` gives. `refused` may take over why it couldn't start. */
+  /**
+   * Tests the configuration `configId` gives. Until api-admin has accepted the start, or said that test
+   * is running already, the results on show stay. Then `shows` has the page show that configuration, or
+   * says that it doesn't. `refused` may take over why it couldn't start.
+   */
   const start = async (
     set: TestSet,
     configId: () => Promise<string>,
+    shows: (id: string) => boolean,
     refused: (err: unknown) => boolean,
   ) => {
     setProblem(null);
     setEnded(null);
     setStarting(set);
     const seen = runOf(results, set)?.startedAt;
-    let isNew = (run: TestRun) => run.startedAt !== seen;
+    /** Waits for its results, unless the page went on: the test carries on without it. */
+    const follow = (
+      id: string,
+      total: number | null,
+      isNew: (run: TestRun) => boolean,
+    ) => {
+      if (left.current || !shows(id)) return false;
+      setProgress({ config: id, is: startingOf(set, total) });
+      void watch(id, set, isNew);
+      return true;
+    };
     let id: string | undefined;
     try {
       id = await configId();
@@ -170,27 +213,33 @@ export function useTests(
         total: number;
         startedAt: string;
       }>(client, paths.test(id), { set });
-      isNew = (run) => Date.parse(run.startedAt) >= Date.parse(startedAt);
-      if (showing.current === id) setProgress(startingOf(set, total));
+      follow(
+        id,
+        total,
+        (run) => Date.parse(run.startedAt) >= Date.parse(startedAt),
+      );
     } catch (err) {
-      if (!refused(err))
-        setProblem(staffProblem(err, 'The test couldn’t be started.'));
-      const going =
-        err instanceof ApiUserProblem && err.code === 'test_run_in_progress';
       // Someone else started the same one: its results are the ones to wait for.
-      if (!going || !id) return setStarting(null);
-      if (showing.current === id) setProgress(startingOf(set, null));
+      const isGoing =
+        err instanceof ApiUserProblem && err.code === 'test_run_in_progress';
+      const isFollowed =
+        isGoing &&
+        id !== undefined &&
+        follow(id, null, (run) => run.startedAt !== seen);
+      if (!refused(err))
+        setProblem({
+          config: isFollowed ? id : showing.current,
+          is: staffProblem(err, 'The test couldn’t be started.'),
+        });
     }
     setStarting(null);
-    // The page went on to another configuration: the test carries on without it.
-    if (showing.current === id) void watch(id, set, isNew);
   };
 
   return {
     results,
-    progress: starting ? startingOf(starting, null) : progress,
+    progress: starting ? startingOf(starting, null) : ofShown(progress, config),
     ended,
-    problem: problem ?? (results ? null : unread),
+    problem: said ?? (results ? null : unread),
     /** Why there are no results, and no test stories for the map's search; null once there are. */
     unread: results ? null : unread,
     start,
@@ -229,6 +278,11 @@ export function useShownTests(
       ? { id: draft.id, version: null, stale: draft.words !== words }
       : saved && { id: saved.id, version: saved.version, stale: false };
   const tests = useTests(client, tested?.id);
+  /** What the page shows by the time a test has started. */
+  const now = useRef({ words, id: tested?.id });
+  useEffect(() => {
+    now.current = { words, id: tested?.id };
+  });
   const isDrafts = tested?.version === null && !tested.stale;
   return {
     tests,
@@ -241,10 +295,12 @@ export function useShownTests(
     ) =>
       tests.start(
         set,
-        async () => {
-          const id = await configId();
-          if (words !== null) setDraft({ id, words });
-          return id;
+        configId,
+        (id) => {
+          if (words === null) return now.current.id === id;
+          setDraft({ id, words });
+          // With no changes left, the page shows the version in use.
+          return now.current.words !== null;
         },
         refused,
       ),

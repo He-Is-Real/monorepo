@@ -50,8 +50,8 @@ function DraftState({
 export function usePageDraft(
   client: ApiUser,
   start: StoredDraft | null,
-  /** The id of the version the page shows as the one in use. */
-  version: string | undefined,
+  /** The version the page shows as the one in use. */
+  saved: { id: string } | null,
   standing: Omit<Standing, 'off'>,
   /** The page differs from the version in use. */
   unsaved: boolean,
@@ -62,7 +62,7 @@ export function usePageDraft(
   const draft = useStoredDraft(
     client,
     start,
-    version,
+    saved?.id,
     { ...standing, off: saving || status.kind === 'saved' },
     newer,
   );

@@ -304,7 +304,7 @@ function Page({
   const draft = usePageDraft(
     client,
     start.draft,
-    saved?.id,
+    saved,
     { form, words, live },
     unsaved,
     status,

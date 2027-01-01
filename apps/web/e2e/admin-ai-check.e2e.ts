@@ -1439,29 +1439,122 @@ test.describe('/admin/ai-check', () => {
   }) => {
     await open(page, 'admin-ai', LIVE);
     const sent = savesOf(page);
-    await prompt(page).fill('Nine paper boats.');
-    await expect(draftState(page)).toHaveText('Draft saved');
-    const test = page.getByRole('button', { name: /^Test the draft/ });
-    await test.click();
-    await expect(results(page)).toContainText('Test of the version 3 draft');
+    const asked = asksOf(page);
+    /** Stores `words` as a draft: the id api-admin gives it. */
+    const draftWith = async (words: string): Promise<string> => {
+      const stored = page.waitForResponse(
+        (r) => r.request().method() === 'POST' && r.url().endsWith(CONFIGS),
+      );
+      await prompt(page).fill(words);
+      const { id } = await (await stored).json();
+      await expect(draftState(page)).toHaveText('Draft saved');
+      return id;
+    };
+    const testDraft = page.getByRole('button', { name: /^Test the draft/ });
     const changed = results(page).locator('[data-draft-changed]');
-    await expect(changed).toHaveCount(0);
+    /** Tests the draft to its end: the test is started on `id`, and every look at a draft is at it. */
+    const testOf = async (id: string) => {
+      asked.length = 0;
+      await testDraft.click();
+      await expect(page.locator('[data-tests-progress]')).toBeVisible();
+      await expect(testDraft).toBeEnabled();
+      await expect(results(page)).toContainText('Test of the version 3 draft');
+      await expect(changed).toHaveCount(0);
+      expect(asked.filter((a) => a.startsWith('POST '))).toEqual([
+        `POST ${CONFIGS}/${id}/test-run`,
+      ]);
+      const looks = asked
+        .filter((a) => a.endsWith('/test-results'))
+        // The version it is compared with.
+        .filter((a) => !a.includes('/config_2/'));
+      // At least the two looks a test takes here: running, then finished.
+      expect(looks.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(looks)).toEqual(
+        new Set([`GET ${CONFIGS}/${id}/test-results`]),
+      );
+    };
 
-    await prompt(page).fill('Ten paper boats.');
-    await expect(draftState(page)).toHaveText('Draft saved');
+    const nine = await draftWith('Nine paper boats.');
+    await testOf(nine);
+    const ten = await draftWith('Ten paper boats.');
+    expect(ten).not.toBe(nine);
     await expect(results(page)).toContainText('Test of the version 3 draft');
     await expect(changed).toBeVisible();
-
-    const started = page.waitForResponse('**/test-run');
-    await test.click();
-    await started;
-    await expect(results(page)).toContainText('Test of the version 3 draft');
-    await expect(changed).toHaveCount(0);
+    await testOf(ten);
     // The tests used the stored drafts.
     expect(sent).toEqual([
       'draft: Nine paper boats.',
       'draft: Ten paper boats.',
     ]);
+  });
+
+  test('a test that is refused leaves the last tested draft’s results on show, still said to be of an earlier draft (REQ-AIC-089, REQ-AIC-090)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Nine paper boats.');
+    await page.getByRole('button', { name: /^Test the draft/ }).click();
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    // Switched off since the page opened.
+    await page.route('**/test-run', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        headers: { 'access-control-allow-origin': '*' },
+        json: {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'ai_check_off',
+          detail: 'The AI check is off.',
+        },
+      }),
+    );
+    for (const name of [/^Test the draft/, 'Final check on 30']) {
+      const refused = page.waitForResponse('**/test-run');
+      await page.getByRole('button', { name }).click();
+      await refused;
+      await expect(page.locator('[data-tests-problem]')).toHaveText(
+        'The AI check is off.',
+      );
+      await expect(results(page)).toContainText('Test of the version 3 draft');
+      await expect(counts(page).first()).toContainText('2 of 4as expected');
+      await expect(results(page).locator('[data-draft-changed]')).toBeVisible();
+    }
+  });
+
+  test('a first look at a draft’s results that is answered after its test has finished doesn’t take them away (REQ-AIC-085, REQ-AIC-086)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(results(page)).toContainText('Test of version 2');
+    let release = () => undefined as void;
+    const released = new Promise<void>((done) => (release = done));
+    let looks = 0;
+    await page.route(`**${CONFIGS}/config_3/test-results`, async (route) => {
+      const isFirst = ++looks === 1;
+      const response = await route.fetch();
+      if (isFirst) await released;
+      await route.fulfill({ response });
+    });
+    const first = page.waitForRequest('**/config_3/test-results');
+    await prompt(page).fill('Nine paper boats.');
+    await page.getByRole('button', { name: /^Test the draft/ }).click();
+    const look = await first;
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    release();
+    await (await look.response())?.finished();
+    // The page has dealt with the answer once it has drawn twice.
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(page.locator('[data-tests-none]')).toHaveCount(0);
   });
 
   test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-085)', async ({
