@@ -338,17 +338,23 @@ function Pill({
 }
 
 /** A name being typed: Enter or leaving keeps it (tidied), Escape cancels. */
-function NameInput({
+export function NameInput({
   label,
   initial,
   onDone,
+  max = NAME_MAX,
+  className = 'w-56 max-w-full rounded-full',
 }: {
   label: string;
   initial: string;
+  /** The most characters. */
+  max?: number;
+  /** Layout only. */
+  className?: string;
   onDone: (name: string) => void;
 }) {
   const [value, setValue] = useState(initial);
-  const field = useLimitedField(value, NAME_MAX, (name) =>
+  const field = useLimitedField(value, max, (name) =>
     setValue(name.replace(/^\s+/u, '')),
   );
   const done = useRef(false);
@@ -377,7 +383,7 @@ function NameInput({
         }
         if (e.key === 'Escape') finish(initial);
       }}
-      className="w-56 max-w-full rounded-full"
+      className={className}
     />
   );
 }
@@ -388,12 +394,15 @@ export function AddName({
   ariaLabel,
   field,
   onAdd,
+  max,
 }: {
   /** Words after the plus; without them, `ariaLabel` names the button. */
   label?: string;
   ariaLabel?: string;
   field: string;
   onAdd: (name: string) => void;
+  /** The most characters. */
+  max?: number;
 }) {
   const [open, setOpen] = useState(false);
   if (open)
@@ -401,6 +410,7 @@ export function AddName({
       <NameInput
         label={field}
         initial=""
+        max={max}
         onDone={(name) => {
           if (name) onAdd(name);
           setOpen(false);

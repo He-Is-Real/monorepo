@@ -1,0 +1,481 @@
+'use client';
+
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { AdminAccess, useRole } from '@/components/admin/admin-access';
+import { NARROW } from '@/components/admin/admin-page';
+import { staffProblem } from '@/components/admin/staff-problem';
+import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
+import type { LegalVersion } from '@/lib/legal';
+import {
+  Button,
+  Heading,
+  Notice,
+  Quiet,
+  StatusBadge,
+  Text,
+} from '@heisreal/web-ui';
+import {
+  ask,
+  type ConfigVersions,
+  type CurrentConfig,
+  paths,
+  read,
+  type Subject,
+  type TestResults,
+} from './admin-api';
+import { AiCheckMap } from './ai-check-map';
+import {
+  changesBetween,
+  checkForm,
+  type Form,
+  type FormErrors,
+  formOf,
+  toSave,
+  wordsOf,
+} from './config-model';
+import { ConfigFields, VersionSection } from './config-sections';
+import { LOAD_FAILED, SaveStep, StartNotice, type Status } from './save-step';
+import { askAgain, askWith, useMapStory } from './use-map-story';
+
+/** The title's version and whether it is a draft; null until it is known. */
+type Title = { version: number; draft: boolean } | null;
+
+/**
+ * /admin/ai-check (AIM-10, REQ-AIC-040, AIM-21, AIM-22): what the AI check is told, drawn as a tube map
+ * with one story's scores. An Admin changes it, tries the changes as a draft and saves them as the
+ * next version; a Moderator reads the version in use and is never told of a draft. api-admin checks
+ * the role on every call.
+ */
+export function AiCheck({
+  apiAdminUrl,
+  principles,
+}: {
+  apiAdminUrl?: string;
+  /** Every version of the Sharing Principles, newest first; null when they couldn't be read. */
+  principles: LegalVersion[] | null;
+}) {
+  const [title, setTitle] = useState<Title>(null);
+  const role = useRole();
+  return (
+    <>
+      <div className="text-center">
+        <Heading level={1} className="mb-3">
+          AI check
+          {title && (
+            <>
+              {' '}
+              · v{title.version}{' '}
+              <StatusBadge
+                tone={title.draft ? 'warning' : 'success'}
+                className="align-middle"
+              >
+                {title.draft ? 'Draft' : 'Live'}
+              </StatusBadge>
+            </>
+          )}
+        </Heading>
+        {role === 'Moderator' && (
+          <Text
+            size="intro"
+            tone="quiet"
+            className="mx-auto mb-8 max-w-measure"
+          >
+            How a story is checked before you see it: the Sharing Principles,
+            the prompt and the areas the AI rates.
+          </Text>
+        )}
+      </div>
+      <AdminAccess apiAdminUrl={apiAdminUrl} min="Moderator">
+        {(client) => (
+          <Loader
+            client={client}
+            isAdmin={role === 'Admin'}
+            principles={principles}
+            onTitle={setTitle}
+          />
+        )}
+      </AdminAccess>
+    </>
+  );
+}
+
+/** A draft api-admin has stored, and its words: while the page's are the same, it is that draft. */
+interface StoredDraft {
+  id: string;
+  words: string;
+}
+
+/** What the page starts from. */
+interface Start {
+  /** Goes up with each load, so the page starts again from it. */
+  at: number;
+  /** The version in use; null before the first is saved. */
+  saved: CurrentConfig | null;
+  form: Form;
+  draft: StoredDraft | null;
+  notice: 'saved' | 'reloaded' | null;
+}
+
+/** The version in use, or null before the first is saved (`404 no_configuration`). */
+async function current(client: ApiUser): Promise<CurrentConfig | null> {
+  try {
+    return await read<CurrentConfig>(client, paths.current);
+  } catch (err) {
+    if (err instanceof ApiUserProblem && err.code === 'no_configuration')
+      return null;
+    throw err;
+  }
+}
+
+function Loader({
+  client,
+  isAdmin,
+  principles,
+  onTitle,
+}: {
+  client: ApiUser;
+  isAdmin: boolean;
+  principles: LegalVersion[] | null;
+  onTitle: (title: Title) => void;
+}) {
+  const [start, setStart] = useState<Start | null>(null);
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const load = useRef(0);
+  const empty = principles?.[0]?.version ?? 0;
+
+  /** Reads the version in use. `typed` is kept on top of it, instead of the Admin's stored draft. */
+  const begin = useCallback(
+    async (notice: Start['notice'], typed?: Form) => {
+      const mine = ++load.current;
+      const saved = await current(client);
+      if (load.current !== mine) return;
+      const stored = (!typed && notice === null && saved?.latestDraft) || null;
+      setStart({
+        at: mine,
+        saved,
+        form:
+          typed ??
+          (stored ? formOf(stored) : saved ? formOf(saved) : emptyForm(empty)),
+        draft: stored && { id: stored.id, words: wordsOf(formOf(stored)) },
+        notice,
+      });
+    },
+    [client, empty],
+  );
+  const first = useCallback(() => {
+    setProblem(null);
+    begin(null).catch((err: unknown) =>
+      setProblem(staffProblem(err, LOAD_FAILED)),
+    );
+  }, [begin]);
+  useEffect(() => first(), [first]);
+
+  if (problem)
+    return (
+      <Notice kind="danger" role="alert">
+        <p>{problem}</p>
+        <Button type="button" wrap className="mt-3" onClick={first}>
+          Try again
+        </Button>
+      </Notice>
+    );
+  if (!start) return <Text tone="quiet">Loading the AI check…</Text>;
+  return (
+    <Page
+      key={start.at}
+      client={client}
+      isAdmin={isAdmin}
+      start={start}
+      principles={principles}
+      onTitle={onTitle}
+      reload={(typed) => begin('reloaded', typed)}
+      onSaved={() =>
+        begin('saved').catch((err: unknown) =>
+          setProblem(
+            staffProblem(err, 'It was saved, but couldn’t be loaded again.'),
+          ),
+        )
+      }
+    />
+  );
+}
+
+const emptyForm = (principlesVersion: number): Form => ({
+  systemPrompt: '',
+  areas: [],
+  principlesVersion,
+});
+
+/** Another Admin saved a version since this page read one. */
+const isStale = (err: unknown) =>
+  err instanceof ApiUserProblem &&
+  (err.code === 'configuration_changed' || err.code === 'not_current');
+
+/** The first field with a fault gets focus. */
+function focusFault(errors: FormErrors) {
+  const title = Object.keys(errors.titles)[0];
+  const id = errors.prompt
+    ? 'ai-check-prompt'
+    : title
+      ? `area-${title}-title`
+      : 'areas';
+  const el = document.getElementById(id);
+  el?.focus();
+  el?.scrollIntoView({ block: 'center' });
+}
+
+function Page({
+  client,
+  isAdmin,
+  start,
+  principles,
+  onTitle,
+  reload,
+  onSaved,
+}: {
+  client: ApiUser;
+  isAdmin: boolean;
+  start: Start;
+  principles: LegalVersion[] | null;
+  onTitle: (title: Title) => void;
+  reload: (typed: Form) => Promise<void>;
+  onSaved: () => Promise<void>;
+}) {
+  const { saved } = start;
+  const [form, setForm] = useState(start.form);
+  const [draft, setDraft] = useState(start.draft);
+  const [errors, setErrors] = useState<FormErrors | null>(null);
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const { versions, setVersions, tests } = useSavedData(client, saved?.id);
+
+  const { before, words, changed, nextVersion, version } = standing(
+    saved,
+    form,
+    principles,
+  );
+  const isDraft = version === nextVersion;
+  const busy = status.kind === 'busy';
+  const map = useMapStory(client, saved, tests);
+
+  useEffect(() => {
+    // A Moderator never hears of a draft: before the first version there is no number to show.
+    onTitle(saved || isAdmin ? { version, draft: isDraft } : null);
+  }, [onTitle, version, isDraft, saved, isAdmin]);
+
+  // Only the browser's own "Leave site?" (closing the tab, reloading, a station on the map).
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed]);
+
+  const change = (patch: Partial<Form>) => {
+    const next = { ...form, ...patch };
+    setForm(next);
+    // Faults already shown go as they are put right.
+    if (errors) setErrors(checkForm(next));
+    if (status.kind === 'error') setStatus({ kind: 'idle' });
+  };
+
+  /** Whether the form can be sent; shows its faults when it can't. */
+  const valid = (): boolean => {
+    const faults = checkForm(form);
+    setErrors(faults);
+    if (faults) setTimeout(() => focusFault(faults));
+    return !faults;
+  };
+
+  /** The configuration on the page, as api-admin knows it: the version in use, or a stored draft. */
+  const configId = async (): Promise<string> => {
+    if (saved && !changed) return saved.id;
+    if (draft?.words === words) return draft.id;
+    const { id } = await ask<{ id: string }>(client, paths.configs, {
+      version: null,
+      ...toSave(form),
+    });
+    setDraft({ id, words });
+    return id;
+  };
+
+  const check = () => {
+    if (changed && !valid()) return;
+    void map.check(
+      async (subject: Subject) =>
+        !changed && subject.kind === 'story'
+          ? askAgain(client, subject)
+          : askWith(client, await configId(), subject),
+      (err) => {
+        if (!isStale(err)) return false;
+        setStatus({ kind: 'stale' });
+        return true;
+      },
+    );
+  };
+
+  const save = async () => {
+    setStatus({ kind: 'busy' });
+    try {
+      await ask(client, paths.configs, {
+        version: nextVersion,
+        ...toSave(form),
+      });
+    } catch (err) {
+      setStatus(
+        isStale(err)
+          ? { kind: 'stale' }
+          : {
+              kind: 'error',
+              message: staffProblem(
+                err,
+                'The configuration couldn’t be saved.',
+              ),
+            },
+      );
+      return;
+    }
+    await onSaved();
+  };
+
+  const askConfirm = (event: FormEvent) => {
+    event.preventDefault();
+    if (valid()) setStatus({ kind: 'confirm' });
+  };
+
+  const changes = changesBetween(before, form);
+  if (!saved && !isAdmin)
+    return (
+      <Quiet>
+        No AI check configuration has been saved yet. An Admin saves the first
+        one.
+      </Quiet>
+    );
+  return (
+    <>
+      {start.notice && (
+        <StartNotice kind={start.notice} version={saved?.version ?? 0} />
+      )}
+      <AiCheckMap
+        client={client}
+        map={map}
+        tests={tests}
+        form={form}
+        version={version}
+        draft={isDraft}
+        canTest={isAdmin}
+        onCheck={check}
+      />
+      <div className={`mx-auto mt-10 space-y-8 ${NARROW}`}>
+        {!isAdmin && (
+          <Quiet>
+            Only an Admin can change this configuration. You see the version in
+            use.
+          </Quiet>
+        )}
+        <VersionSection
+          client={client}
+          saved={saved}
+          versions={versions}
+          onVersions={setVersions}
+        />
+        {isAdmin ? (
+          <form onSubmit={askConfirm} noValidate className="space-y-8">
+            <fieldset
+              disabled={busy || status.kind === 'confirm'}
+              aria-busy={busy}
+              className="min-w-0"
+            >
+              <ConfigFields
+                form={form}
+                saved={saved}
+                errors={errors}
+                busy={busy}
+                principles={principles}
+                onChange={change}
+              />
+            </fieldset>
+            <SaveStep
+              status={status}
+              setStatus={setStatus}
+              changes={changed ? changes : []}
+              version={nextVersion}
+              onSave={() => void save()}
+              onUndo={() => {
+                setForm(before);
+                setErrors(null);
+                // A stale page still needs a reload first.
+                if (status.kind !== 'stale') setStatus({ kind: 'idle' });
+              }}
+              onReload={() => reload(form)}
+            />
+          </form>
+        ) : (
+          <ConfigFields
+            form={form}
+            saved={saved}
+            errors={null}
+            busy={false}
+            principles={principles}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Where the form stands against the version in use. */
+function standing(
+  saved: CurrentConfig | null,
+  form: Form,
+  principles: LegalVersion[] | null,
+) {
+  const before = saved
+    ? formOf(saved)
+    : emptyForm(principles?.[0]?.version ?? 0);
+  const words = wordsOf(form);
+  const changed = words !== wordsOf(before);
+  const nextVersion = (saved?.version ?? 0) + 1;
+  return {
+    before,
+    words,
+    changed,
+    nextVersion,
+    /** The title's: a page with changes, or nothing saved yet, is the next version's draft. */
+    version: changed || !saved ? nextVersion : saved.version,
+  };
+}
+
+/** What the page reads beside the version in use: every saved version, and the test stories. */
+function useSavedData(client: ApiUser, savedId: string | undefined) {
+  const [versions, setVersions] = useState<ConfigVersions | ReactNode>(null);
+  const [tests, setTests] = useState(NO_TESTS);
+  useEffect(() => {
+    if (!savedId) return;
+    let gone = false;
+    read<ConfigVersions>(client, paths.versions(null)).then(
+      (v) => !gone && setVersions(v),
+      (err: unknown) =>
+        !gone &&
+        setVersions(staffProblem(err, 'The versions couldn’t be loaded.')),
+    );
+    // Without them the search finds waiting stories only.
+    read<TestResults>(client, paths.results(savedId)).then(
+      (r) => !gone && setTests(r.data),
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [client, savedId]);
+
+  return { versions, setVersions, tests };
+}
+
+const NO_TESTS: TestResults['data'] = [];

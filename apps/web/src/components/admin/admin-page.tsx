@@ -4,7 +4,7 @@ import { Card, Heading, Text } from '@heisreal/web-ui';
 /** The site's default container, as the site header and footer use it. */
 const SITE = 'mx-auto w-full max-w-site px-4 sm:px-10';
 /** The standard content column's inner width (800 px less the page's 40 px padding each side). */
-const NARROW = 'max-w-[calc(var(--container-narrow)-5rem)]';
+export const NARROW = 'max-w-[calc(var(--container-narrow)-5rem)]';
 
 /**
  * How wide an admin page's content is, below its header, always centred on the page (Joel
