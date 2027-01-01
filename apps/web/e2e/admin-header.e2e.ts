@@ -19,6 +19,7 @@ const PAGES = [
   ['/admin/themes', 'Themes'],
   ['/admin/staff', 'Staff'],
   ['/admin/block-list', 'Block list'],
+  ['/admin/ai-check', 'AI check'],
   ['/moderation', 'Moderation'],
 ] as const;
 

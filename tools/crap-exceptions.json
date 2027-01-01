@@ -54,19 +54,5 @@
     "ceiling": 42,
     "reason": "Playwright console wiring for the policy watch: it runs in every website e2e and dev behaviour test, which the CRAP coverage does not count; its parsing and merging are unit-tested in violations.spec.ts.",
     "date": "2026-12-02"
-  },
-  {
-    "file": "apps/api-admin/src/app/ai-check/rating-configs.controller.ts",
-    "function": "Async method 'RatingConfigsController.saveRatingConfig'",
-    "ceiling": 56,
-    "reason": "The route that saves a configuration. No finished page uses it yet, so it has no test of its own (AGENTS.md, Tests): what it reads and writes is tested on a real SurrealDB, and the AI check page's tests will run it. Remove this with that page (project#384).",
-    "date": "2027-01-01"
-  },
-  {
-    "file": "apps/api-admin/src/app/ai-check/rating-configs.controller.ts",
-    "function": "Async method 'RatingConfigsController.getCurrentRatingConfig'",
-    "ceiling": 42,
-    "reason": "The route that gives the version in use. No finished page uses it yet, so it has no test of its own (AGENTS.md, Tests): what it reads and writes is tested on a real SurrealDB, and the AI check page's tests will run it. Remove this with that page (project#384).",
-    "date": "2027-01-01"
   }
 ]

@@ -652,3 +652,79 @@ test('the stub api-admin’s block list fits the contract', async ({
     ).status,
   ).toBe(403);
 });
+
+// project#384: the stub api-admin's AI check (/admin/ai-check) answers as api-admin.yaml says.
+test('the stub api-admin’s AI check fits the contract', async ({ request }) => {
+  const suffix = Date.now();
+  const call = async (
+    who: string,
+    method: 'GET' | 'POST',
+    path: string,
+    data?: unknown,
+  ) => {
+    const res = await request.fetch(`${STUB_USER_URL}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${fixtureToken(`${who}-${suffix}`)}` },
+      data,
+    });
+    const body = JSON.parse(await res.text());
+    expect(
+      adminContract.problems({
+        method,
+        path: path.split('?')[0],
+        status: res.status(),
+        contentType: res.headers()['content-type'] ?? null,
+        body,
+      }),
+      `${who} ${method} ${path} ${res.status()}`,
+    ).toEqual([]);
+    return { status: res.status(), body };
+  };
+  const configs = '/v1/admin/rating-configs';
+  const again = '/v1/moderation/stories/mod_written/ai-check';
+  const { body: live } = await call('admin-ai', 'GET', `${configs}/current`);
+  expect(live.version).toBe(2);
+  await call('moderator-ai', 'GET', `${configs}/current`);
+  await call('admin-ai', 'GET', configs);
+  await call('admin-ai', 'GET', `${configs}/${live.id}`);
+  await call(
+    'admin-ai',
+    'GET',
+    `/v1/admin/rating-test-stories?config=${live.id}`,
+  );
+  const words = {
+    systemPrompt: 'Nine paper boats.',
+    areas: [{ title: 'Area one', guidance: '' }],
+    principlesVersion: 1,
+  };
+  const draft = await call('admin-ai', 'POST', configs, {
+    ...words,
+    version: null,
+  });
+  expect(draft.status).toBe(201);
+  const check = await call(
+    'admin-ai',
+    'POST',
+    `${configs}/${draft.body.id}/checks`,
+    { subject: { kind: 'testStory', id: 'ts_kettle' } },
+  );
+  expect(check.status).toBe(202);
+  const rating = `/v1/admin/ratings/${check.body.ratingId}`;
+  expect((await call('admin-ai', 'GET', rating)).status).toBe(404);
+  expect((await call('admin-ai', 'GET', rating)).status).toBe(200);
+  expect((await call('moderator-ai', 'POST', again)).status).toBe(202);
+  for (const version of [2, 3])
+    expect(
+      (await call('admin-ai', 'POST', configs, { ...words, version })).status,
+    ).toBe(version === 3 ? 201 : 409);
+  expect(
+    (await call('moderator-ai', 'POST', configs, { ...words, version: 3 }))
+      .status,
+  ).toBe(403);
+  expect(
+    (await call('admin-ai-none', 'GET', `${configs}/current`)).body.code,
+  ).toBe('no_configuration');
+  expect((await call('admin-ai-off', 'POST', again)).body.code).toBe(
+    'ai_check_off',
+  );
+});

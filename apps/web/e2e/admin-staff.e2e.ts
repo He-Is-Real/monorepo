@@ -14,7 +14,7 @@ import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/staff: an Admin sees the staff list, adds an
 // @heisreal.today email as a Moderator, makes them an Admin and removes them; the last Admin can't
-// be removed. Moderators see only Moderation; every other staff page is for Admins. The page fits
+// be removed. Moderators see only Moderation and AI check; every other staff page is for Admins. The page fits
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin
 // (stub-api-user.mjs) keeps each test's list apart by its session.
 
@@ -246,7 +246,7 @@ test.describe('/admin/staff', () => {
     expect(await shownReference(error)).toBe(sent);
   });
 
-  test('a Moderator sees only Moderation; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({
+  test('a Moderator sees only Moderation and AI check; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({
     page,
   }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);
@@ -263,7 +263,7 @@ test.describe('/admin/staff', () => {
       );
     }
     const nav = page.getByRole('navigation', { name: 'Admin pages' });
-    await expect(nav.getByRole('link')).toHaveText(['Moderation']);
+    await expect(nav.getByRole('link')).toHaveText(['Moderation', 'AI check']);
     await expect(member(page, 'joel@heisreal.today')).toHaveCount(0);
   });
 });
