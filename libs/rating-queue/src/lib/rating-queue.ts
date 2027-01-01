@@ -33,6 +33,11 @@ export const RATING_QUEUE = Symbol('RATING_QUEUE');
 
 const NAME = /^[A-Za-z0-9_-]{1,255}$/;
 const PUBLISH_TIMEOUT_MS = 10_000;
+/**
+ * One try. The client's own retries go on after we have stopped waiting, so a rating counted as
+ * unsent could still be made, beside the one a person then asks for.
+ */
+const ONE_TRY = { timeout: 8_000, retry: null };
 /** Pub/Sub in London, so a message never leaves it. The client needs the port in the name. */
 const LONDON_PUBSUB = 'europe-west2-pubsub.googleapis.com:443';
 
@@ -65,6 +70,7 @@ export function ratingQueueFromEnv(
   }
   const topic = new PubSub({ projectId, apiEndpoint: LONDON_PUBSUB }).topic(
     name,
+    { gaxOpts: ONE_TRY },
   );
   return {
     mode,
@@ -78,6 +84,14 @@ export function ratingQueueFromEnv(
   };
 }
 
+/** The message itself: these ids and nothing else the caller's object may hold. */
+const idsOnly = ({ ratingId, subject, configId }: RatingJob): RatingJob => ({
+  ratingId,
+  subject: { kind: subject.kind, id: subject.id },
+  ...(configId ? { configId } : {}),
+  ...traceIdField(),
+});
+
 /**
  * Asks for ratings; call it after the commit of whatever they rate. Jobs the switch doesn't allow
  * are left out. Never throws: a job that can't be sent is counted in the log and not sent again, and
@@ -90,11 +104,7 @@ export async function publishRatingJobs(
   const allowed = jobs.filter((j) => mayRate(queue.mode, j.subject.kind));
   const results = await Promise.allSettled(
     allowed.map((job) =>
-      timeExternal(
-        'pubsub',
-        () => queue.publish({ ...job, ...traceIdField() }),
-        'publish',
-      ),
+      timeExternal('pubsub', () => queue.publish(idsOnly(job)), 'publish'),
     ),
   );
   const unsent = results.filter((r) => r.status === 'rejected').length;
