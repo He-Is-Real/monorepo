@@ -162,9 +162,12 @@ export function SignInLink({ held = false }: { held?: boolean }) {
   const search = useSearchParams().toString();
   return (
     <div
-      className={`flex min-w-0 justify-end sm:w-full xl:@min-[78rem]:w-auto${held ? ' invisible' : ''}`}
+      className={`flex min-w-0 justify-end sm:@min-[calc(34.5rem+60px)]:w-full xl:@min-[78rem]:w-auto${held ? ' invisible' : ''}`}
     >
-      <Button asChild className="px-4 sm:w-full xl:@min-[78rem]:w-auto">
+      <Button
+        asChild
+        className="px-4 sm:@min-[calc(34.5rem+60px)]:w-full xl:@min-[78rem]:w-auto"
+      >
         <a
           href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}
           onClick={keepBlockListSearch}

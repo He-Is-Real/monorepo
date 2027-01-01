@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| HLT-1 | 2027-01-01 | When enlarged text would split the header's top row onto two lines, everyone gets the phone header | REQ-LOOK-039 | in force | header-enlarged-text.html (Joel: "HLT-1 actually stick to mobile view specifically where the top row becomes two lines the the site name and share your story section") |
 | J-2027-01-01b | 2027-01-01 | In the two-row header "Admin" is centred together with the other links, and the account is right-aligned | REQ-LOOK-053 | in force | chat (Joel: "when the admin button loads in it becomes off centre, also the profile icon is not properly right aligned, fix this") |
 | J-2027-01-01 | 2027-01-01 | The Get ready page no longer promises a video on how to share a story; it is only a wish | removed | in force | chat (Joel: "remove the comming soon video card from the site. it is only a wish ticket now - we dont want to overpromise") |
 | AITS-12 | 2027-01-01 | A reset reads the AI check test stories and configuration from a private bucket, uploaded from the private repository | apps/dev-seed/README.md | in force | ai-test-stories.html (Joel: "AITS-12 A") |
@@ -349,7 +350,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | RQ-138 | 2026-11-28 | Someone not signed in can read only published stories, the themes and the legal texts | REQ-ACS-004 | replaced by J-2026-12-31-SP | knowledge-system-rule-questions.html |
 | RQ-111 | 2026-11-28 | A story card's "NEW" pill keeps its own look, not the grey tag's | REQ-LOOK-006 | in force | knowledge-system-rule-questions.html |
 | RQ-31 | 2026-11-28 | Every search box has a magnifier button inside it, and Enter searches too | REQ-LOOK-003 | in force | knowledge-system-rule-questions.html |
-| PR-257 | 2026-11-21 | Assumptions listed for Joel in pull request 257 (header at large text), accepted as approved | REQ-LOOK-039 | in force | https://github.com/He-Is-Real/monorepo/pull/257, accepted by Joel 2026-11-27 |
+| PR-257 | 2026-11-21 | Assumptions listed for Joel in pull request 257 (header at large text), accepted as approved | REQ-LOOK-039 | replaced by HLT-1 | https://github.com/He-Is-Real/monorepo/pull/257, accepted by Joel 2026-11-27 |
 | CD-2 | 2026-11-20 | The way out of an "Are you sure?" step says "Keep it" on deletes, "Cancel" on saves | REQ-LOOK-040 | in force | web-library-looks.html |
 | DL-1 | 2026-11-20 | A delete for good is a solid red button with a bin icon saying "Delete" | REQ-LOOK-042 | in force | delete-button-looks.html |
 | BT-1 | 2026-11-20 | One button look: 44 px tall, semibold words, keyboard outline, 8 px corners | REQ-LOOK-044 | in force | web-library-looks.html |

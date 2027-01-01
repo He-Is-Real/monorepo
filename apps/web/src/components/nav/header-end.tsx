@@ -39,7 +39,7 @@ export function HeaderEnd({
     <>
       <div
         data-account-slot=""
-        className={`${signIn ? 'flex' : 'hidden'} max-w-full shrink-0 justify-end sm:flex sm:w-36 xl:@min-[78rem]:w-48`}
+        className={`${signIn ? 'flex' : 'hidden'} max-w-full shrink-0 justify-end sm:@min-[calc(34.5rem+60px)]:flex sm:@min-[calc(34.5rem+60px)]:w-36 xl:@min-[78rem]:w-48`}
       >
         {account.status === 'signed-in' && <AccountPopover {...account} />}
         {signIn && <SignInLink held={status === 'loading'} />}

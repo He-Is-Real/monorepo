@@ -286,7 +286,7 @@ const reachable = (menu: Element, items: string) =>
   );
 
 /**
- * Phones (below 640 px): one menu button and one menu, in a panel under the header: the site's
+ * Phones (below 640 px, or wider with enlarged text: site-header.tsx): one menu button and one menu, in a panel under the header: the site's
  * links, and a signed-in person's account (PH1). In the
  * server's HTML (and so for visitors without JavaScript) it's a disclosure the browser opens
  * by itself; once React runs, the button below takes over, with its focus handling and Escape.
@@ -418,7 +418,11 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
 
   if (!upgraded)
     return (
-      <details ref={details} data-mobile-nav="" className="sm:hidden">
+      <details
+        ref={details}
+        data-mobile-nav=""
+        className="sm:@min-[calc(34.5rem+60px)]:hidden"
+      >
         <summary
           className={`${buttonLook(oneButton, false)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
         >
@@ -438,7 +442,7 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
     <div
       ref={wrapper}
       data-mobile-nav=""
-      className="sm:hidden"
+      className="sm:@min-[calc(34.5rem+60px)]:hidden"
       onKeyDown={keepFocusInside}
     >
       <button
