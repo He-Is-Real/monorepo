@@ -32,7 +32,7 @@ import { useCheckAgain } from './use-check-again';
  */
 export function AiCheckCard({
   story,
-  check,
+  check: read,
   client,
   look,
 }: {
@@ -44,7 +44,8 @@ export function AiCheckCard({
   look: () => Promise<void>;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const again = useCheckAgain(story.id, check, client, look);
+  const again = useCheckAgain(story.id, read, client, look);
+  const check = again.shown;
   // Never checked, and nothing is coming (a draft, or published before there was an AI check).
   if (!check || (!check.state && check.runs.length === 0)) return null;
 

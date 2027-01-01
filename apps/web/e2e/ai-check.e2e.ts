@@ -197,6 +197,8 @@ test.describe('the AI check', () => {
       await expect(guidance(page)).toHaveCount(0);
     }
     await rows.first().focus();
+    // With its panel closed, Tab goes to the next row (an open panel's guidance comes first).
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Tab');
     await expect(rows.nth(1)).toBeFocused();
     await expect(guidance(page)).toHaveCount(1);
@@ -225,20 +227,22 @@ test.describe('the AI check', () => {
     }
   });
 
-  test('guidance longer than the screen can all be read with the keyboard alone (REQ-AIC-032)', async ({
+  test('at 320 px, guidance much longer than the screen can all be read with the keyboard alone, and Escape goes back to its row (REQ-AIC-032)', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
     await useSession(page, fresh());
     await page.route('**/v1/moderation/stories/mod_video', async (route) => {
       const response = await route.fetch();
       const body = await response.json();
       for (const area of body.aiCheck.runs[0].areas)
-        area.guidance = `Firstword ${'purple kettles hum beside tall ladders '.repeat(45)}lastword`;
+        area.guidance = `Firstword ${'purple kettles hum beside tall ladders '.repeat(220)}lastword`;
       return route.fulfill({ response, json: body });
     });
     await open(page, 'mod_video');
     const rows = areas(page).getByRole('button');
     await expect(rows).toHaveCount(3);
+    const words = page.getByRole('region', { name: /^Guidance for Area/ });
     /** Whether a word of the panel is on the screen, with nothing over it. */
     const shows = (word: string) =>
       guidance(page).evaluate((panel, word) => {
@@ -257,22 +261,55 @@ test.describe('the AI check', () => {
         }
         return false;
       }, word);
-    const scrollTo = (key: string, word: string) =>
+    const press = (key: string, word: string) =>
       expect(async () => {
-        if (!(await shows(word))) await page.keyboard.press(key);
+        await page.keyboard.press(key);
         expect(await shows(word)).toBe(true);
-      }).toPass({ intervals: [20] });
+      }).toPass({ intervals: [100] });
     await rows.first().focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
-    for (const i of [0, 1, 2]) {
+    for (const [i, name] of [
+      'Guidance for Area one',
+      'Guidance for Area two with a longer name than most',
+      'Guidance for Area three',
+    ].entries()) {
       await expect(rows.nth(i)).toBeFocused();
-      await expect(guidance(page)).toHaveCount(1);
-      await scrollTo('ArrowDown', 'lastword');
-      await scrollTo('ArrowUp', 'Firstword');
+      await expect(guidance(page)).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Tab');
+      await expect(words).toBeFocused();
+      await expect(words).toHaveAccessibleName(name);
+      await press('End', 'lastword');
+      await press('Home', 'Firstword');
+      await expect(guidance(page)).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Shift+Tab');
       await expect(rows.nth(i)).toBeFocused();
       await page.keyboard.press('Tab');
+      await expect(words).toBeFocused();
+      if (i < 2) await page.keyboard.press('Tab');
     }
+    await page.keyboard.press('Escape');
+    await expect(guidance(page)).toHaveCount(0);
+    await expect(rows.nth(2)).toBeFocused();
+  });
+
+  test('pointing at another area while one’s guidance has the focus doesn’t lose the focus (REQ-AIC-032)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name.startsWith('phone'), 'no pointer that hovers');
+    await useSession(page, fresh());
+    await open(page, 'mod_video');
+    const rows = areas(page).getByRole('button');
+    await rows.nth(2).hover();
+    await guidance(page).getByText('Blue three lamps').click();
+    const words = page.getByRole('region', { name: 'Guidance for Area three' });
+    await expect(words).toBeFocused();
+    // It stays open for the focus once the pointer has left.
+    await page.mouse.move(0, 0);
+    await expect(words).toBeFocused();
+    await rows.first().hover();
+    await expect(guidance(page)).toContainText('Blue one lamps');
+    await expect(rows.nth(2)).toBeFocused();
   });
 
   test('“Check again with AI” asks once and shows the new run without leaving the page, while the decision stays open (REQ-AIC-013, REQ-AIC-014, REQ-AIC-034)', async ({
@@ -413,6 +450,95 @@ test.describe('the AI check', () => {
       'No rating has come back after 10 minutes. You can check again.',
     );
     await expect(again(page)).toBeEnabled();
+  });
+
+  for (const last of ['stalls', 'fails'] as const)
+    test(`a story still queued after 10 minutes says “Couldn’t be made” and can be checked again, when the last read ${last}; a later answer replaces that (REQ-AIC-011, REQ-AIC-034, REQ-AIC-035)`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await useSession(page, fresh());
+      await open(page, 'mod_written');
+      await expect(card(page)).toContainText('Queued for AI check');
+      await freeze(page);
+      const opened = await page.evaluate(() => Date.now());
+      // From the first look on.
+      let asked = 0;
+      let rated = false;
+      await page.route(
+        '**/v1/moderation/stories/mod_written',
+        async (route) => {
+          asked++;
+          if (!rated) return last === 'fails' ? route.abort() : undefined;
+          const response = await route.fetch();
+          const body = await response.json();
+          const from = await page.request.get(
+            `${STUB_USER_URL}/v1/moderation/stories/mod_video`,
+            { headers: route.request().headers() },
+          );
+          body.aiCheck = (await from.json()).aiCheck;
+          return route.fulfill({ response, json: body });
+        },
+      );
+      await expect(async () => {
+        await page.clock.runFor(1_000);
+        expect(asked).toBeGreaterThan(0);
+      }).toPass();
+      // The wait began before the clock stopped, a moment after the page opened.
+      const now = await page.evaluate(() => Date.now());
+      await page.clock.fastForward(opened + 540_000 - now);
+      await expect(card(page)).toContainText('Queued for AI check');
+      await expect(again(page)).toHaveCount(0);
+      await page.clock.runFor(60_000);
+      await expect(card(page).locator('[data-slot=status-badge]')).toHaveText(
+        'Couldn’t be made',
+      );
+      await expect(card(page)).toContainText(
+        'No rating came back from the AI check.',
+      );
+      await expect(again(page)).toBeEnabled();
+
+      // The page's own refresh, once a minute.
+      rated = true;
+      await page.clock.runFor(60_000);
+      await expect(card(page).getByText('Main rating: 35%')).toBeVisible();
+      await expect(card(page)).not.toContainText('Couldn’t be made');
+    });
+
+  test('a card whose read has no answer yet when the page is shown again waits for it before its next (REQ-AIC-035)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await useSession(page, fresh());
+    await open(page, 'mod_written');
+    await expect(card(page)).toContainText('Queued for AI check');
+    await freeze(page);
+    let reads = 0;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/v1/moderation/stories/mod_written', async (route) => {
+      if (++reads === 1) await held;
+      return route.continue();
+    });
+    await expect(async () => {
+      await page.clock.runFor(1_000);
+      expect(reads).toBe(1);
+    }).toPass();
+    await setVisible(page, 'hidden');
+    const refreshed = page.waitForResponse('**/stories/mod_written');
+    await setVisible(page, 'visible');
+    // The page's own refresh is answered; the card's read still isn't.
+    await (await refreshed).finished();
+    expect(reads).toBe(2);
+    await page.clock.runFor(12_000);
+    const late = page.waitForResponse('**/stories/mod_written');
+    answer();
+    await (await late).finished();
+    expect(reads).toBe(2);
+    await expect(async () => {
+      await page.clock.runFor(1_000);
+      expect(reads).toBe(3);
+    }).toPass();
   });
 
   test('a queued story’s rating shows by itself once it is made (REQ-AIC-035)', async ({
