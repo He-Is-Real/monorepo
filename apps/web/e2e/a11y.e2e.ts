@@ -412,8 +412,8 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
   ],
   [
     'moderator-ai-check-',
-    '/moderation/mod_video',
-    'The night I stopped running',
+    '/moderation/mod_wait_06',
+    'Waiting story 6',
     (p) => p.locator('[data-ai-area]'),
   ],
   [

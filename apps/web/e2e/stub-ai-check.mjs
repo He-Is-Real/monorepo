@@ -51,7 +51,10 @@ const STATES = {
   mod_wait_05: { state: 'paused', resumesOn: '2026-12-01' },
   mod_wait_06: {
     state: 'rated',
-    runs: [run('run-6', at('04', '08:00'), 5, 0)],
+    runs: [
+      run('run-6', at('04', '08:00'), 5, 0),
+      run('run-5', at('03', '08:00'), 4, 55),
+    ],
   },
   // A lost request: no attempt to show.
   mod_wait_07: { state: 'failed' },

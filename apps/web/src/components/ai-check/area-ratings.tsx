@@ -11,8 +11,9 @@ const LEAVE_MS = 200;
 /**
  * One rating's areas, each a row with its bar and score. Pointing at a row, tabbing to it or tapping
  * it shows what that rating's configuration asked the AI about the area; the panel stays while the
- * pointer is in it, and Escape closes it (WCAG 1.4.13). Screen readers get the same words as the
- * row's description, whether or not the panel is open.
+ * pointer is in it, and Escape closes it (WCAG 1.4.13). The focus stays on the row, so the panel
+ * never scrolls inside: the arrow keys scroll the page, and a long panel with it. Screen readers get
+ * the same words as the row's description, whether or not the panel is open.
  */
 export function AreaRatings({
   areas,
@@ -98,9 +99,15 @@ export function AreaRatings({
                 // The row's description already says it.
                 aria-hidden="true"
                 align="start"
+                grows
                 className="w-72 px-4 py-3"
                 onPointerEnter={() => enter(area.key)}
                 onPointerLeave={leave}
+                // Neither the row pointed at nor the one with the focus keeps its panel.
+                onEscapeKeyDown={() => {
+                  setPointed(null);
+                  setFocused(null);
+                }}
                 // The focus stays on the row, and a press on the row isn't one outside its panel.
                 onOpenAutoFocus={(e) => e.preventDefault()}
                 onCloseAutoFocus={(e) => e.preventDefault()}
@@ -117,7 +124,10 @@ export function AreaRatings({
                 <Text size="small" tone="quiet">
                   {asked}
                 </Text>
-                <Text size="small" className="mt-1.5 whitespace-pre-line">
+                <Text
+                  size="small"
+                  className="mt-1.5 [overflow-wrap:anywhere] whitespace-pre-line"
+                >
                   {area.guidance}
                 </Text>
               </PopoverPanel>

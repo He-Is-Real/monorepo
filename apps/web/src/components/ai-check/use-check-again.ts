@@ -13,7 +13,8 @@ const GIVE_UP_MS = 10 * 60_000;
 /**
  * "Check again with AI": one press asks for one rating and waits for it, so the button can't start
  * two. While a rating is on its way (asked for here, or the story is queued), it looks every few
- * seconds, for 10 minutes at most.
+ * seconds, for 10 minutes at most, however slow the reads are. While the page is hidden it runs no
+ * timer.
  */
 export function useCheckAgain(
   id: string,
@@ -38,21 +39,32 @@ export function useCheckAgain(
   useEffect(() => {
     if (!expecting) return;
     const until = Date.now() + GIVE_UP_MS;
-    let timer: ReturnType<typeof setTimeout>;
+    let looking: ReturnType<typeof setTimeout> | undefined;
+    let ending: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    const pause = () => {
+      clearTimeout(looking);
+      clearTimeout(ending);
+    };
     // The next look waits for this one's answer, so a slow connection never piles them up.
     const next = () => {
-      timer = setTimeout(() => {
-        if (Date.now() >= until) return setGaveUp(true);
-        void look().then(() => {
-          if (!stopped) next();
-        });
-      }, LOOK_MS);
+      clearTimeout(looking);
+      if (stopped || document.visibilityState !== 'visible') return;
+      looking = setTimeout(() => void look().then(next), LOOK_MS);
     };
-    next();
+    // Back in view, the page itself reads the story at once; the 10 minutes went on meanwhile.
+    const run = () => {
+      pause();
+      if (document.visibilityState !== 'visible') return;
+      ending = setTimeout(() => setGaveUp(true), until - Date.now());
+      next();
+    };
+    run();
+    document.addEventListener('visibilitychange', run);
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      pause();
+      document.removeEventListener('visibilitychange', run);
     };
   }, [expecting, look]);
 
