@@ -563,6 +563,7 @@ test.describe('/admin/ai-check', () => {
     await page.clock.pauseAt(Date.now() + 60_000);
     await prompt(page).fill('Nine paper boats.');
     await menuLink(page, 'Themes').click();
+    expect(dialogs).toEqual([]);
     await expect.poll(() => sent).toEqual(['draft: Nine paper boats.']);
     await page.clock.resume();
     await expect(
