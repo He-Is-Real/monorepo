@@ -45,6 +45,8 @@ export function useTests(
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [problem, setProblem] = useState<ReactNode>(null);
+  /** Why the results couldn't be read at all. */
+  const [unread, setUnread] = useState<ReactNode>(null);
   const [retry, setRetry] = useState(0);
   /** From the press until api-admin has said it started, whatever the page shows meanwhile. */
   const [starting, setStarting] = useState<TestSet | null>(null);
@@ -107,7 +109,7 @@ export function useTests(
       },
       (err: unknown) =>
         !gone &&
-        setProblem(staffProblem(err, 'The results couldn’t be loaded.')),
+        setUnread(staffProblem(err, 'The results couldn’t be loaded.')),
     );
     return () => {
       gone = true;
@@ -121,6 +123,7 @@ export function useTests(
       watching.current = null;
       setProgress(null);
       setProblem(null);
+      setUnread(null);
     },
     [config],
   );
@@ -164,10 +167,13 @@ export function useTests(
   return {
     results,
     progress: starting ? { set: starting, done: 0, total: null } : progress,
-    problem,
+    problem: problem ?? (results ? null : unread),
+    /** Why there are no results, and no test stories for the map's search; null once there are. */
+    unread: results ? null : unread,
     start,
     again: () => {
       setProblem(null);
+      setUnread(null);
       setRetry((n) => n + 1);
     },
   };

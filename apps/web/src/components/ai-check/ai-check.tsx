@@ -262,14 +262,21 @@ function Page({
     principles,
   );
   const isDraft = version === nextVersion;
-  const busy = status.kind === 'busy';
+  const busy =
+    status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
   const { tests, tested, stories, ofDraft } = useShownTests(
     client,
     saved,
     draft,
     changed ? words : null,
   );
-  const map = useMapStory(client, saved, stories, tested?.version ?? null);
+  const map = useMapStory(
+    client,
+    saved,
+    stories,
+    tested?.version ?? null,
+    isDraft,
+  );
 
   useEffect(() => {
     // A Moderator never hears of a draft: before the first version there is no number to show.
@@ -380,6 +387,8 @@ function Page({
         client={client}
         map={map}
         tests={stories}
+        testsProblem={tests.unread}
+        onReadTests={tests.again}
         form={form}
         version={version}
         draft={isDraft}

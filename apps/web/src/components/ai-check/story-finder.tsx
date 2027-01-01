@@ -25,6 +25,9 @@ const MOST = 5;
 /** api-admin's limit on a title search. */
 const SEARCH_MAX = 100;
 
+/** The message while no waiting story matches: the test stories decide what is said. */
+const NONE_WAITING = 'none';
+
 const BOX = 'ai-check-story';
 
 /**
@@ -36,19 +39,26 @@ export function StoryFinder({
   client,
   title,
   tests,
+  testsFailed,
   open,
 }: {
   client: ApiUser;
   /** The title of the story on the map, shown while nothing is being typed. */
   title: string;
   tests: TestStory[];
-  /** Puts a story on the map; false when there is no such story. */
-  open: (subject: Subject) => Promise<boolean>;
+  /** They couldn't be read: only waiting stories are searched. */
+  testsFailed: boolean;
+  /**
+   * Puts a story on the map, if it is still `wanted` once read; false when there is no such story.
+   */
+  open: (subject: Subject, wanted?: () => boolean) => Promise<boolean>;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<Row[]>([]);
   const [message, setMessage] = useState<ReactNode>(null);
   const search = useRef(0);
+  /** Goes up with each change of the words: what was looked up for the ones before is dropped. */
+  const edits = useRef(0);
   const words = (typed ?? '').trim();
   const matches = words
     ? tests
@@ -65,10 +75,11 @@ export function StoryFinder({
 
   /** Opens the story `id` names; false when there is none. */
   const openId = async (id: string, mine: number) => {
-    const found = await open({
-      kind: tests.some((t) => t.id === id) ? 'testStory' : 'story',
-      id,
-    });
+    const edit = edits.current;
+    const found = await open(
+      { kind: tests.some((t) => t.id === id) ? 'testStory' : 'story', id },
+      () => edits.current === edit,
+    );
     if (found && search.current === mine) done();
     return found;
   };
@@ -80,6 +91,7 @@ export function StoryFinder({
     try {
       if (named && (named.sure || entered) && (await openId(named.id, mine)))
         return;
+      if (search.current !== mine) return;
       const query = [...text].slice(0, SEARCH_MAX).join('');
       const { data } = await read<{ data: Row[] }>(
         client,
@@ -87,12 +99,7 @@ export function StoryFinder({
       );
       if (search.current !== mine) return;
       setWaiting(data);
-      const some = data.length > 0 || matchesAny(tests, text);
-      setMessage(
-        some
-          ? null
-          : 'No waiting story or test story has this title, link or id.',
-      );
+      setMessage(data.length > 0 ? null : NONE_WAITING);
     } catch (err) {
       if (search.current !== mine) return;
       setWaiting([]);
@@ -112,6 +119,12 @@ export function StoryFinder({
     );
     return () => clearTimeout(timer);
   }, [words]);
+
+  const none = testsFailed
+    ? 'No waiting story has this title, link or id.'
+    : 'No waiting story or test story has this title, link or id.';
+  const said =
+    message === NONE_WAITING ? (matches.length ? null : none) : message;
 
   const groups: ComboboxGroup[] = words
     ? [
@@ -153,11 +166,12 @@ export function StoryFinder({
         placeholder="Paste a story’s link or id, or type part of its title"
         groups={groups}
         match={words}
-        message={words ? message : null}
+        message={words ? said : null}
         onValueChange={(text) => {
           setTyped(text);
+          edits.current++;
+          search.current++;
           if (!text.trim()) {
-            search.current++;
             setWaiting([]);
             setMessage(null);
           }
@@ -175,9 +189,6 @@ export function StoryFinder({
     </div>
   );
 }
-
-const matchesAny = (tests: TestStory[], text: string) =>
-  tests.some((t) => t.title.toLowerCase().includes(text.toLowerCase()));
 
 /** Whether `err` says there is no such story. */
 export const isNotFound = (err: unknown): boolean =>

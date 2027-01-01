@@ -33,6 +33,16 @@ export interface MapStory extends Subject {
   rating: (Scores & { configVersion: number | null }) | null;
 }
 
+type Drawn = NonNullable<MapStory['rating']>;
+
+/** The story that was opened, with what this page has checked it with. */
+interface Opened extends Omit<MapStory, 'rating'> {
+  /** The newest rating by a saved version; for a test story, only one made on this page. */
+  saved: Drawn | null;
+  /** The rating of the draft checked last, kept apart: Undo brings the saved one back. */
+  draft: Drawn | null;
+}
+
 /** api-admin's `StoryModeration`, as far as the map reads it. */
 interface Story {
   title: string;
@@ -52,9 +62,11 @@ export function useMapStory(
   tests: TestStory[],
   /** The configuration that rated the test stories; null: a draft. */
   version: number | null,
+  /** The page has changes that aren't saved: a draft's rating is the one to draw. */
+  isDraft: boolean,
 ) {
   const first = saved?.lastCheckedStoryId;
-  const [story, setStory] = useState<MapStory | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);
   /** Goes up with each story opened: a slower one before it, or its check, is no longer wanted. */
@@ -63,14 +75,17 @@ export function useMapStory(
   useEffect(() => () => stop.current?.abort(), []);
 
   const open = useCallback(
-    async (subject: Subject): Promise<boolean> => {
+    async (
+      subject: Subject,
+      wanted: () => boolean = () => true,
+    ): Promise<boolean> => {
       const mine = ++turn.current;
-      const show = (next: MapStory) => {
-        if (turn.current !== mine) return;
+      const show = (next: Opened) => {
+        if (turn.current !== mine || !wanted()) return;
         stop.current?.abort();
         setChecking(false);
         setProblem(null);
-        setStory(next);
+        setOpened(next);
       };
       if (subject.kind === 'testStory') {
         const test = tests.find((t) => t.id === subject.id);
@@ -79,7 +94,8 @@ export function useMapStory(
           ...subject,
           title: test.title,
           state: null,
-          rating: test.rating && { ...test.rating, configVersion: version },
+          saved: null,
+          draft: null,
         });
         return true;
       }
@@ -92,25 +108,34 @@ export function useMapStory(
           ...subject,
           title,
           state: aiCheck.state,
-          rating: aiCheck.runs[0] ?? null,
+          saved: aiCheck.runs[0] ?? null,
+          draft: null,
         });
         return true;
       } catch (err) {
         if (isNotFound(err)) return false;
-        if (turn.current === mine)
+        if (turn.current === mine && wanted())
           setProblem(staffProblem(err, 'The story couldn’t be opened.'));
         return true;
       }
     },
-    [client, tests, version],
+    [client, tests],
   );
 
-  const opened = useRef(false);
+  const begun = useRef(false);
   useEffect(() => {
-    if (opened.current || !first) return;
-    opened.current = true;
+    if (begun.current || !first) return;
+    begun.current = true;
     void open({ kind: 'story', id: first });
   }, [first, open]);
+
+  const story = opened && drawnOf(opened, tests, version, isDraft);
+
+  // A draft's failure goes when its rating does.
+  const failure =
+    isDraft && !checking && opened?.draft?.main === null
+      ? failedWords(opened.draft.error)
+      : null;
 
   /** Checks the story shown. `refused` hears why it couldn't be asked, and may take it over. */
   const check = async (
@@ -134,8 +159,15 @@ export function useMapStory(
       if (!rating)
         setProblem('No rating came in 10 minutes. You can check it again.');
       else {
-        setStory((s) => s && { ...s, state: null, rating });
-        if (rating.main === null) setProblem(failedWords(rating.error));
+        setOpened(
+          (s) =>
+            s &&
+            (rating.configVersion === null
+              ? { ...s, draft: rating }
+              : { ...s, state: null, saved: rating }),
+        );
+        if (rating.configVersion !== null && rating.main === null)
+          setProblem(failedWords(rating.error));
       }
     } catch (err) {
       if (wait.signal.aborted) return;
@@ -145,7 +177,25 @@ export function useMapStory(
     if (!wait.signal.aborted) setChecking(false);
   };
 
-  return { story, checking, problem, open, check };
+  return { story, checking, problem: problem ?? failure, open, check };
+}
+
+/** The story as the map draws it: with the draft's rating only while the page is a draft. */
+function drawnOf(
+  { saved, draft, ...story }: Opened,
+  tests: TestStory[],
+  version: number | null,
+  isDraft: boolean,
+): MapStory {
+  if (isDraft && draft) return { ...story, state: null, rating: draft };
+  const tested =
+    story.kind === 'testStory'
+      ? tests.find((t) => t.id === story.id)?.rating
+      : null;
+  const inTest = tested ? { ...tested, configVersion: version } : null;
+  // A draft's test comes before what the version in use gave; after Undo, only the latter is left.
+  const ofDraft = isDraft && version === null ? inTest : null;
+  return { ...story, rating: ofDraft ?? saved ?? inTest };
 }
 
 /** "Check again with AI" on a story, with the version in use: for Moderators and Admins. */

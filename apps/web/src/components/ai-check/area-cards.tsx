@@ -120,7 +120,8 @@ export function AreaCards({
           field="New area’s title"
           max={TITLE_MAX}
           onAdd={(title) => {
-            const id = `new-${++next}`;
+            // Never a saved area's key: those have no colon.
+            const id = `new:${++next}`;
             onChange([...areas, { id, title, guidance: '' }]);
             // Once the card is there: the guidance is what it still needs.
             setTimeout(() => document.getElementById(guidanceId(id))?.focus());

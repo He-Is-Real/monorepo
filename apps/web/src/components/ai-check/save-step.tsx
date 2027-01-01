@@ -11,8 +11,11 @@ export const LOAD_FAILED = 'The AI check’s configuration couldn’t be loaded.
 export type Status =
   | { kind: 'idle' | 'confirm' | 'busy' }
   | { kind: 'error'; message: ReactNode }
-  /** Another version was saved meanwhile. `failed`: reloading didn't work either. */
-  | { kind: 'stale'; failed?: ReactNode };
+  /**
+   * Another version was saved meanwhile. `failed`: reloading didn't work either. `reloading`: the newer
+   * version is on its way, and nothing can be typed that its arrival would lose.
+   */
+  | { kind: 'stale'; failed?: ReactNode; reloading?: boolean };
 
 /** What just happened, focused as the page starts again. */
 export function StartNotice({
@@ -85,7 +88,9 @@ export function SaveStep({
         </ul>
       </Confirm>
     );
+  const reloading = status.kind === 'stale' && !!status.reloading;
   const reload = () => {
+    setStatus({ kind: 'stale', reloading: true });
     onReload().catch((err: unknown) =>
       setStatus({ kind: 'stale', failed: staffProblem(err, LOAD_FAILED) }),
     );
@@ -110,7 +115,13 @@ export function SaveStep({
                 it. What you typed stays on the page.
               </p>
               {status.failed && <p className="mt-2">{status.failed}</p>}
-              <Button type="button" wrap className="mt-3" onClick={reload}>
+              <Button
+                type="button"
+                wrap
+                className="mt-3"
+                disabled={reloading}
+                onClick={reload}
+              >
                 Reload
               </Button>
             </>
@@ -120,7 +131,7 @@ export function SaveStep({
       {changes.length > 0 && (
         <SaveBar
           changes={changes}
-          busy={status.kind === 'busy'}
+          busy={status.kind === 'busy' || reloading}
           stale={status.kind === 'stale'}
           onUndo={onUndo}
           saveRef={saveButton}

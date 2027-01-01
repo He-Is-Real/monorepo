@@ -36,6 +36,26 @@ const results = (page: Page) => page.locator('[data-tests-results]');
 const counts = (page: Page) =>
   results(page).locator('[data-tests-counts] > li');
 const stories = (page: Page) => page.locator('[data-test-story]');
+/** What the page asks api-admin from now on, as "POST /v1/…", without the looks at another page. */
+function asksOf(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith('/v1/') && r.method() !== 'OPTIONS')
+      asked.push(`${r.method()} ${pathname}`);
+  });
+  return asked;
+}
+/** Holds every answer from `url` until the function it gives is called. */
+async function hold(page: Page, url: string): Promise<() => void> {
+  let release = () => undefined as void;
+  const released = new Promise<void>((done) => (release = done));
+  await page.route(url, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
 /** The areas' titles in the page's order. */
 const areas = (page: Page) =>
   page
@@ -96,26 +116,135 @@ test.describe('/admin/ai-check', () => {
     await expect(scores(page)).toHaveText(
       'These scores: version 2, 28 Dec 2026, 03:00.',
     );
-    for (const [name, href] of [
-      ['Title', '/moderation/mod_written'],
+    const story = '/moderation/mod_written';
+    const rating = `${story}#ai-check-heading`;
+    const stations = [
+      ['Title', story],
+      ['Themes', story],
+      ['Body', story],
+      ['Transcript', story],
       ['System prompt', '#prompt'],
       ['3 areas', '#areas'],
       ['Sharing Principles v1', '#principles'],
+      ['Story', story],
       ['v2 config, Live', '#version'],
-      ['Area three: 35', '/moderation/mod_written#ai-check-heading'],
-      [
-        'Main rating: 35%, lowest stop',
-        '/moderation/mod_written#ai-check-heading',
-      ],
-    ])
+      ['AI', '#prompt'],
+      ['Area one: 90', rating],
+      ['Area two: 62', rating],
+      ['Area three: 35', rating],
+      ['Main rating: 35%, lowest stop', rating],
+    ];
+    // All of them, and no station that isn't a link.
+    await expect(map(page).getByRole('link')).toHaveCount(stations.length);
+    expect(
+      await map(page).locator('circle[r="8"], circle[r="9"]').count(),
+    ).toBe(await map(page).locator('a circle[r="8"], a circle[r="9"]').count());
+    for (const [name, href] of stations) {
       await expect(
         map(page).getByRole('link', { name, exact: true }),
       ).toHaveAttribute('href', href);
+      if (href.startsWith('#')) await expect(page.locator(href)).toHaveCount(1);
+    }
     await expect(
       page
         .getByRole('navigation', { name: 'Admin pages' })
         .getByRole('link', { name: 'AI check' }),
     ).toHaveAttribute('aria-current', 'page');
+  });
+
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`the map’s lines stand out from it at 3:1 or more, ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await open(page, 'admin-ai', LIVE);
+      await expect(map(page)).toBeVisible();
+      const contrasts = await map(page).evaluate((svg) => {
+        const ink = document.createElement('canvas').getContext('2d');
+        if (!ink) throw new Error('no canvas');
+        /** The colours painted over each other, as the screen shows them. */
+        const painted = (...layers: [string, number][]) => {
+          for (const [colour, alpha] of layers) {
+            ink.globalAlpha = alpha;
+            ink.fillStyle = colour;
+            ink.fillRect(0, 0, 1, 1);
+          }
+          return [...ink.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        };
+        const light = (rgb: number[]) => {
+          const [r, g, b] = rgb.map((c) => {
+            const v = c / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const box = svg.parentElement;
+        if (!box) throw new Error('no box');
+        const behind = getComputedStyle(box).backgroundColor;
+        const back = light(painted([behind, 1]));
+        return [...svg.querySelectorAll('path')].map((path) => {
+          const { stroke, opacity, strokeOpacity } = getComputedStyle(path);
+          const line = light(
+            painted(
+              [behind, 1],
+              [stroke, Number(opacity) * Number(strokeOpacity)],
+            ),
+          );
+          return (Math.max(line, back) + 0.05) / (Math.min(line, back) + 0.05);
+        });
+      });
+      // Seven inputs, the two lines they merge into, and the output line.
+      expect(contrasts).toHaveLength(10);
+      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+    });
+
+  test('a link whose words are typed over before it opens changes nothing on the map (REQ-AIC-041)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+    const linked = '**/v1/moderation/stories/mod_video';
+    const asked = page.waitForRequest(linked);
+    const release = await hold(page, linked);
+    await finder(page).fill('https://example.com/moderation/mod_video');
+    await asked;
+    await finder(page).fill('k');
+    const answered = page.waitForResponse(linked);
+    release();
+    await answered;
+    // The later search is answered after it.
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByRole('option', { name: /A kettle that never was/ }),
+    ).toBeVisible();
+    await expect(page.getByText('Looking…')).toHaveCount(0);
+    await expect(finder(page)).toHaveValue('kettle');
+    await expect(
+      map(page).getByRole('link', { name: 'Title', exact: true }),
+    ).toHaveAttribute('href', '/moderation/mod_written');
+  });
+
+  test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-041)', async ({
+    page,
+  }) => {
+    const all = '**/v1/admin/rating-test-stories*';
+    await page.route(all, (r) => r.abort());
+    await open(page, 'admin-ai', LIVE);
+    const problem = page.locator('[data-finder-problem]');
+    await expect(problem).toContainText(
+      'The test stories can’t be searched. We couldn’t reach He Is Real',
+    );
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByText('No waiting story has this title, link or id.'),
+    ).toBeVisible();
+    await page.unroute(all);
+    await problem.getByRole('button', { name: 'Try again' }).click();
+    await expect(problem).toHaveCount(0);
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByRole('option', { name: /A kettle that never was/ }),
+    ).toBeVisible();
   });
 
   test('the search box finds waiting stories and test stories by title, and opens a link or an id at once (REQ-AIC-041)', async ({
@@ -158,10 +287,7 @@ test.describe('/admin/ai-check', () => {
   }) => {
     await open(page, 'moderator-ai', LIVE);
     await expect(scores(page)).toContainText('These scores');
-    const asked: string[] = [];
-    page.on('request', (r) => {
-      if (r.method() === 'POST') asked.push(new URL(r.url()).pathname);
-    });
+    const asked = asksOf(page);
     await page.getByRole('button', { name: 'Check again with AI' }).click();
     await expect(
       page.getByRole('button', { name: 'Checking…' }),
@@ -172,9 +298,11 @@ test.describe('/admin/ai-check', () => {
     await expect(
       page.getByRole('button', { name: 'Check again with AI' }),
     ).toBeEnabled();
-    expect(asked.filter((p) => p.endsWith('/ai-check'))).toEqual([
-      '/v1/moderation/stories/mod_written/ai-check',
-    ]);
+    // One check, then looks for its rating until it is there.
+    expect(asked[0]).toBe('POST /v1/moderation/stories/mod_written/ai-check');
+    expect(new Set(asked.slice(1))).toEqual(
+      new Set(['GET /v1/admin/ratings/rating_1']),
+    );
   });
 
   test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042)', async ({
@@ -197,6 +325,25 @@ test.describe('/admin/ai-check', () => {
       map(page).getByRole('link', { name: 'Main rating: 76%, lowest stop' }),
     ).toBeVisible();
 
+    // Undo brings the saved version's rating back with its words.
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(scores(page)).toHaveText(
+      'These scores: version 2, 28 Dec 2026, 03:00.',
+    );
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 35%, lowest stop' }),
+    ).toBeVisible();
+
+    // The review page of the story still has only the saved version's.
+    const review = await page.context().newPage();
+    await review.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    const check = review.getByRole('region', { name: 'AI check' });
+    await expect(check).toContainText('35%');
+    await expect(check).not.toContainText('76');
+    await expect(check).not.toContainText(/draft/i);
+    await review.close();
+
+    await prompt(page).fill('Nine paper boats.');
     page.on('dialog', (d) => void d.accept());
     await page.reload();
     await expect(prompt(page)).toHaveValue('Nine paper boats.');
@@ -268,6 +415,34 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
+  test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-043)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const add = async (title: string) => {
+      await page.getByRole('button', { name: 'Add an area' }).click();
+      await page.getByLabel('New area’s title').fill(title);
+      await page.keyboard.press('Enter');
+    };
+    // Every key a title can give: the page's own id for a new area is none of them.
+    await add('New 1');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-area="New 1"]')).toBeVisible();
+    await add('Area five');
+    await page.keyboard.type('Green clouds.');
+    await expect(
+      page.locator('[data-area="Area five"]').getByLabel('Guidance'),
+    ).toHaveValue('Green clouds.');
+    await expect(
+      page.locator('[data-area="New 1"]').getByLabel('Guidance'),
+    ).toHaveValue('');
+  });
+
   test('a mouse drags an area card to a new place (REQ-AIC-043)', async ({
     page,
   }, info) => {
@@ -315,12 +490,24 @@ test.describe('/admin/ai-check', () => {
     await expect(prompt(page)).toHaveValue('Ten paper boats.');
     await page.unroute('**/v1/admin/rating-configs/current');
 
+    // While a slow reload is on its way, the keys do nothing: nothing can be typed and then lost.
+    const release = await hold(page, '**/v1/admin/rating-configs/current');
+    await prompt(page).fill('Ten paper boats and a raft.');
     await stale.getByRole('button', { name: 'Reload' }).click();
+    await expect(stale.getByRole('button', { name: 'Reload' })).toBeDisabled();
+    await expect(
+      saveBar(page).getByRole('button', { name: 'Undo' }),
+    ).toBeDisabled();
+    await prompt(page).click({ force: true });
+    await page.keyboard.type(' More.');
+    const shown = await prompt(page).inputValue();
+    release();
     await expect(
       page.getByRole('heading', { level: 1, name: 'AI check · v4 Draft' }),
     ).toBeVisible();
+    await expect(prompt(page)).toHaveValue(shown);
+    expect(shown).toBe('Ten paper boats and a raft.');
     await expect(page.locator('[data-save-status="reloaded"]')).toBeFocused();
-    await expect(prompt(page)).toHaveValue('Ten paper boats.');
     // What the other Admin added is listed, as it would go.
     await expect(saveBar(page)).toContainText(
       'Area “Area of another Admin”: removed',
@@ -333,6 +520,7 @@ test.describe('/admin/ai-check', () => {
   test('a Moderator reads the version in use as text and can change nothing (REQ-AIC-045)', async ({
     page,
   }) => {
+    const asked = asksOf(page);
     await open(page, 'moderator-ai', LIVE);
     await expect(
       page.getByText('Only an Admin can change this configuration.'),
@@ -361,6 +549,15 @@ test.describe('/admin/ai-check', () => {
     await expect(
       page.getByRole('button', { name: 'Check again with AI' }),
     ).toBeDisabled();
+    // Nothing was sent, and of the configurations only the saved ones were asked for.
+    expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
+    expect(new Set(asked.filter((a) => a.includes('/v1/admin/')))).toEqual(
+      new Set([
+        'GET /v1/admin/rating-configs/current',
+        'GET /v1/admin/rating-configs',
+        'GET /v1/admin/rating-test-stories',
+      ]),
+    );
   });
 
   test('while the AI check is off, the page says so (REQ-AIC-011)', async ({

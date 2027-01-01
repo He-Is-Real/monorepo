@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { ApiUser } from '@/lib/api-user';
 import { Button, Notice, Text, TubeMap, type TubeStop } from '@heisreal/web-ui';
 import { savedAt, type TestStory } from './admin-api';
@@ -76,6 +77,8 @@ export function AiCheckMap({
   client,
   map,
   tests,
+  testsProblem,
+  onReadTests,
   form,
   version,
   draft,
@@ -85,6 +88,9 @@ export function AiCheckMap({
   client: ApiUser;
   map: ReturnType<typeof useMapStory>;
   tests: TestStory[];
+  /** Why the test stories couldn't be read, so the search finds waiting stories only. */
+  testsProblem: ReactNode;
+  onReadTests: () => void;
   form: Form;
   /** The title's version: the one in use, or the next for a draft. */
   version: number;
@@ -140,6 +146,7 @@ export function AiCheckMap({
           client={client}
           title={story?.title ?? ''}
           tests={tests}
+          testsFailed={!!testsProblem}
           open={map.open}
         />
         <Button
@@ -152,6 +159,19 @@ export function AiCheckMap({
           {checkLabel(checking, draft)}
         </Button>
       </div>
+      {testsProblem && (
+        <Notice
+          kind="danger"
+          role="alert"
+          className="mt-3"
+          data-finder-problem=""
+        >
+          <p>The test stories can’t be searched. {testsProblem}</p>
+          <Button type="button" wrap className="mt-3" onClick={onReadTests}>
+            Try again
+          </Button>
+        </Notice>
+      )}
       {why && (
         <Text size="small" tone="quiet" className="mt-2" data-check-why="">
           {why}
