@@ -146,10 +146,13 @@ paths:
           in: query
           description: |
             `oldest` (default) or `newest` by when the story entered its state; `changed`
-            by when the story last changed, newest first.
+            by when the story last changed, newest first. `rating`: the AI check's lowest main
+            rating first, stories without one last, equal ones oldest first; only with `state`
+            `pending` or `processing` (`400` otherwise). Later pages keep the order of the first: a
+            rating made since shows in its row's `aiCheck` but moves no story.
           schema:
             type: string
-            enum: [oldest, newest, changed]
+            enum: [oldest, newest, changed, rating]
             default: oldest
         - $ref: './components.yaml#/components/parameters/limit'
         - $ref: './components.yaml#/components/parameters/cursor'
@@ -599,6 +602,40 @@ paths:
           $ref: './components.yaml#/components/responses/PreconditionFailed'
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/moderation/stories/{id}/ai-check:
+    post:
+      tags: [Moderation]
+      operationId: checkStoryAgain
+      summary: Have the AI rate a story once more
+      description: |
+        Command `CheckStoryAgain` ("Check again with AI"): asks for one rating with the version in use
+        and answers at once with its id; the rating shows in the story's `aiCheck.runs` once it is made.
+        It changes nothing on the story, so it takes no `If-Match`, and no `Idempotency-Key`: asking twice
+        is two ratings. `404` too for a story never sent for review. `409`: `ai_check_off`,
+        `no_configuration`, `transcript_not_ready`, `transcript_unavailable`.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/storyId'
+      responses:
+        '202':
+          description: Asked for.
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingAsked'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './components.yaml#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceRestarting'
         '5XX':

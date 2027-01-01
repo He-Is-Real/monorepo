@@ -760,6 +760,9 @@ const LIST_WAIT = {
 /** Why a story can't be approved yet, the same on the list and on its page; else null. */
 const waitFor = (s) =>
   (s.status === 'pending' && s.statusLog.length > 0 && LIST_WAIT[s.id]) || null;
+/** The AI check's state: switched off, as it is everywhere, so nothing but a waiting story has one. */
+const aiCheckStateOf = (s) =>
+  s.status === 'pending' && s.statusLog.length > 0 ? 'off' : null;
 /** The waiting stories, oldest sent first, as api-admin's StoryModeration. */
 const MODERATION = [
   {
@@ -1109,6 +1112,7 @@ function moderated(token, id) {
       playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
     })),
     approvalWait: waitFor(story),
+    aiCheck: { state: aiCheckStateOf(story), resumesOn: null, runs: [] },
     reviewTag: tagOf(story),
   };
 }
@@ -1342,6 +1346,7 @@ function sendList(req, res, url, token) {
             ? 'transcript_unavailable'
             : null,
         approvalWait: waitFor(s),
+        aiCheck: { state: aiCheckStateOf(s), main: null },
       };
     })
     .sort((a, b) => {

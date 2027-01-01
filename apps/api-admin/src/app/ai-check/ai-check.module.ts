@@ -8,6 +8,7 @@ import { RatingConfigsController } from './rating-configs.controller';
 import { RatingConfigsStore } from './rating-configs.store';
 import { RatingsController } from './ratings.controller';
 import { RatingsStore } from './ratings.store';
+import { StoryRatingsStore } from './story-ratings.store';
 import { TestResultsController } from './test-results.controller';
 import { TestStoriesStore } from './test-stories.store';
 
@@ -25,7 +26,9 @@ import { TestStoriesStore } from './test-stories.store';
     ChecksStore,
     RatingConfigsStore,
     RatingsStore,
+    StoryRatingsStore,
     TestStoriesStore,
   ],
+  exports: [AiChecks, StoryRatingsStore],
 })
 export class AiCheckModule {}
