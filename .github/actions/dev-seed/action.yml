@@ -1,17 +1,10 @@
 name: Reset dev data
 description: >-
   Starts the dev-seed Cloud Run Job (D49), which resets the dev database to the D47 dummy
-  dataset, or to the private one, in one transaction, and waits for it. Signs in as ci-dev-seeder (D50), which may only
+  dataset in one transaction, and waits for it. Signs in as ci-dev-seeder (D50), which may only
   start and watch that Job; its gate allows only reset-dev-data.yml and
   dev-behavioural-tests.yml dispatched on main. The job using this needs `id-token: write`
   (tools/scripts/tests/workflows.test.mjs).
-
-inputs:
-  dataset:
-    description: >-
-      The stories the reset loads: `repo` (the dummy dataset in this repository) or `private` (the one
-      in the private bucket).
-    default: repo
 
 runs:
   using: composite
@@ -21,33 +14,20 @@ runs:
         workload_identity_provider: projects/236063168938/locations/global/workloadIdentityPools/github/providers/github-actions
         service_account: ci-dev-seeder@heisreal-dev.iam.gserviceaccount.com
     # The Job prints counts only (apps/dev-seed); its log is for developers (Cloud Logging).
-    # Here: the execution's name, dataset and result, nothing else.
+    # Here: the execution's name and result, nothing else.
     - shell: bash
-      env:
-        DATASET: ${{ inputs.dataset }}
       run: |
         set -o pipefail
-        # Only these two words: `--update-env-vars` would read a comma as another setting.
-        case "$DATASET" in
-          repo | private) ;;
-          *)
-            echo '::error::dataset is repo or private'
-            exit 1
-            ;;
-        esac
         started=$(date -u +%FT%TZ)
         if execution=$(gcloud run jobs execute dev-seed --project heisreal-dev --region europe-west2 \
-            --update-env-vars "DEV_SEED_DATASET=$DATASET" \
             --wait --format='value(metadata.name)' 2>"$RUNNER_TEMP/dev-seed.err"); then
           result=succeeded
-          applied="applied the \`$DATASET\` dataset"
         else
           result=failed
-          applied="did not finish applying the \`$DATASET\` dataset"
         fi
         {
           echo "### Reset dev data"
-          echo "dev-seed execution \`${execution:-?}\` (started $started) $applied: **$result**."
+          echo "dev-seed execution \`${execution:-?}\` (started $started): **$result**."
           if [ "$result" = failed ]; then
             echo 'The database reset is one transaction: all of it or none. The log says if it ran.'
             echo 'Clerk test accounts and some pictures may already be done. A developer can read the log:'

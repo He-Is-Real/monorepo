@@ -10,4 +10,4 @@ Next id: REQ-DEVS-008
 - **REQ-DEVS-004** "Reset dev data" puts the dev data back in about a minute. It runs after every deploy to dev and deletes every story, hand-made ones included; their uploads still count towards the limits for 7 days. [DVR-1]
 - **REQ-DEVS-005** Dev's test accounts are trusted submitters, on dev only. [D112]
 - **REQ-DEVS-006** Dev has one Moderator and one Admin test account, on dev only, so automated tests act as staff with nobody clicking. Their addresses are secret, and every reset puts both accounts right. [DVT1]
-- **REQ-DEVS-007** When a developer resets dev with the private set, dev shows its realistic made-up stories instead of the fake ones until the next reset without it. The public repository never holds that set. [AIM-24]
+- **REQ-DEVS-007** Every reset of dev also loads the same private AI check test stories and first configuration, and removes every other rating, configuration and test story. The public repository never holds them, and a missing or invalid file stops the reset before anything changes. [AITS-2]

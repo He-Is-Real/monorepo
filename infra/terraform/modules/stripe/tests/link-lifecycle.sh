@@ -5,9 +5,9 @@
 #   1. nothing changed: the one-off Payment Link stays (its Buy Button keeps working);
 #   2. a new one-off amount (a new price) replaces the link (a link's price can't change in place);
 #   3. a link, price or product deactivated in the Dashboard plans `active = true` again;
-#   4. the donor portal as Stripe returns it (no `products`: the provider never reads them,
-#      stripe/terraform-provider-stripe#53/#54) plans no change; marked tainted, as the first dev
-#      apply left it, it would be replaced, hence the untaint in README "Stripe".
+#   4. the donor portal: stored with the monthly price at 1 to 999, it plans no change; stored
+#      without `products`, it gets them in place; tainted, it would be replaced, hence the untaint
+#      in README "Stripe".
 #
 #   infra/terraform/modules/stripe/tests/link-lifecycle.sh
 set -euo pipefail
@@ -37,11 +37,13 @@ tofu -chdir="$work" init -input=false > /dev/null
 
 # The state after an apply of the defaults: the product, both prices and the one-off link,
 # with `active` as given (true, or false = deactivated in the Dashboard).
-state() { # state <link active> <price active> <product active> [portal status, e.g. tainted]
+state() { # state <link active> <price active> <product active> [portal: stored | no-products | tainted]
   python3 - "$@" << 'EOF'
 import json, sys
 link, price, product = (a == "true" for a in sys.argv[1:4])
-portal_status = sys.argv[4] if len(sys.argv) > 4 else None
+portal = sys.argv[4] if len(sys.argv) > 4 else "stored"
+products = None if portal == "no-products" else [{"product": "prod_1", "prices": ["price_2"],
+    "adjustable_quantity": {"enabled": True, "minimum": 1, "maximum": 999}}]
 meta = {"managed_by": "opentofu", "environment": "dev"}
 def res(t, n, v, a, prov='provider["registry.opentofu.org/stripe/stripe"]', status=None):
     instance = {"schema_version": v, "attributes": a, "sensitive_attributes": []}
@@ -68,7 +70,6 @@ print(json.dumps({"version": 4, "terraform_version": "1.13.2", "serial": 1,
                       "adjustable_quantity": None, "price_data": None}],
       "after_completion": {"type": "hosted_confirmation", "redirect": None, "hosted_confirmation": {
           "custom_message": "Thank you for your gift to He Is Real Today. Stripe will email your receipt."}}}),
-  # As the provider stores it after Stripe's answer: subscription_update without `products`.
   res("stripe_billing_portal_configuration", "donors", 0, {"id": "bpc_1", "active": True,
       "name": "Donors", "default_return_url": "https://web.example/donate", "metadata": meta,
       "is_default": True, "livemode": False,
@@ -83,10 +84,10 @@ print(json.dumps({"version": 4, "terraform_version": "1.13.2", "serial": 1,
           "subscription_cancel": {"enabled": True, "mode": "at_period_end",
                                   "cancellation_reason": None, "proration_behavior": None},
           "subscription_update": {"enabled": True, "default_allowed_updates": ["quantity"],
-                                  "proration_behavior": "none", "products": None,
+                                  "proration_behavior": "none", "products": products,
                                   "billing_cycle_anchor": None, "schedule_at_period_end": None,
                                   "trial_update_behavior": None}}},
-      status=portal_status),
+      status="tainted" if portal == "tainted" else None),
 ]}))
 EOF
 }
@@ -125,13 +126,18 @@ for address in stripe_payment_link.one_off stripe_price.one_off stripe_product.d
     "$(jq -r --arg a "module.stripe.$address" '.resource_changes[] | select(.address == $a) | .change.after.active' <<< "$json")"
 done
 
-state true true true > "$work/terraform.tfstate"
+portal=stripe_billing_portal_configuration.donors
+state true true true stored > "$work/terraform.tfstate"
+expect "portal stored with its products: no change" no-op "$(actions "$portal" "$(plan)")"
+state true true true no-products > "$work/terraform.tfstate"
 json="$(plan)"
-expect "portal as Stripe holds it: no change" no-op \
-  "$(actions stripe_billing_portal_configuration.donors "$json")"
+expect "portal stored without products: updated in place" update "$(actions "$portal" "$json")"
+expect "...to offer the monthly price at 1 to 999" 'prod_1 ["price_2"] true 1 999' \
+  "$(jq -r --arg a "module.stripe.$portal" '.resource_changes[] | select(.address == $a)
+    | .change.after.features.subscription_update.products[]?
+    | "\(.product) \(.prices) \(.adjustable_quantity | "\(.enabled) \(.minimum) \(.maximum)")"' <<< "$json")"
 state true true true tainted > "$work/terraform.tfstate"
-json="$(plan)"
 expect "portal left tainted: deactivated, then made again (untaint it first)" delete,create \
-  "$(actions stripe_billing_portal_configuration.donors "$json")"
+  "$(actions "$portal" "$(plan)")"
 
 [ "$failures" -eq 0 ] || exit 1

@@ -14,6 +14,20 @@
     "date": "2026-12-02"
   },
   {
+    "file": "apps/dev-seed/src/media/upload.ts",
+    "function": "Async function 'putCaptions'",
+    "ceiling": 132,
+    "reason": "Puts the published dummy stories' captions at Bunny in the developer-run upload, checked by running it on dev. No deployed service or Job runs it, and a unit test would only stub Bunny.",
+    "date": "2027-01-01"
+  },
+  {
+    "file": "apps/dev-seed/src/dev-viewer.ts",
+    "function": "Async function 'devDatabaseViewer'",
+    "ceiling": 42,
+    "reason": "Opens a read-only session on dev's database through gcloud, kubectl and Secret Manager, for developer commands only, checked by running them. A unit test would stub all three. What the commands read is tested on a real SurrealDB.",
+    "date": "2027-01-01"
+  },
+  {
     "file": "apps/dev-seed/src/media/bunny.ts",
     "function": "Async method 'Bunny.waitForVideo'",
     "ceiling": 72,

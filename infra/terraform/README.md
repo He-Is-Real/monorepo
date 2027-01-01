@@ -260,7 +260,7 @@ kubectl -n database get secrets --as "$P"                                       
 | `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                                                                                                         |
 | `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                                                         |
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                                                                 |
-| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root), with overrides, used only to choose the dataset: no secrets, no logs                                                                                                                                                                            |
+| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                                                               |
 | `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                                                             |
 | `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                                                                       |
 
@@ -277,7 +277,7 @@ the `production` environment (its manual approval).
   **tf-deployer could grant itself access to Bunny through its service-account roles. That's
   accepted.** It would take a change to code on `main`, merged after review.
 - **Backups bucket:** only the backup job (create-only) and developers (restores).
-- **Private dev dataset** (`heisreal-dev-seed-private`): only the dev-seed Job (read) and developers
+- **Dev's private seed files** (`heisreal-dev-seed-private`): only the dev-seed Job (read) and developers
   (upload). No CI identity reads it.
 - **`dev/bunny/`:** readable by developers and `tf-bunny`, and by Google-managed service agents
   acting for their own services; its state is encrypted with `tofu-bunny`, which only developers
@@ -307,8 +307,8 @@ run fails on its permission error; add the permission to `posture.tf` if it read
 ## Dev data
 
 The `dev-seed` Cloud Run Job (`modules/gcp/dev_seed.tf`, app `apps/dev-seed`) resets the dev
-database to the dummy dataset, or to the private one in the bucket `heisreal-dev-seed-private`
-(`apps/dev-seed/README.md`, "The private dataset"), in one transaction. Dev only: `dev_seed` in the gcp module and
+database, in one transaction, to the dummy dataset and the AI check's private files in the bucket
+`heisreal-dev-seed-private` (`apps/dev-seed/README.md`, "The private files"). Dev only: `dev_seed` in the gcp module and
 `dev_seed_login` in the cluster module refuse any project but `heisreal-dev` (tested in
 `modules/cluster/tests/dev_seed.tftest.hcl` and `modules/db-identity/tests`). The Job signs in as `dev_seed`, a system user (EDITOR) that SurrealDB's
 startup init creates only with `dev_seed_login`; its password is `surreal-dev-seed-password`.
@@ -805,28 +805,16 @@ sends no Content-Security-Policy yet; when one comes, it needs `script-src` and 
 | First setup: the buttons (once) | Dashboard (sandbox) → Payment Links → open each link → **Buy button** → Copy code. From each snippet keep `buy-button-id` (and the `publishable-key`, the same in both), put them and the portal URL in `web_donations` in `live/dev/gcp/main.tf`, and apply gcp                                                                                                                              |
 | Rotate the key                  | create a new restricted key as above, add it as a new version (same command), roll the old one in the Dashboard                                                                                                                                                                                                                                                                               |
 
-**The donor portal sets no `products` (provider bug).** Stripe's provider 0.3.0 never asks Stripe
-to include the portal's `features.subscription_update.products` (Stripe leaves that field out
-unless asked), so an apply that sets it always ends "Provider produced inconsistent result after
-apply" and taints the portal (stripe/terraform-provider-stripe#53 and #54, open). So
-`modules/stripe` leaves `products` out. **Dev keeps its stored products (1–999)**: its portal
-(`bpc_1UWDW6QXwDT04lZZmPiB1gcP`, the account's default) got them from the first apply, which set
-them before failing; OpenTofu doesn't see or change them. **A portal created without them** (a new
-environment, or a replacement) **probably only allows cancel, card and receipts, not changing the
-amount**: Stripe applies `default_allowed_updates` to the items listed in `products` ("When
-empty, subscriptions are not updateable"). Once a provider release expands the field, put
-`products` back (the limits `var.monthly` gives) and plan: it converges everywhere.
+**An apply that fails half-way.** An apply can create the donor portal in Stripe and then fail. Every
+later `tofu-apply.yml` run then plans another portal in wave 1, with no approval stop. Before the next
+run, run `tools/scripts/tf.sh stripe plan` and read what it says about
+`module.stripe.stripe_billing_portal_configuration.donors`:
 
-**Clearing the first apply's taint (dev, once).** The portal exists in Stripe but its state is
-tainted, so every `tofu-apply.yml` run plans to deactivate it (it's the account's default) and
-make another (`delete,create`) in wave 1, with no approval stop.
+- **"is tainted, so must be replaced"**: run `tools/scripts/tf.sh stripe untaint <that address>`.
+- **"will be created"**, though the Dashboard already has the portal: run
+  `tools/scripts/tf.sh stripe import <that address> <the portal's bpc_… id>`.
 
-1. Run `tools/scripts/tf.sh stripe untaint module.stripe.stripe_billing_portal_configuration.donors`
-   **before** merging the fix.
-2. Then dispatch `tofu-apply.yml` and check that the stripe plan says "No changes".
-
-`modules/stripe/tests/link-lifecycle.sh` checks both cases (untainted: no change; tainted:
-`delete,create`). Nothing to clean up in Stripe: there is one portal configuration.
+Then plan again and check that it neither creates nor replaces the portal.
 
 **Changing an amount** (the one-off minimum or starting amount, or the monthly unit) makes a new
 price, since Stripe's prices can't change, and so a **new Payment Link**: a link's price can't be
@@ -844,6 +832,10 @@ module.stripe.stripe_price.one_off`, or the `monthly` pair). The apply then only
   price and link. Switch `web_donations` to the new button, apply gcp, then archive the old link
   and price in the Dashboard.
 
+**A new monthly unit also affects donors who already give.** Their gifts stay on the old price, and the
+portal then offers only the new one, so they could probably no longer change their amount there. Once
+real donors exist, ask the owner what should happen to them before changing it.
+
 Anything deactivated or archived in the Dashboard (a link, a price, the product, the portal) is
 drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 
@@ -851,10 +843,7 @@ drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 module (it then refuses a sandbox key), a restricted **live** key in its own project's
 `stripe-api-key`, buttons made in live mode and a `pk_live_` key in its `web_donations` (dev's
 `web_donations` refuses `pk_live_`). Before that:
-the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input; and
-**a provider release that reads back the portal's `products`** (above), with `products` restored:
-a new live portal would otherwise probably not let donors change the amount, which /donate's
-"change or stop it at any time" and `apps/web/src/lib/config.ts`'s donor portal promise.
+the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input.
 
 **Later: Gift Aid.** Either collect the Gift Aid
 declaration in Stripe (a Payment Link custom field "I am a UK taxpayer…" plus

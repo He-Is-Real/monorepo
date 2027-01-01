@@ -1,19 +1,12 @@
 name: Reset dev data
 
 # One click (Actions → "Reset dev data" → Run workflow on main) resets the dev database to the
-# dummy dataset (`repo`), or to the private one a developer uploaded (`private`; apps/dev-seed/README.md):
-# it starts the dev-seed Cloud Run Job and waits for it, about a minute.
-# No approval: it only touches made-up data in dev. Only main may run it (ci-dev-seeder's gate,
+# dummy dataset: it starts the dev-seed Cloud Run Job and waits for it, about a minute.
+# No approval: it only touches dummy data in dev. Only main may run it (ci-dev-seeder's gate,
 # modules/bootstrap/dev_seed_gate.cel.tftpl); on any other branch the sign-in is refused.
 
 on:
   workflow_dispatch:
-    inputs:
-      dataset:
-        description: The stories dev gets. The next deploy to dev puts `repo` back.
-        type: choice
-        options: [repo, private]
-        default: repo
 
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
@@ -35,5 +28,3 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/dev-seed
-        with:
-          dataset: ${{ inputs.dataset }}

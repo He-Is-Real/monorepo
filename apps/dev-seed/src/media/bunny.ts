@@ -9,7 +9,7 @@ import {
 } from '../app/media';
 
 /**
- * The few Bunny calls the uploads (put-media.ts) need: Stream (video.bunnycdn.com, the library key) and Edge
+ * The few Bunny calls upload.ts needs: Stream (video.bunnycdn.com, the library key) and Edge
  * Storage (the storage zone's password). Keys only ever go in the AccessKey header; nothing here
  * prints a header, and errors carry the status and Bunny's message only.
  */
@@ -41,7 +41,7 @@ export type Fetch = typeof fetch;
 /**
  * Bunny's file for a video's selected thumbnail until a custom one is set. For an audio upload
  * it's Bunny's own speaker poster, which the site never shows: audio clips get the site's
- * default thumbnail instead (media/default-audio-thumbnail.jpg, set by put-media.ts).
+ * default thumbnail instead (media/default-audio-thumbnail.jpg, set by upload.ts).
  */
 export const BUNNY_DEFAULT_THUMBNAIL = 'thumbnail.jpg';
 
@@ -203,7 +203,7 @@ export class Bunny {
   }
 }
 
-/** What to record for one of the repository's encoded clips, checked against its spec. */
+/** What to record for an encoded clip, checked against the spec. */
 export function recordClip(
   id: string,
   spec: ClipSpec,
@@ -214,36 +214,23 @@ export function recordClip(
       `${id}: Bunny says ${video.length} s, the spec ${spec.durationSeconds} s`,
     );
   }
-  if (
-    spec.kind === 'video' &&
-    (video.width !== spec.width || video.height !== spec.height)
-  ) {
-    throw new Error(
-      `${id}: Bunny says ${video.width}x${video.height}, the spec ${spec.width}x${spec.height}`,
-    );
-  }
-  return encodedClip(spec.kind, video);
-}
-
-/** What to record for an encoded clip, as Bunny reports it. */
-export function encodedClip(
-  kind: ClipSpec['kind'],
-  video: StreamVideo,
-): UploadedClip {
-  if (kind === 'audio') {
-    // Its size is its thumbnail's: the site's default (put-media.ts sets it), never Bunny's
+  if (spec.kind === 'audio') {
+    // Its size is its thumbnail's: the site's default (upload.ts sets it), never Bunny's
     // 1280x720 placeholder video. Without the thumbnail yet, no size.
     const thumbnailPath = customThumbnail(video);
     return {
-      kind,
       videoId: video.guid,
       thumbnailPath,
       ...(thumbnailPath ? DEFAULT_AUDIO_THUMBNAIL : {}),
       durationSeconds: video.length,
     };
   }
+  if (video.width !== spec.width || video.height !== spec.height) {
+    throw new Error(
+      `${id}: Bunny says ${video.width}x${video.height}, the spec ${spec.width}x${spec.height}`,
+    );
+  }
   return {
-    kind,
     videoId: video.guid,
     thumbnailPath: video.thumbnailFileName
       ? `${video.guid}/${video.thumbnailFileName}`
@@ -254,10 +241,7 @@ export function encodedClip(
   };
 }
 
-export function recordImage(
-  path: string,
-  spec: Pick<ImageSpec, 'width' | 'height'>,
-): UploadedImage {
+export function recordImage(path: string, spec: ImageSpec): UploadedImage {
   return { path, width: spec.width, height: spec.height };
 }
 

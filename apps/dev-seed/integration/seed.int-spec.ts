@@ -14,7 +14,7 @@ import { buildVars, fakeUploads, stepsFor } from '../src/app/plan';
 import { reset, RESET_SQL } from '../src/app/seed';
 import type { StaffAccount } from '../src/app/staff';
 import { devDatabase } from '../testing';
-import { nonsense, nonsenseMedia } from '../testing/nonsense';
+import { nonsense } from '../testing/nonsense';
 
 /**
  * The dev-seed reset against SurrealDB 3.2.4 with the real schema, as the dev-only `dev_seed`
@@ -23,7 +23,7 @@ import { nonsense, nonsenseMedia } from '../testing/nonsense';
  * shapes, text limits (the 200-character minimum), the status log's steps and
  * the approval gate. Uploads are stand-ins (fakeUploads) with the media spec's sizes.
  */
-const vars = () => buildVars(DATASET, fakeUploads());
+const vars = () => buildVars(DATASET, fakeUploads(), nonsense());
 const approved = DATASET.stories.filter((s) => s.status === 'approved');
 
 describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
@@ -55,6 +55,8 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
         0,
       ),
       themes: DATASET.themes.length,
+      testStories: nonsense().testStories.length,
+      aiConfigs: 1,
       fixturePeople: DATASET.people.length + 1,
     });
   });
@@ -62,7 +64,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
   it('loads with the committed media record (the uploaded dev media)', async () => {
     const summary = await reset(
       seeder,
-      buildVars(DATASET, bunnyMedia as BunnyMedia),
+      buildVars(DATASET, bunnyMedia as BunnyMedia, nonsense()),
     );
     expect(summary.publicStories).toBe(approved.length);
     await reset(seeder, vars()); // back to the stand-ins for the tests below
@@ -391,7 +393,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       clerkUserId: `user_staff_${c}`,
     });
     const withStaff = (...staff: StaffAccount[]) =>
-      reset(seeder, buildVars(DATASET, fakeUploads(), { staff }));
+      reset(seeder, buildVars(DATASET, fakeUploads(), nonsense(), { staff }));
     const list = () =>
       rows(migrator, 'SELECT email, role FROM staffMember ORDER BY email');
     await run(
@@ -431,21 +433,6 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
         { id: CAPTIONS_STORY },
       ),
     ).toEqual([{ status: 'pending', language: 'en' }]);
-  });
-
-  it('swaps in a set of the private set’s shape, with clips of minutes, and back (REQ-DEVS-007)', async () => {
-    const slugs = async () =>
-      rows<string>(await t.migrator(), 'SELECT VALUE slug FROM story');
-    await reset(seeder, buildVars(nonsense(), nonsenseMedia()));
-    expect((await slugs()).sort()).toEqual(
-      nonsense()
-        .stories.map((s) => s.slug)
-        .sort(),
-    );
-    await reset(seeder, vars());
-    expect((await slugs()).sort()).toEqual(
-      DATASET.stories.map((s) => s.slug).sort(),
-    );
   });
 
   it('fails on words the database refuses without repeating them', async () => {

@@ -1,5 +1,5 @@
-# The dev-seed Job's private dataset (dev_seed.tf): a private London bucket only the Job reads, the
-# repository's dataset unless an execution says otherwise, and who may start the Job. Mock providers.
+# The dev-seed Job's private files (dev_seed.tf): a private London bucket only the Job reads, and who may
+# start the Job. Mock providers.
 
 mock_provider "google" {
   mock_resource "google_service_account" {
@@ -37,7 +37,7 @@ variables {
   dev_seed                 = true
 }
 
-run "private_dataset_is_read_by_the_job_alone" {
+run "private_files_are_read_by_the_job_alone" {
   command = apply
 
   assert {
@@ -47,7 +47,7 @@ run "private_dataset_is_read_by_the_job_alone" {
       google_storage_bucket.dev_seed_private[0].uniform_bucket_level_access == true &&
       google_storage_bucket.dev_seed_private[0].public_access_prevention == "enforced"
     )
-    error_message = "The private dataset's bucket: London, uniform access, never public."
+    error_message = "The private files' bucket: London, uniform access, never public."
   }
   assert {
     condition = (
@@ -56,22 +56,19 @@ run "private_dataset_is_read_by_the_job_alone" {
       one(data.google_iam_policy.dev_seed_private[0].binding).members == toset(["serviceAccount:dev-seed@heisreal-dev.iam.gserviceaccount.com"]) &&
       google_storage_bucket_iam_policy.dev_seed_private[0].bucket == "heisreal-dev-seed-private"
     )
-    error_message = "Only the dev-seed Job reads the private dataset (authoritative bucket policy), so no CI identity does."
+    error_message = "Only the dev-seed Job reads the private files (authoritative bucket policy), so no CI identity does."
   }
 }
 
-run "the_repository_dataset_is_the_default" {
+run "the_job_knows_the_bucket" {
   command = plan
 
   assert {
-    condition = {
+    condition = one([
       for e in google_cloud_run_v2_job.dev_seed[0].template[0].template[0].containers[0].env :
-      e.name => e.value if contains(["DEV_SEED_DATASET", "DEV_SEED_PRIVATE_BUCKET"], e.name)
-      } == {
-      DEV_SEED_DATASET        = "repo"
-      DEV_SEED_PRIVATE_BUCKET = "heisreal-dev-seed-private"
-    }
-    error_message = "The Job loads the repository's dataset unless an execution says private, and knows the bucket."
+      e.value if e.name == "DEV_SEED_PRIVATE_BUCKET"
+    ]) == "heisreal-dev-seed-private"
+    error_message = "The Job refuses to run without the private files' bucket."
   }
 }
 
@@ -80,11 +77,11 @@ run "ci_dev_seeder_starts_this_job_only" {
 
   assert {
     condition = (
-      toset(keys(google_cloud_run_v2_job_iam_member.ci_dev_seeder)) == toset(["roles/run.jobsExecutorWithOverrides", "roles/run.viewer"]) &&
+      toset(keys(google_cloud_run_v2_job_iam_member.ci_dev_seeder)) == toset(["roles/run.jobsExecutor", "roles/run.viewer"]) &&
       alltrue([for m in google_cloud_run_v2_job_iam_member.ci_dev_seeder :
       m.name == "dev-seed" && m.member == "serviceAccount:ci-dev-seeder@heisreal-dev.iam.gserviceaccount.com"])
     )
-    error_message = "ci-dev-seeder starts the dev-seed Job, choosing its dataset, and watches it; no other Job."
+    error_message = "ci-dev-seeder starts the dev-seed Job, without overrides, and watches it; no other Job."
   }
 }
 
@@ -99,6 +96,6 @@ run "nothing_without_dev_seed" {
       length(google_storage_bucket.dev_seed_private) == 0 &&
       length(google_storage_bucket_iam_policy.dev_seed_private) == 0
     )
-    error_message = "Without dev-seed there is no private dataset bucket."
+    error_message = "Without dev-seed there is no private bucket."
   }
 }

@@ -12,36 +12,14 @@ export interface SeedConfig {
   /** Clerk's Backend API key, for the staff test accounts (staff.ts). */
   clerkKeySecret: string;
   project: string;
-  source: DatasetSource;
+  /** Holds the two private files (private/files.ts). */
+  privateBucket: string;
 }
-
-/**
- * Which set of stories the reset loads: the one compiled in from this public repository, or the
- * private one, whose two files are in a bucket (dataset/source.ts).
- */
-export type DatasetSource =
-  { set: 'repo' } | { set: 'private'; bucket: string };
 
 /** The only place this may run. The database checks its own environment too. */
 export const DEV_PROJECT = 'heisreal-dev';
 
 export class RefusedError extends Error {}
-
-/** DEV_SEED_DATASET: `repo` (also when unset) or `private`, which needs DEV_SEED_PRIVATE_BUCKET. */
-function datasetSource(env: NodeJS.ProcessEnv): DatasetSource {
-  const set = env['DEV_SEED_DATASET'] ?? 'repo';
-  if (set === 'repo') return { set };
-  if (set !== 'private')
-    throw new RefusedError(
-      `DEV_SEED_DATASET is repo or private, not ${JSON.stringify(set)}`,
-    );
-  const bucket = env['DEV_SEED_PRIVATE_BUCKET']?.trim();
-  if (!bucket)
-    throw new RefusedError(
-      'DEV_SEED_DATASET is private, but DEV_SEED_PRIVATE_BUCKET is not set',
-    );
-  return { set, bucket };
-}
 
 /** Reads and checks the settings; refuses unless they say dev. */
 export function seedConfig(env: NodeJS.ProcessEnv = process.env): SeedConfig {
@@ -70,6 +48,6 @@ export function seedConfig(env: NodeJS.ProcessEnv = process.env): SeedConfig {
     passwordSecret: need('SURREAL_PASSWORD_SECRET'),
     clerkKeySecret: need('CLERK_SECRET_KEY_SECRET'),
     project,
-    source: datasetSource(env),
+    privateBucket: need('DEV_SEED_PRIVATE_BUCKET'),
   };
 }

@@ -44,8 +44,8 @@ Mutelist:
         # (modules/gcp/backups.tf). Each machine's certificate record is overwritten in place and must
         # live as long as the machine is enrolled (modules/gcp/worker_identity.tf, "Each machine's
         # newest certificate"). State is rewritten on every apply, which a retention policy forbids;
-        # versioning keeps 30 days of old state instead (modules/bootstrap/state.tf). The private
-        # dataset for dev is overwritten in place and has its source in the private project repository
+        # versioning keeps 30 days of old state instead (modules/bootstrap/state.tf). Dev's
+        # private seed files are overwritten in place and have their source in the private project repository
         # (modules/gcp/dev_seed.tf).
         'cloudstorage_bucket_versioning_enabled':
           Regions: ['*']
@@ -53,7 +53,7 @@ Mutelist:
             - '^heisreal-dev-db-backups$'
             - '^heisreal-dev-worker-certificates$'
             - '^heisreal-dev-seed-private$'
-          Description: 'Backups must be gone after their retention window (GDPR erasure); certificate records and the private dev dataset are overwritten in place on purpose.'
+          Description: 'Backups must be gone after their retention window (GDPR erasure); certificate records and the private dev seed files are overwritten in place on purpose.'
         'cloudstorage_bucket_sufficient_retention_period':
           Regions: ['*']
           Resources:
@@ -61,10 +61,10 @@ Mutelist:
             - '^heisreal-dev-worker-certificates$'
             - '^heisreal-dev-tfstate$'
             - '^heisreal-dev-seed-private$'
-          Description: 'A retention policy would stop erasure (backups), in-place updates (certificate records, the private dev dataset) and state writes (tfstate, versioned instead).'
+          Description: 'A retention policy would stop erasure (backups), in-place updates (certificate records, the private dev seed files) and state writes (tfstate, versioned instead).'
         'cloudstorage_bucket_lifecycle_management_enabled':
           Regions: ['*']
           Resources:
             - '^heisreal-dev-worker-certificates$'
             - '^heisreal-dev-seed-private$'
-          Description: 'One record per enrolled machine, kept while the machine is enrolled, and the two files of the private dev dataset; nothing to expire.'
+          Description: 'One record per enrolled machine, kept while the machine is enrolled, and the two private dev seed files; nothing to expire.'

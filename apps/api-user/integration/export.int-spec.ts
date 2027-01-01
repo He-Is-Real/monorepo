@@ -770,6 +770,38 @@ describe('download my data', () => {
     }
   });
 
+  it('holds no AI rating of my stories, nor does any answer about one', async () => {
+    await createPeople(t, { eve: 'user_eve' });
+    const eve = await t.person('user_eve');
+    await agreeAll(eve);
+    await draft(eve, 'eve_s');
+    await submit(eve, 'eve_s');
+    const answers = async () =>
+      Promise.all(
+        [
+          '/v1/account/export',
+          '/v1/account/stories',
+          '/v1/account/stories/eve_s',
+        ].map(async (path) => {
+          const res = await call('GET', path, 'eve');
+          expect(res.status, path).toBe(200);
+          return res.body;
+        }),
+      );
+    const withoutTime = (body: unknown) =>
+      JSON.stringify(body).replace(/"[a-zA-Z]+At":"[^"]*"/g, '');
+    const before = await answers();
+    await run(
+      migrator,
+      `CREATE ratingConfig:one CONTENT { version: 1, systemPrompt: 'Wibble', model: 'model-1',
+         areas: [{ key: 'one', title: 'Area one', guidance: 'Quux' }],
+         principles: sharingPrinciples:0, savedBy: user:eve };
+       CREATE storyRating CONTENT { story: story:eve_s, config: ratingConfig:one, main: 41,
+         areaScores: { one: 41 }, tookMs: 9137 };`,
+    );
+    expect((await answers()).map(withoutTime)).toEqual(before.map(withoutTime));
+  });
+
   it('says an Admin has no upload-count or hourly limit, and what an admin set for them all the same (REQ-SHR-190, REQ-PRO-028)', async () => {
     await createPeople(t, { ada: 'user_ada' });
     await run(

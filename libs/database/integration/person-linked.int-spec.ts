@@ -11,7 +11,15 @@ import {
   shareStory,
   TestDatabase,
 } from './support/harness';
-import { approve, draft, ERASE, grantUpload, submit } from './support/world';
+import {
+  approve,
+  draft,
+  ERASE,
+  grantUpload,
+  RATE,
+  seedRatingConfig,
+  submit,
+} from './support/world';
 
 /**
  * Review round 3: every table that holds or links person data, directly or through `story`, is
@@ -36,6 +44,10 @@ const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   storyFile: 'linked', // person, story (the files api-user made for them)
   storySearch: 'linked', // story → submitter (search option A: a published story's words)
   mediaJob: 'linked', // file → person (media ready: a job about one of their files)
+  storyRating: 'linked', // story → submitter (the AI check's ratings)
+  // The AI check's prompt and areas, with the Admin who saved them, like the legal texts.
+  ratingConfig: 'none',
+  ratingTestStory: 'none', // test stories: no owner and no link to one
   submissionSettings: 'none', // the limits an admin sets
   // The Staff page's list: staff work emails and roles, no link to `user`; not story
   // data, so erasure doesn't touch it (removed on the Staff page instead).
@@ -202,6 +214,13 @@ const LINKED: Record<string, LinkedCase> = {
         `CREATE storyStatusLog CONTENT { story: story:${c.p}_sr, action: 'approved', by: user:moderator, staffEmail: 'moderator@heisreal.today' }`,
       ),
     landed: (c) => `SELECT VALUE id FROM storySearch:${c.p}_sr`,
+  },
+  storyRating: {
+    setup: (c) => seedRatingConfig(c.migrator),
+    writer: (c) => c.workflow,
+    write: (c, db) => run(db(c), RATE, { story: `${c.p}_s` }),
+    landed: (c) =>
+      `SELECT VALUE id FROM storyRating WHERE story = story:${c.p}_s`,
   },
   submissionLog: {
     // Written by story_limits when the person first submits a story. livePerson's own

@@ -1,13 +1,15 @@
-import { RefusedError } from './config';
-import type { Dataset, StoryFixture, StoryStatus } from './dataset/types';
+import type { Dataset, StoryFixture, StoryStatus } from './dataset';
 import {
   type BunnyMedia,
   CLIPS,
+  type ClipId,
   DEFAULT_AUDIO_THUMBNAIL,
   IMAGES,
+  type ImageId,
   imagePath,
   storyPicturePath,
 } from './media';
+import type { PrivateFiles } from './private/files';
 import type { StaffAccount } from './staff';
 
 /** The schema's limits (libs/database/schema/schema-0*.surql), checked before anything is written. */
@@ -22,7 +24,8 @@ export const LIMITS = {
 const SUBMITTED: StoryStatus[] = ['pending', 'approved', 'editing'];
 /** A made-up Bunny video id, clearly no real one (StoryFixture.media.placeholder). */
 const PLACEHOLDER = /^00000000-0000-0000-0000-[0-9a-f]{12}$/;
-const SEED_ID = /^seed_[a-z0-9_]+$/;
+/** The seeded configuration's id, the same on every reset. */
+const CONFIG_ID = '01JBSEEDRATNG0000000000001';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -40,6 +43,19 @@ export interface Step {
 
 /** The variables the seed script binds (seed.ts). No secrets, no SurrealQL text. */
 export interface SeedVars {
+  /** The AI check's configuration, ratingConfig version 1. */
+  aiConfig: {
+    id: string;
+    /** sharingPrinciples:<version> */
+    principles: number;
+    row: Record<string, unknown>;
+  };
+  /** The AI check's test stories: each one's id, theme ids and other fields. */
+  testStories: {
+    id: string;
+    themes: string[];
+    row: Record<string, unknown>;
+  }[];
   people: string[];
   /** Clerk user ids of dev's test accounts, marked trusted submitters. */
   testAccounts: string[];
@@ -124,11 +140,7 @@ export function stepsFor(story: StoryFixture, end: Date): Step[] {
   }));
 }
 
-/**
- * Everything wrong with the dataset (and the uploads it needs), or an empty list. The private set's
- * problems are logged, so a message holds story ids, clip and image ids and the rule's own words,
- * never another value from the dataset.
- */
+/** Everything wrong with the dataset (and the uploads it needs), or an empty list. */
 export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
   const problems = [...peopleProblems(data), ...taxonomyProblems(data)];
   const themeKeys = new Set(data.themes.map((t) => t.key));
@@ -138,24 +150,22 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
   /** Each storyFile row's story: a clip's or picture's upload, or a placeholder id. */
   const files = new Map<string, string>();
 
-  data.stories.forEach((s, i) => {
+  for (const s of data.stories) {
     const found: string[] = [];
-    const idFits = SEED_ID.test(s.id);
-    if (!idFits) found.push('ids start with seed_');
+    if (!/^seed_[a-z0-9_]+$/.test(s.id)) found.push('ids start with seed_');
     if (ids.has(s.id)) found.push('duplicate id');
     if (slugs.has(s.slug)) found.push('duplicate slug');
     ids.add(s.id);
     slugs.add(s.slug);
     found.push(
       ...storyFieldProblems(s, people, themeKeys),
-      ...storyTextProblems(s, media),
+      ...storyTextProblems(s),
       ...storyPublishingProblems(s),
       ...storyReviewProblems(s),
       ...storyUploadProblems(s, media, files),
     );
-    const name = idFits ? s.id : `story ${i + 1}`;
-    for (const m of found) problems.push(`${name}: ${m}`);
-  });
+    for (const m of found) problems.push(`${s.id}: ${m}`);
+  }
   return problems;
 }
 
@@ -164,16 +174,14 @@ function peopleProblems(data: Dataset): string[] {
   const problems: string[] = [];
   if (new Set(data.people).has(data.moderator))
     problems.push('the moderator is also a submitter');
-  [...data.people, data.moderator].forEach((id, i) => {
-    if (!SEED_ID.test(id))
-      problems.push(`person ${i + 1}: ids start with seed_`);
-  });
-  data.newcomerAccounts.forEach((clerk, i) => {
+  for (const id of [...data.people, data.moderator]) {
+    if (!/^seed_[a-z0-9_]+$/.test(id))
+      problems.push(`person ${id}: ids start with seed_`);
+  }
+  for (const clerk of data.newcomerAccounts) {
     if (data.testAccounts.includes(clerk))
-      problems.push(
-        `newcomer account ${i + 1}: a newcomer account can't also have agreed`,
-      );
-  });
+      problems.push(`${clerk}: a newcomer account can't also have agreed`);
+  }
   return problems;
 }
 
@@ -182,21 +190,16 @@ function taxonomyProblems(data: Dataset): string[] {
   const problems: string[] = [];
   const categoryKeys = new Set(['other', ...data.categories.map((c) => c.key)]);
   const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-  for (const [what, list] of [
-    ['category', data.categories],
-    ['theme', data.themes],
-  ] as const) {
-    list.forEach((t, i) => {
-      if (!ULID.test(t.id))
-        problems.push(`${what} ${i + 1}: its id isn't a ULID`);
-      if (t.name.length === 0 || t.name.length > LIMITS.themeNameMax)
-        problems.push(`${what} ${i + 1}: name length`);
-    });
+  for (const t of [...data.categories, ...data.themes]) {
+    if (!ULID.test(t.id)) problems.push(`${t.key}: its id isn't a ULID`);
+    if (t.name.length === 0 || t.name.length > LIMITS.themeNameMax) {
+      problems.push(`${t.key}: name length`);
+    }
   }
-  data.themes.forEach((t, i) => {
+  for (const t of data.themes) {
     if (!categoryKeys.has(t.category))
-      problems.push(`theme ${i + 1}: unknown category`);
-  });
+      problems.push(`${t.key}: unknown category ${t.category}`);
+  }
   return problems;
 }
 
@@ -207,47 +210,37 @@ function storyFieldProblems(
   themeKeys: Set<string>,
 ): string[] {
   const found: string[] = [];
-  if (!people.has(s.submitter)) found.push('unknown submitter');
+  if (!people.has(s.submitter)) found.push(`unknown submitter ${s.submitter}`);
   if (s.title.length === 0 || s.title.length > LIMITS.titleMax)
     found.push('title length');
   if (s.themes.length > LIMITS.themesMax) found.push('more than 5 themes');
   if (s.status !== 'draft' && s.themes.length === 0)
     found.push('a submitted story needs a theme (themesMin)');
-  if (s.themes.some((t) => !themeKeys.has(t))) found.push('unknown theme');
+  for (const t of s.themes)
+    if (!themeKeys.has(t)) found.push(`unknown theme ${t}`);
   if (new Set(s.themes).size !== s.themes.length) found.push('a theme twice');
   return found;
 }
 
 /** A story's text, or its video or audio, for its format and status. */
-function storyTextProblems(s: StoryFixture, media: BunnyMedia): string[] {
-  const found: string[] = [];
-  if ((s.body?.length ?? 0) > LIMITS.bodyMax)
-    found.push('body over 10,000 characters');
-  found.push(
-    ...(s.format === 'written' ? writtenProblems(s) : clipProblems(s, media)),
-  );
-  return found;
-}
-
-/** A written story's text. */
-function writtenProblems(s: StoryFixture): string[] {
+function storyTextProblems(s: StoryFixture): string[] {
   const found: string[] = [];
   const body = s.body?.trim() ?? '';
-  if (body.length === 0) found.push('a written story needs its text');
-  if (SUBMITTED.includes(s.status) && body.length < LIMITS.bodyMinSubmitted)
-    found.push('a submitted written story needs at least 200 characters');
-  if (s.media) found.push('a written story has no video or audio');
+  if ((s.body?.length ?? 0) > LIMITS.bodyMax)
+    found.push('body over 10,000 characters');
+  if (s.format === 'written') {
+    if (body.length === 0) found.push('a written story needs its text');
+    if (SUBMITTED.includes(s.status) && body.length < LIMITS.bodyMinSubmitted) {
+      found.push('a submitted written story needs at least 200 characters');
+    }
+    if (s.media) found.push('a written story has no video or audio');
+  } else {
+    if (!s.media && s.status !== 'draft')
+      found.push(`a ${s.format} story needs its ${s.format} once submitted`);
+    if (s.media && CLIPS[s.media.clip].kind !== s.format)
+      found.push(`${s.media.clip} isn't ${s.format}`);
+  }
   return found;
-}
-
-/** A video or audio story's clip: there once submitted, and of the story's own kind. */
-function clipProblems(s: StoryFixture, media: BunnyMedia): string[] {
-  if (!s.media)
-    return s.status === 'draft'
-      ? []
-      : [`a ${s.format} story needs its ${s.format} once submitted`];
-  const kind = media.clips[s.media.clip]?.kind;
-  return kind && kind !== s.format ? [`${s.media.clip} isn't ${s.format}`] : [];
 }
 
 /** Publishing: only approved stories, with every upload processed and a publish date. */
@@ -324,9 +317,7 @@ function storyUploadProblems(
   found.push(...placeholderProblems(s, placeholder));
   const key = placeholder ?? (s.media && `clip ${s.media.clip}`);
   if (key && files.has(key))
-    found.push(
-      `its ${placeholder ? 'placeholder' : 'clip'} is already ${files.get(key)}'s`,
-    );
+    found.push(`${key} is already ${files.get(key)}'s`);
   else if (key) files.set(key, s.id);
   return found;
 }
@@ -336,30 +327,37 @@ function placeholderProblems(s: StoryFixture, placeholder?: string): string[] {
   if (placeholder === undefined) return [];
   const found: string[] = [];
   if (!PLACEHOLDER.test(placeholder))
-    found.push("its placeholder isn't 00000000-0000-0000-0000-<12 hex>");
+    found.push(
+      `placeholder ${placeholder} isn't 00000000-0000-0000-0000-<12 hex>`,
+    );
   if (s.status === 'approved') found.push('a placeholder file is never public');
   if (s.media?.captions)
     found.push('a placeholder has no video at Bunny for its captions');
   return found;
 }
 
-/** Refuses a dataset with a problem (its own, or its uploads'), naming each one. */
-export function checkDataset(data: Dataset, media: BunnyMedia): void {
-  const problems = datasetProblems(data, media);
-  if (problems.length > 0)
-    throw new RefusedError(
-      `The dev dataset has problems:\n  ${problems.join('\n  ')}`,
-    );
-}
-
-/** The variables for the seed script. Refuses a dataset with a problem. */
+/** The variables for the seed script. Throws if the dataset or its uploads have a problem. */
 export function buildVars(
   data: Dataset,
   media: BunnyMedia,
+  { aiConfig, testStories }: PrivateFiles,
   { now = new Date(), staff = [] }: { now?: Date; staff?: StaffAccount[] } = {},
 ): SeedVars {
-  checkDataset(data, media);
+  const problems = datasetProblems(data, media);
+  if (problems.length > 0) {
+    throw new Error(
+      `The dev dataset has problems:\n  ${problems.join('\n  ')}`,
+    );
+  }
+  const themeId = (key: string) => data.themes.find((t) => t.key === key)?.id;
+  const { principles, ...config } = aiConfig;
   return {
+    aiConfig: { id: CONFIG_ID, principles, row: config },
+    testStories: testStories.map(({ id, themes, ...row }) => ({
+      id,
+      themes: themes.map(themeId).filter((t) => t !== undefined),
+      row: compact(row),
+    })),
     people: data.people,
     // The staff accounts too: signed up, and agreed to the latest texts, so no terms step.
     testAccounts: [...data.testAccounts, ...staff.map((s) => s.clerkUserId)],
@@ -389,9 +387,7 @@ export function buildVars(
           body: s.body,
           bylineName: s.bylineName,
           primaryFormat: s.format,
-          themeRefs: s.themes.map(
-            (key) => data.themes.find((t) => t.key === key)?.id,
-          ),
+          themeRefs: s.themes.map(themeId),
         }),
         media: s.media
           ? mediaFile(
@@ -434,7 +430,7 @@ const uploadedAt = (processing: string | undefined, now: Date) =>
  * processed, and its thumbnail's path under that id (nothing is there at Bunny).
  */
 function mediaFile(
-  clip: string,
+  clip: ClipId,
   media: BunnyMedia,
   processing?: string,
   placeholder?: string,
@@ -444,7 +440,7 @@ function mediaFile(
 ) {
   const uploaded = media.clips[clip];
   if (!uploaded) throw new Error(`${clip} hasn't been uploaded`);
-  const { kind } = uploaded;
+  const kind = CLIPS[clip].kind;
   const facts = placeholder === undefined || processing !== undefined;
   const key = placeholder ?? uploaded.videoId;
   const thumbnail = uploaded.thumbnailPath?.split('/').pop();
@@ -453,7 +449,7 @@ function mediaFile(
     row: compact({
       format: kind,
       contentType: kind === 'video' ? 'video/mp4' : 'audio/mpeg',
-      // The files' own types and sizes aren't recorded; nothing reads them for dev-seed's rows.
+      // The dummy files' sizes aren't recorded; nothing reads them for dev-seed's rows.
       sizeBytes: 1,
       storyVersion: 1,
       at: uploadedAt(processing, now),
@@ -479,7 +475,7 @@ function mediaFile(
 /** A picture's storyFile row: its path, where the reset copies it (pictures.ts), is the key. */
 function imageFile(
   story: string,
-  file: string,
+  file: ImageId,
   media: BunnyMedia,
   processing: string | undefined,
   now: Date,
@@ -519,7 +515,6 @@ export function fakeUploads(): BunnyMedia {
       Object.entries(CLIPS).map(([id, c]) => [
         id,
         compact({
-          kind: c.kind,
           videoId: `test-video-${id}`,
           // Audio: the site's default thumbnail, a custom upload (upload.ts).
           thumbnailPath:
@@ -535,7 +530,7 @@ export function fakeUploads(): BunnyMedia {
     images: Object.fromEntries(
       Object.entries(IMAGES).map(([id, i]) => [
         id,
-        { path: imagePath(id), width: i.width, height: i.height },
+        { path: imagePath(id as ImageId), width: i.width, height: i.height },
       ]),
     ),
   };
