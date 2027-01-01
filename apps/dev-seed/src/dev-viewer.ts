@@ -56,7 +56,13 @@ function signedIn(token: string): { kubeconfig: string; remove: () => void } {
   const own = process.env['KUBECONFIG'] || join(homedir(), '.kube', 'config');
   return {
     kubeconfig: [file, own].join(delimiter),
-    remove: () => rmSync(dir, { recursive: true, force: true }),
+    remove: () => {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {
+        console.warn(`Couldn't delete ${dir}, which holds a token: delete it.`);
+      }
+    },
   };
 }
 
