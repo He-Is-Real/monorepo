@@ -149,27 +149,33 @@ export function useTests(
         const set = underway(results);
         const run = set && runOf(results, set);
         // Unless a press here is already watching one.
-        if (!set || !run || watching.current) return;
+        if (watching.current) return;
+        if (!set || !run) return setProgress(without(config));
         setProgress({ config, is: progressOf(set, run) });
         void watch(config, set, () => true);
       },
-      (err: unknown) =>
-        !gone &&
-        setUnread(staffProblem(err, 'The results couldn’t be loaded.')),
+      (err: unknown) => {
+        if (gone) return;
+        setUnread(staffProblem(err, 'The results couldn’t be loaded.'));
+        if (watching.current) return;
+        // What was read before the page was left may be of an earlier test.
+        setAnswer(without(config));
+        setProgress(without(config));
+      },
     );
     return () => {
       gone = true;
     };
   }, [client, config, retry, watch]);
 
-  // The configuration shown before this one: its test carries on without this page.
+  // The configuration shown before this one, or the page itself, is left: its test carries on without
+  // this page. How far it was stays, so that no earlier test shows before its results are read again.
   useEffect(
     () => () => {
       if (watching.current?.config === config) {
         watching.current?.is.abort();
         watching.current = null;
       }
-      setProgress(without(config));
       setProblem(without(config));
       setUnread(null);
       setEnded(null);

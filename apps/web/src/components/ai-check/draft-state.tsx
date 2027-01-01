@@ -73,6 +73,8 @@ export function usePageDraft(
     draft.storeNow,
   );
   return {
+    /** The newest draft api-admin is known to have. */
+    known: draft.draft,
     idOf: draft.idOf,
     discard: () => void draft.discard(),
     /** What storing it is doing; nothing before the first version, when no draft comes back. */

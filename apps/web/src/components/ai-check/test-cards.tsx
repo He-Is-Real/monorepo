@@ -75,16 +75,14 @@ export function TestCard({
 
 /** A finished test's counts and lists, beside an earlier version's. */
 function Finished({
-  client,
   run,
   changed,
   data,
   summary,
   name,
   tested,
-  versions,
+  compared: { others, other, pick, before, note },
 }: {
-  client: ApiUser;
   run: TestRun;
   /** How many of its stories were saved since it started. */
   changed: number;
@@ -92,14 +90,9 @@ function Finished({
   summary: TestSummary;
   name: string;
   tested: Tested;
-  versions: ConfigVersion[];
+  compared: ReturnType<typeof useCompared>;
 }) {
   const id = useId();
-  const others = versions.filter((v) => v.hasTestRun && v.id !== tested.id);
-  // The newest one until another is chosen; '' compares with nothing.
-  const [picked, setPicked] = useState<string | null>(null);
-  const other = others.find((v) => v.id === (picked ?? others[0]?.id));
-  const { before, note } = useComparison(client, other);
   return (
     <Card className="p-4 sm:p-5" data-tests-results="">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -126,7 +119,7 @@ function Finished({
               <Select
                 wrapperClassName="w-full"
                 value={other?.id ?? ''}
-                onValueChange={setPicked}
+                onValueChange={pick}
                 options={[
                   ...others.map((v) => ({
                     value: v.id,
@@ -159,6 +152,19 @@ const Unfinished = ({ what }: { what: string }) => (
   </Quiet>
 );
 
+/** The other tested versions, and the finished test of the one to compare with. */
+export function useCompared(
+  client: ApiUser,
+  versions: ConfigVersion[],
+  tested: Tested,
+) {
+  const others = versions.filter((v) => v.hasTestRun && v.id !== tested.id);
+  // The newest one until another is chosen; '' compares with nothing.
+  const [picked, pick] = useState<string | null>(null);
+  const other = others.find((v) => v.id === (picked ?? others[0]?.id));
+  return { others, other, pick, ...useComparison(client, other) };
+}
+
 /** An earlier version's finished test. */
 interface Before {
   version: number;
@@ -167,13 +173,14 @@ interface Before {
 }
 
 /**
- * The finished test of `other` to compare with, once read. `note` says why there is none: it couldn't
- * be read, or is still going; the page goes on without it.
+ * The finished test of `other` to compare with. `isRead`: the first one asked for has answered, or there
+ * is none to ask for. `note` says why there is no finished test: it couldn't be read, or is still
+ * going; the page goes on without it.
  */
 function useComparison(
   client: ApiUser,
   other: ConfigVersion | undefined,
-): { before?: Before; note?: ReactNode } {
+): { isRead: boolean; before?: Before; note?: ReactNode } {
   const [answer, setAnswer] = useState<{
     config: string;
     results?: TestResults;
@@ -196,10 +203,12 @@ function useComparison(
       gone = true;
     };
   }, [client, config]);
-  if (!other || answer?.config !== other.id) return {};
+  const isRead = !other || answer !== null;
+  if (!other || answer?.config !== other.id) return { isRead };
   const { results, problem } = answer;
   if (!results)
     return {
+      isRead,
       note: (
         <Text size="small" tone="danger" role="alert" className="mt-3">
           {problem}
@@ -209,6 +218,7 @@ function useComparison(
   const { version } = other;
   if (!results.run?.finished)
     return {
+      isRead,
       note: (
         <Text size="small" tone="quiet" className="mt-3">
           The test of version {version} has not finished yet.
@@ -216,7 +226,7 @@ function useComparison(
       ),
     };
   const { asExpected } = results.summary;
-  return { before: { version, asExpected, data: results.data } };
+  return { isRead, before: { version, asExpected, data: results.data } };
 }
 
 /** The counts as tiles. */

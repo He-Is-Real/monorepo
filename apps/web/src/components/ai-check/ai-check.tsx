@@ -119,8 +119,10 @@ export function AiCheck({
 
 /** What the page starts from. */
 interface Start {
-  /** Goes up with each load, so the page starts again from it. */
+  /** Goes up each time the page starts again. */
   at: number;
+  /** Who it was read for. */
+  client: ApiUser;
   /** The version in use; null before the first is saved. */
   saved: CurrentConfig | null;
   form: Form;
@@ -155,9 +157,18 @@ function Loader({
   const [problem, setProblem] = useState<ReactNode>(null);
   const aiSwitch = useAiSwitch(client);
   const load = useRef(0);
+  /** The draft the page on show knows api-admin has. */
+  const known = useRef<StoredDraft | null>(null);
+  const onDraft = useCallback((draft: StoredDraft | null) => {
+    known.current = draft;
+  }, []);
   const empty = principles?.[0]?.version ?? 0;
 
-  /** Reads the version in use. `typed` is kept on top of it, instead of the Admin's stored draft. */
+  /**
+   * Reads the version in use. `typed` is kept on top of it, instead of the Admin's stored draft. Next
+   * keeps a page that is left, hidden, and Back shows it as it was: it starts again only when the
+   * version or the draft is another one now, so what it shows stays where it is.
+   */
   const begin = useCallback(
     async (notice: Start['notice'], typed?: Form) => {
       const mine = ++load.current;
@@ -165,15 +176,26 @@ function Loader({
       const saved = await current(client);
       if (load.current !== mine) return;
       const stored = (notice?.kind !== 'saved' && saved?.latestDraft) || null;
-      setStart({
+      const isKnown = stored?.id === known.current?.id;
+      const next: Start = {
         at: mine,
+        client,
         saved,
         form:
           typed ??
           (stored ? formOf(stored) : saved ? formOf(saved) : emptyForm(empty)),
         draft: stored && draftOf(saved),
         notice,
-      });
+      };
+      setStart((shown) =>
+        shown &&
+        !notice &&
+        isKnown &&
+        shown.client === client &&
+        shown.saved?.id === saved?.id
+          ? { ...shown, saved }
+          : next,
+      );
     },
     [client, empty],
   );
@@ -181,17 +203,24 @@ function Loader({
   const show = useCallback(
     (saved: CurrentConfig, draft: StoredDraft | null) => {
       const at = ++load.current;
-      setStart({ at, saved, form: formOf(saved), draft, notice: null });
+      setStart({ at, client, saved, form: formOf(saved), draft, notice: null });
     },
-    [],
+    [client],
   );
+  /** Says what went wrong in place of the page, which then starts again from what is read next. */
+  const fail = useCallback((err: unknown, what: string) => {
+    setStart(null);
+    setProblem(staffProblem(err, what));
+  }, []);
   const first = useCallback(() => {
     setProblem(null);
-    begin(null).catch((err: unknown) =>
-      setProblem(staffProblem(err, LOAD_FAILED)),
-    );
-  }, [begin]);
-  useEffect(() => first(), [first]);
+    begin(null).catch((err: unknown) => fail(err, LOAD_FAILED));
+  }, [begin, fail]);
+  useEffect(() => {
+    first();
+    // What just happened is no news to someone who comes back.
+    return () => setStart((shown) => shown && { ...shown, notice: null });
+  }, [first]);
 
   if (problem)
     return (
@@ -213,12 +242,11 @@ function Loader({
       principles={principles}
       onTitle={onTitle}
       onNewer={show}
+      onDraft={onDraft}
       reload={(typed) => begin({ kind: 'reloaded' }, typed)}
       onSaved={(version) =>
         begin({ kind: 'saved', version }).catch((err: unknown) =>
-          setProblem(
-            staffProblem(err, 'It was saved, but couldn’t be loaded again.'),
-          ),
+          fail(err, 'It was saved, but couldn’t be loaded again.'),
         )
       }
     />
@@ -257,6 +285,7 @@ function Page({
   principles,
   onTitle,
   onNewer,
+  onDraft,
   reload,
   onSaved,
 }: {
@@ -269,6 +298,8 @@ function Page({
   onTitle: (title: Title) => void;
   /** Discarding found a newer version in use, and what is its draft now. */
   onNewer: (saved: CurrentConfig, draft: StoredDraft | null) => void;
+  /** Hears which draft api-admin has, as far as the page knows. */
+  onDraft: (draft: StoredDraft | null) => void;
   reload: (typed: Form) => Promise<void>;
   /** `version`: the one the save made. */
   onSaved: (version: number) => Promise<void>;
@@ -277,6 +308,14 @@ function Page({
   const [form, setForm] = useState(start.form);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // A page that is left asks nothing, and blames nothing, when it is shown again.
+  useEffect(
+    () => () =>
+      setStatus((was) =>
+        was.kind === 'confirm' || was.kind === 'error' ? { kind: 'idle' } : was,
+      ),
+    [],
+  );
   const { versions, setVersions } = useVersions(client, saved?.id);
 
   const { before, live, words, changed, nextVersion, version } = standing(
@@ -310,6 +349,7 @@ function Page({
     status,
     { onNewer, onBehind: () => setStatus({ kind: 'stale' }) },
   );
+  useEffect(() => onDraft(draft.known), [onDraft, draft.known]);
 
   const change = (patch: Partial<Form>) => {
     const next = { ...form, ...patch };
@@ -428,6 +468,7 @@ function Page({
           draft={isDraft}
           versions={versions}
           aiSwitch={aiSwitch}
+          isReady={[map.read, versions, aiSwitch].every(Boolean)}
           onTest={isAdmin ? test : null}
         />
         <VersionSection

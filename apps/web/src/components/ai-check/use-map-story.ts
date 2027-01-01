@@ -80,7 +80,15 @@ export function useMapStory(
   /** Goes up with each story opened: a slower one before it, or its check, is no longer wanted. */
   const turn = useRef(0);
   const stop = useRef<AbortController | null>(null);
-  useEffect(() => () => stop.current?.abort(), []);
+  useEffect(
+    () => () => {
+      stop.current?.abort();
+      setChecking(false);
+    },
+    [],
+  );
+  /** The story the page opens with has been read, or couldn't be. */
+  const [isRead, setIsRead] = useState(!first);
 
   const open = useCallback(
     async (
@@ -93,7 +101,12 @@ export function useMapStory(
         stop.current?.abort();
         setChecking(false);
         setProblem(null);
-        setOpened(next);
+        // The same story read again keeps the draft's rating, which only this page has.
+        setOpened((was) =>
+          was?.kind === next.kind && was.id === next.id
+            ? { ...next, draft: was.draft }
+            : next,
+        );
       };
       if (subject.kind === 'testStory') {
         const test = tests.find((t) => t.id === subject.id);
@@ -130,12 +143,21 @@ export function useMapStory(
     [client, tests],
   );
 
-  const begun = useRef(false);
+  /** What the page last opened or read its story from. */
+  const begun = useRef<CurrentConfig | null>(null);
   useEffect(() => {
-    if (begun.current || !first) return;
-    begun.current = true;
-    void open({ kind: 'story', id: first });
-  }, [first, open]);
+    const before = begun.current;
+    if (!saved || before === saved) return;
+    begun.current = saved;
+    // Shown again after it was left: another story was checked meanwhile, or this one may have been.
+    const isOther = before?.lastCheckedStoryId !== first;
+    const id =
+      isOther || !opened ? first : opened.kind === 'story' && opened.id;
+    if (!id) return;
+    // Not over a check started since.
+    const isIdle = () => !stop.current || stop.current.signal.aborted;
+    void open({ kind: 'story', id }, isIdle).then(() => setIsRead(true));
+  }, [saved, first, opened, open]);
 
   const story = opened && drawnOf(opened, tests, tested, isDraft, words);
 
@@ -187,7 +209,14 @@ export function useMapStory(
     if (!wait.signal.aborted) setChecking(false);
   };
 
-  return { story, checking, problem: problem ?? failure, open, check };
+  return {
+    story,
+    read: isRead,
+    checking,
+    problem: problem ?? failure,
+    open,
+    check,
+  };
 }
 
 /** The story's rating in the test of the configuration whose results the page has. */
