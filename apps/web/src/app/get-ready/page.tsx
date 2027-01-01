@@ -123,29 +123,6 @@ async function GetReady({ keep }: { keep: boolean }) {
           )}
         </section>
 
-        <Card className="mb-14 flex flex-col items-start gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8">
-          <div
-            aria-hidden="true"
-            // eslint-disable-next-line @heisreal/web-ui/no-text-look -- colours the play mark (currentColor) on the black placeholder, not text
-            className="flex aspect-video w-full shrink-0 items-center justify-center rounded-xl bg-media text-on-media/50 sm:w-48"
-          >
-            <svg viewBox="0 0 24 24" className="size-9">
-              <polygon points="8,5 19,12 8,19" fill="currentColor" />
-            </svg>
-          </div>
-          <div>
-            <p className="mb-3">
-              <Tag className="py-1">Coming soon</Tag>
-            </p>
-            <Heading level={2} size="sub" className="mb-2">
-              Watch: how to share your story
-            </Heading>
-            <Text tone="quiet">
-              A short video walking you through the whole process.
-            </Text>
-          </div>
-        </Card>
-
         <section aria-labelledby="tips" className="mb-14">
           <Heading level={2} id="tips" className="mb-5">
             Quick tips

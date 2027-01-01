@@ -250,7 +250,7 @@ test.describe('behaviour', () => {
       ),
     ).toBeVisible();
     await expect(page.locator('main audio')).toHaveCount(0);
-    await expect(page.getByText(/audio coming soon/i)).toHaveCount(0);
+    await expect(page.getByText(/coming soon/i)).toHaveCount(0);
   });
 
   test('Get ready: while the guides can’t be read, it says so and keeps the quick tips (REQ-BRW-055)', async ({

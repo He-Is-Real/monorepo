@@ -4,7 +4,7 @@ import { cn } from './cn';
 
 /**
  * A grey label that only says something (Joel, 20 November 2026): a story card's themes,
- * "Coming soon" on Get ready, a story's themes in the moderators' list. Not pressable; a chip
+ * the starter topics on Get ready, a story's themes in the moderators' list. Not pressable; a chip
  * (`Chip`) is. Pass layout classes only; a story card passes its own sizes.
  *
  * `break-word`, on it and on `StatusBadge`: the body's `overflow-wrap: anywhere` lets a table column
