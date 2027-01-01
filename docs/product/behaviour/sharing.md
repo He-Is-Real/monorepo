@@ -50,7 +50,7 @@ Next id: REQ-SHR-206
 - **REQ-SHR-007** The later steps at the top open once a story is started or a draft is carried on. [J-2026-11-10-SHR]
 - **REQ-SHR-164** When the person presses "Share my …" on the share page's first step, a new story of that type starts, even while a draft is open; that draft is saved and stays under "Your drafts", carried on only by its "Continue". [BR24]
 - **REQ-SHR-008** When the person chooses a later step while the story is saving, the page decides again once it has saved, from what is on screen then; if they chose another file meanwhile, they stay on the upload step with its usual message. [J-2026-11-10-SHR]
-- **REQ-SHR-010** After the person sends a story for review, the page promises no email and says "Every story is reviewed before it's published". [J-2026-10-28-SHRb]
+- **REQ-SHR-010** After the person sends a story for review, the page promises no email and says "Every story is reviewed before it goes on the site". [J-2026-10-28-SHRb]
 - **REQ-SHR-011** When a theme the person picked is deleted while they are sharing, submit asks them to choose again. [A7]
 
 ## Review and submit
