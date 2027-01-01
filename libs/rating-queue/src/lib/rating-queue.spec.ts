@@ -1,3 +1,4 @@
+import { PubSub } from '@google-cloud/pubsub';
 import {
   type AiCheckMode,
   publishRatingJobs,
@@ -25,13 +26,58 @@ describe('asking the AI check for ratings', () => {
   });
 
   it('never fails the work that asked: a job that can’t be sent is left out of the count', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const lines: string[] = [];
+    for (const level of ['log', 'warn', 'error'] as const)
+      vi.spyOn(console, level).mockImplementation(
+        (line) => void lines.push(String(line)),
+      );
     const publish = async (job: RatingJob) => {
       if (job.subject.id === 's1') throw new Error('unreachable');
     };
     expect(await publishRatingJobs({ mode: 'all', publish }, jobs)).toBe(1);
     vi.restoreAllMocks();
+    expect(lines.join()).toMatch(/"severity":"WARNING".*"unsent_count":1/);
+  });
+
+  it('sends the ids alone, and tries once: a rating counted as unsent is never made later', async () => {
+    const calls: { data: unknown; retry: unknown }[] = [];
+    vi.spyOn(PubSub.prototype, 'request').mockImplementation(((
+      config: {
+        reqOpts: { messages: { data: Buffer }[] };
+        gaxOpts: { retry?: unknown };
+      },
+      callback: (err: null, answer: object) => void,
+    ) => {
+      calls.push({
+        data: JSON.parse(config.reqOpts.messages[0].data.toString()),
+        retry: config.gaxOpts.retry,
+      });
+      callback(null, { messageIds: ['m'] });
+    }) as never);
+    const queue = ratingQueueFromEnv({
+      AI_CHECK: 'all',
+      RATING_JOBS_TOPIC: 'rating-jobs',
+      GCP_PROJECT: 'heisreal-test',
+    });
+    const ratingId = newRatingId();
+    const more = {
+      ratingId,
+      subject: { kind: 'testStory' as const, id: 't1', note: 'private' },
+      configId: 'c1',
+      title: 'private',
+    };
+    expect(await publishRatingJobs(queue, [more])).toBe(1);
+    vi.restoreAllMocks();
+    expect(calls).toEqual([
+      {
+        data: {
+          ratingId,
+          subject: { kind: 'testStory', id: 't1' },
+          configId: 'c1',
+        },
+        retry: null,
+      },
+    ]);
   });
 
   it('is off unless the environment says otherwise, and refuses a word it doesn’t know', () => {
