@@ -802,6 +802,21 @@ describe('download my data', () => {
     expect((await answers()).map(withoutTime)).toEqual(before.map(withoutTime));
   });
 
+  it('says what it leaves out, the AI check’s numbers among it, and why (REQ-PRO-035)', async () => {
+    await createPeople(t, { lea: 'user_lea' });
+    const res = await call('GET', '/v1/account/export', 'lea');
+    expect(res.status).toBe(200);
+    const { notIncluded } = res.body.about;
+    for (const leftOut of [
+      /^Who moderated your stories\./,
+      /^The numbers our automated AI check gives your stories\. They are working notes/,
+      /^Your sign-in sessions and devices/,
+      /^Anyone else’s data/,
+    ]) {
+      expect(notIncluded).toContainEqual(expect.stringMatching(leftOut));
+    }
+  });
+
   it('says an Admin has no upload-count or hourly limit, and what an admin set for them all the same (REQ-SHR-190, REQ-PRO-028)', async () => {
     await createPeople(t, { ada: 'user_ada' });
     await run(
