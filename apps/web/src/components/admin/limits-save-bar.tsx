@@ -6,6 +6,10 @@ import { Button, Text, textLinkVariants } from '@heisreal/web-ui';
 /** The tallest share of the screen the save bar may take with its list of changes shown. */
 const BAR_SHARE = 0.38;
 
+/** How many changes aren't saved, as the bar says it. */
+export const notSavedYet = (changes: number) =>
+  changes === 1 ? '1 change not saved yet' : `${changes} changes not saved yet`;
+
 /**
  * The sticky save bar: what changed, with Undo and Save. When the list of changes
  * wouldn't fit comfortably (small or short screens, large text) it folds behind a "Show
@@ -118,9 +122,7 @@ export function SaveBar({
       >
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
           <Text size="small" tone="normal" weight="bold">
-            {changes.length === 1
-              ? '1 change not saved yet'
-              : `${changes.length} changes not saved yet`}
+            {notSavedYet(changes.length)}
             {!fits && (
               <>
                 {' '}

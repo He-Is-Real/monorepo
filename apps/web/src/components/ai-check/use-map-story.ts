@@ -30,17 +30,22 @@ export interface MapStory extends Subject {
   /** Why it has no rating; null for a test story. */
   state: AiCheckState;
   /** The rating drawn, and the configuration that made it (null: a draft). */
-  rating: (Scores & { configVersion: number | null }) | null;
+  rating:
+    | (Drawn & {
+        /** A draft's, and the page has other words than that draft. */
+        stale: boolean;
+      })
+    | null;
 }
 
-type Drawn = NonNullable<MapStory['rating']>;
+type Drawn = Scores & { configVersion: number | null };
 
 /** The story that was opened, with what this page has checked it with. */
 interface Opened extends Omit<MapStory, 'rating'> {
   /** The newest rating by a saved version; for a test story, only one made on this page. */
   saved: Drawn | null;
   /** The rating of the draft checked last, kept apart: Undo brings the saved one back. */
-  draft: Drawn | null;
+  draft: (Drawn & { words: string }) | null;
 }
 
 /** api-admin's `StoryModeration`, as far as the map reads it. */
@@ -63,6 +68,8 @@ export function useMapStory(
   tests: TestStory[],
   /** The page has changes that aren't saved: a draft's rating is the one to draw. */
   isDraft: boolean,
+  /** The configuration on the page, to tell whether a draft's rating is still of it. */
+  words: string,
 ) {
   const first = saved?.lastCheckedStoryId;
   const version = saved?.version ?? 0;
@@ -129,7 +136,7 @@ export function useMapStory(
     void open({ kind: 'story', id: first });
   }, [first, open]);
 
-  const story = opened && drawnOf(opened, tests, version, isDraft);
+  const story = opened && drawnOf(opened, tests, version, isDraft, words);
 
   // A draft's failure goes when its rating does.
   const failure =
@@ -163,7 +170,7 @@ export function useMapStory(
           (s) =>
             s &&
             (rating.configVersion === null
-              ? { ...s, draft: rating }
+              ? { ...s, draft: { ...rating, words } }
               : { ...s, state: null, saved: rating }),
         );
         if (rating.configVersion !== null && rating.main === null)
@@ -186,16 +193,21 @@ function drawnOf(
   tests: TestStory[],
   version: number,
   isDraft: boolean,
+  words: string,
 ): MapStory {
-  if (isDraft && draft) return { ...story, state: null, rating: draft };
+  if (isDraft && draft)
+    return {
+      ...story,
+      state: null,
+      rating: { ...draft, stale: draft.words !== words },
+    };
   const tested =
     story.kind === 'testStory'
       ? tests.find((t) => t.id === story.id)?.rating
       : null;
-  return {
-    ...story,
-    rating: saved ?? (tested ? { ...tested, configVersion: version } : null),
-  };
+  const rating =
+    saved ?? (tested ? { ...tested, configVersion: version } : null);
+  return { ...story, rating: rating && { ...rating, stale: false } };
 }
 
 /** "Check again with AI" on a story, with the version in use: for Moderators and Admins. */

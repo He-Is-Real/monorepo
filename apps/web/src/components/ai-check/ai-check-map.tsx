@@ -6,8 +6,9 @@ import { Button, Notice, Text, TubeMap, type TubeStop } from '@heisreal/web-ui';
 import { savedAt, type TestStory } from './admin-api';
 import { aiCheckBadge } from './ai-check-api';
 import type { Form } from './config-model';
+import { DraftChanged } from './draft-changed';
 import { StoryFinder } from './story-finder';
-import type { AiSwitch } from './use-ai-switch';
+import { type AiSwitch, NOT_KNOWN } from './use-ai-switch';
 import type { MapStory, useMapStory } from './use-map-story';
 
 /** Where a station goes: the story under review, or for a test story (no page of its own) this page. */
@@ -64,6 +65,8 @@ function cannotCheck(
   if (!story) return null;
   const isTest = story.kind === 'testStory';
   if (isTest && !canTest) return 'Only an Admin can check a test story.';
+  // Whatever the story says: api-admin refuses the press with why.
+  if (aiSwitch === NOT_KNOWN) return null;
   const sent = isTest
     ? aiSwitch?.ratesTestStories
     : aiSwitch?.ratesSubmittedStories;
@@ -201,6 +204,7 @@ export function AiCheckMap({
           ? 'The AI is reading the story. The scores show here when it finishes.'
           : scoresLine(story, version)}
       </Text>
+      {!checking && story?.rating?.stale && <DraftChanged className="mt-1" />}
       {problem && (
         <Notice kind="danger" role="alert" className="mt-3" data-map-problem="">
           {problem}
