@@ -1420,6 +1420,13 @@ test.describe('moderation', () => {
         json.data.forEach((s: Record<string, unknown>, row: number) => {
           s['title'] = TITLES[row % TITLES.length];
           s['themes'] = themesOf(row).map((name) => ({ id: name, name }));
+          // The AI check's longest words too, on every row.
+          s['aiCheck'] = {
+            state: ['waitingForTranscript', 'queued', 'missingTranscript'][
+              row % 3
+            ],
+            main: null,
+          };
         });
         return route.fulfill({ response, json });
       },

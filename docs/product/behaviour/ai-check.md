@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-016
+Next id: REQ-AIC-037
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -29,3 +29,13 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-013** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
 - **REQ-AIC-014** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
 - **REQ-AIC-015** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]
+
+## The moderators' pages
+
+- **REQ-AIC-030** The moderators' list shows each story's AI check as a badge: its main rating, or why there is none. "Lowest rating first" is offered only on "Waiting for review". [AIM-7]
+- **REQ-AIC-031** A story's review page shows its AI check between the story and the decision: the main rating and one bar with its number for each area. [AIM-7]
+- **REQ-AIC-032** When a Moderator or Admin points at an area, moves to it with the keyboard or taps it, they see the guidance that run's configuration version gave the AI for it. [AIM-23]
+- **REQ-AIC-033** When a story has more than one run, a Moderator or Admin can pick any of them, newest first, and the rating and areas shown become that run's. [AIM-23]
+- **REQ-AIC-034** After "Check again with AI" is pressed, the button waits until that run arrives, 10 minutes pass or the request fails. What failed is said in the AI check, and the rest of the page is not affected. [AIM-6]
+- **REQ-AIC-035** While a rating is on its way and the review page is in view, the page shows it once it is made, without a reload, for up to 10 minutes. [AIM-7]
+- **REQ-AIC-036** "Check again with AI" is not offered while the story is queued, waits for or misses its transcript, the month is paused, or the AI check is off. [AICB-1]

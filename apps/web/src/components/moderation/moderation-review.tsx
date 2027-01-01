@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { AdminAccess } from '@/components/admin/admin-access';
 import { emptyAnswer } from '@/components/admin/staff-problem';
+import { AiCheckCard } from '@/components/ai-check/ai-check-card';
 import { StoryArticle } from '@/components/stories/story-view';
 import { Button, Card, Heading, Notice, Text } from '@heisreal/web-ui';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -132,6 +133,8 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   const [wait, setWait] = useState<Wait>(null);
   // Its file was processed since the page opened: the player comes with a reload.
   const [processed, setProcessed] = useState(false);
+  // Its AI check, as the last check said: a rating can land while the page is open.
+  const [aiCheck, setAiCheck] = useState<ModerationStory['aiCheck']>();
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const load = useRef(0);
 
@@ -144,6 +147,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           if (load.current !== mine) return;
           setStale(false);
           setWait(data?.approvalWait ?? null);
+          setAiCheck(data?.aiCheck);
           setProcessed(false);
           setLoaded(
             data
@@ -177,18 +181,20 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   // whether the story changed; if it was sent back automatically or changed meanwhile, the page
   // says so and its decisions are disabled until the moderator reloads it. It never replaces
   // itself, so a note being typed stays in its box. Only what it says of the story's wait follows
-  // each check, also once the story has changed.
+  // each check, also once the story has changed, and its AI check.
   const shown = loaded.status === 'ready' ? loaded.story : null;
+  const recheckNow = useRef<() => Promise<void>>(() => Promise.resolve());
+  const look = useCallback(() => recheckNow.current(), []);
   useEffect(() => {
     if (!shown) return;
     let stopped = false;
     // The checks overlap (the timer, the tab coming back): an older answer never undoes a newer one.
     let asked = 0;
     let answered = 0;
-    const recheck = () => {
+    const recheck = async () => {
       if (document.visibilityState !== 'visible') return;
       const mine = ++asked;
-      client
+      await client
         .get<ModerationStory>(
           `/v1/moderation/stories/${encodeURIComponent(id)}`,
         )
@@ -197,6 +203,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
             if (stopped || !data || mine < answered) return;
             answered = mine;
             setWait(data.approvalWait ?? null);
+            setAiCheck(data.aiCheck);
             setProcessed(data.media[0]?.processing === 'ready');
             if (data.version !== shown.version || data.status !== shown.status)
               setStale(true);
@@ -207,6 +214,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           },
         );
     };
+    recheckNow.current = recheck;
     const timer = setInterval(recheck, RECHECK_MS);
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', recheck);
@@ -343,6 +351,13 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
         }
         after={
           <>
+            <AiCheckCard
+              key={story.id}
+              story={story}
+              check={aiCheck}
+              client={client}
+              look={look}
+            />
             <Decisions
               key={story.reviewTag}
               story={story}

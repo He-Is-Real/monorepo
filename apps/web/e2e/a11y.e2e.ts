@@ -403,6 +403,25 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
     'The night I stopped running',
     historyLoaded,
   ],
+  // The AI check, switched on for this session: a rating with its bars, and a state with none.
+  [
+    'moderator-ai-check-',
+    '/moderation?sort=rating',
+    'Moderation',
+    (p) => p.locator('[data-list-item]'),
+  ],
+  [
+    'moderator-ai-check-',
+    '/moderation/mod_video',
+    'The night I stopped running',
+    (p) => p.locator('[data-ai-area]'),
+  ],
+  [
+    'moderator-ai-check-',
+    '/moderation/mod_wait_05',
+    'Waiting story 5',
+    (p) => p.locator('[data-ai-state]'),
+  ],
   ['admin-', '/admin', 'Admin', adminMenuLoaded],
   [
     'admin-',

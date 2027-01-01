@@ -157,7 +157,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `RadioGroup`: radio buttons as a fieldset with its legend as a small heading over 44 px rows,
   each a drawn 22 px round button (the check box's size) filled teal when chosen (the moderators' list's sort, and the Stories
   page's since Joel, 2026-11-20). Controlled (`value`) or in a form (`name`, `defaultValue`,
-  `submitOnChange`).
+  `submitOnChange`). An option's `end` sits at its row's end (a run's rating, in the AI check).
 - `SearchBox`: the search box (Joel 2026-11-20): the compact `Input` with a magnifier submit
   button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page, the
   moderators' list and the Block list page use it.

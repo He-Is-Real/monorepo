@@ -1,12 +1,14 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { cn } from './cn';
 import { headingVariants } from './text';
 
 export interface RadioOption {
   value: string;
   label: string;
+  /** Shown at the row's end (a badge), and read with the label. */
+  end?: ReactNode;
 }
 
 export interface RadioGroupProps {
@@ -100,7 +102,13 @@ export function RadioGroup({
           >
             <span className="size-2 rounded-full bg-primary-foreground" />
           </span>
-          {o.label}
+          {o.end ? (
+            <>
+              <span className="min-w-0 flex-1 py-1">{o.label}</span> {o.end}
+            </>
+          ) : (
+            o.label
+          )}
         </label>
       ))}
     </fieldset>

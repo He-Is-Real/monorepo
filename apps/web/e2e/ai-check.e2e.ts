@@ -1,0 +1,460 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page, test } from './policy-watch';
+import { Contract } from '@heisreal/contracts/testing';
+import { BEHAVIOUR_DEVICES } from './devices';
+import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
+import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+
+// The AI check on the moderators' pages: the list's "AI check" column and its sort, and the card
+// between a story and the decision on it. The stub api-admin (stub-ai-check.mjs) has a waiting story
+// in each state for a session whose name has `ai-check`; for every other session it is off. The
+// pages fit every device; the behaviour runs on one phone and one desktop.
+
+const fresh = (name = 'moderator-ai-check') => `${name}-${randomUUID()}`;
+async function useSession(page: Page, session: string) {
+  await page.addInitScript(
+    (s) => window.localStorage.setItem('e2e-session', s),
+    session,
+  );
+}
+const open = (page: Page, id: string) =>
+  page.goto(`${WEB_SIGNED_IN_URL}/moderation/${id}`);
+const card = (page: Page) => page.getByRole('region', { name: 'AI check' });
+const areas = (page: Page) =>
+  card(page).getByRole('list', { name: 'Rating per area' });
+const again = (page: Page) =>
+  card(page).getByRole('button', { name: /^Check/ });
+const guidance = (page: Page) => page.locator('[data-ai-guidance]');
+const inList = (page: Page, id: string) =>
+  page.locator(`[data-list-item="${id}"] [data-list-ai-check]`);
+
+test('the AI check fits the list and the review page, with 44 px targets (REQ-AIC-030, REQ-AIC-032)', async ({
+  page,
+}) => {
+  await useSession(page, fresh());
+  await page.goto(`${WEB_SIGNED_IN_URL}/moderation?sort=rating`);
+  await expect(page.locator('[data-list-item]')).toHaveCount(20);
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
+
+  for (const id of ['mod_video', 'mod_written', 'mod_long_title']) {
+    await open(page, id);
+    await expect(card(page)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  }
+  await open(page, 'mod_video');
+  await card(page).getByText('See all 3 runs').click();
+  // The rows and the runs are in the story's article, which expectAllTargets leaves out.
+  for (const target of [
+    ...(await areas(page).getByRole('button').all()),
+    ...(await card(page).locator('fieldset label').all()),
+    again(page),
+  ]) {
+    expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+  }
+  await areas(page).getByRole('button').first().click();
+  await expect(guidance(page)).toBeInViewport({ ratio: 1 });
+  await expectNoHorizontalOverflow(page);
+});
+
+test.describe('the AI check', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'one phone and one desktop',
+    );
+  });
+
+  test('the list shows each story’s rating or why it has none, and sorts waiting stories by lowest rating, unrated last (REQ-AIC-010, REQ-AIC-011, REQ-AIC-012, REQ-AIC-030)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh());
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+    for (const [id, words, tone] of [
+      ['mod_video', '35%', 'danger'],
+      ['mod_wait_10', '85%', 'success'],
+      ['mod_written', 'Queued for AI check', 'neutral'],
+      ['mod_processing', 'Missing transcript', 'danger'],
+      ['mod_long_title', 'Couldn’t be made', 'danger'],
+      ['mod_wait_05', 'Paused this month', 'neutral'],
+      ['mod_wait_09', 'AI check is off', 'neutral'],
+    ]) {
+      const badge = inList(page, id).locator('[data-slot=status-badge]');
+      await expect(badge).toHaveText(words);
+      await expect(badge).toHaveAttribute('data-tone', tone);
+    }
+
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+    const toggle = page.locator('[data-filters-toggle]');
+    if (await toggle.isVisible()) await toggle.click();
+    await page.getByText('Lowest rating first').click();
+    await expect(page).toHaveURL(/[?&]sort=rating/);
+    await expect(page.locator('[data-list-ai-check]').first()).toContainText(
+      '0%',
+    );
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(page.locator('[data-list-item]')).toHaveCount(25);
+    const ratings = (
+      await page
+        .locator('[data-list-ai-check] [data-slot=status-badge]')
+        .allTextContents()
+    ).map((t) => (t.endsWith('%') ? Number.parseInt(t) : 101));
+    expect(ratings).toEqual([...ratings].sort((a, b) => a - b));
+    expect(ratings.at(-1)).toBe(101);
+
+    // Another tab doesn't offer that order, so it opens in the default one, from a typed address too.
+    await page
+      .getByRole('navigation', { name: 'Story states' })
+      .getByRole('link', { name: /^Rejected/ })
+      .click();
+    await expect(page).toHaveURL(/\/moderation\?state=rejected$/);
+    await expect(page.locator('[data-list-item]')).toHaveCount(1);
+    await page.goto(
+      `${WEB_SIGNED_IN_URL}/moderation?state=rejected&sort=rating`,
+    );
+    await expect(page.locator('[data-list-item]')).toHaveCount(1);
+    await expect(page.getByText('Lowest rating first')).toHaveCount(0);
+  });
+
+  test('the card shows the main rating and a bar per area, and swaps to an earlier run (REQ-AIC-031, REQ-AIC-033)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh());
+    await open(page, 'mod_video');
+    await expect(card(page)).toContainText(
+      'Showing run 3 · 4 Nov 2026, 10:14 · configuration v5',
+    );
+    await expect(card(page).getByText('Main rating: 35%')).toBeVisible();
+    await expect(areas(page).getByRole('button')).toHaveCount(3);
+    await expect(
+      areas(page).getByRole('button', { name: 'Area three 35 out of 100' }),
+    ).toBeVisible();
+    // Between the story and the decision on it.
+    const order = await page
+      .locator('[data-ai-check], [data-decisions]')
+      .evaluateAll((all) =>
+        all.map((e) => Object.keys((e as HTMLElement).dataset)[0]),
+      );
+    expect(order.filter((k) => k !== 'slot')).toEqual(['aiCheck', 'decisions']);
+
+    await card(page).getByText('See all 3 runs').click();
+    const runs = card(page).getByRole('group', { name: 'Run shown' });
+    await expect(runs.getByRole('radio', { name: /^Run 3 / })).toBeChecked();
+    await expect(runs.getByRole('radio')).toHaveCount(3);
+    await runs.getByText('Run 1 ·').click();
+    await expect(card(page)).toContainText('Showing run 1');
+    await expect(card(page).getByText('Main rating: 100%')).toBeVisible();
+    await expect(
+      areas(page).getByRole('button', { name: 'Area three 100 out of 100' }),
+    ).toHaveAccessibleDescription(/^Configuration v4 asked: Blue three lamps/);
+  });
+
+  test('pointing at an area, tabbing to it or tapping it shows what the AI was asked; Escape closes it (REQ-AIC-032)', async ({
+    page,
+  }, info) => {
+    await useSession(page, fresh());
+    await open(page, 'mod_video');
+    const rows = areas(page).getByRole('button');
+    if (info.project.name.startsWith('phone')) {
+      await rows.nth(2).tap();
+      await expect(guidance(page)).toContainText('Blue three lamps');
+      await card(page).getByRole('heading').tap();
+      await expect(guidance(page)).toHaveCount(0);
+    } else {
+      // Anywhere on the row: on its score.
+      await rows.nth(2).getByText('35').hover();
+      await expect(guidance(page)).toContainText('Configuration v5 asked:');
+      await expect(guidance(page)).toContainText('Blue three lamps');
+      // It stays while the pointer is in it.
+      await guidance(page).hover();
+      await expect(guidance(page)).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(guidance(page)).toHaveCount(0);
+    }
+    await rows.first().focus();
+    await page.keyboard.press('Tab');
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(guidance(page)).toHaveCount(1);
+    await expect(guidance(page)).toContainText('Blue two');
+    if (!info.project.name.startsWith('phone')) {
+      // The pointer passing over another row leaves the focused one's panel to come back.
+      await rows.nth(2).hover();
+      await expect(guidance(page)).toContainText('Blue three lamps');
+      await page.mouse.move(0, 0);
+      await expect(guidance(page)).toContainText('Blue two');
+    }
+    await page.keyboard.press('Escape');
+    await expect(guidance(page)).toHaveCount(0);
+    await expect(rows.nth(1)).toBeFocused();
+  });
+
+  test('“Check again with AI” asks once and shows the new run without leaving the page, while the decision stays open (REQ-AIC-013, REQ-AIC-014, REQ-AIC-034)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await useSession(page, fresh());
+    await open(page, 'mod_video');
+    let asks = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/ai-check')) asks++;
+    });
+    await page.getByRole('button', { name: 'Send back' }).click();
+    const note = page.getByLabel('Your note to the person');
+    await note.fill('Could you say');
+    await again(page).click();
+    await expect(again(page)).toBeDisabled();
+    await expect(again(page)).toHaveText('Checking again…');
+    await expect(card(page).getByRole('status')).toContainText(
+      'This page refreshes itself.',
+    );
+    for (let i = 0; i < 2; i++) {
+      const read = page.waitForResponse('**/v1/moderation/stories/mod_video');
+      await page.clock.runFor(5_000);
+      await (await read).finished();
+    }
+    await expect(card(page)).toContainText('Showing run 4');
+    await expect(card(page).getByText('Main rating: 78%')).toBeVisible();
+    await expect(card(page).getByRole('status')).toHaveText(
+      'The new rating is in: 78%.',
+    );
+    await expect(again(page)).toBeEnabled();
+    await expect(card(page).getByText('See all 4 runs')).toBeVisible();
+    expect(asks).toBe(1);
+    await expect(note).toHaveValue('Could you say');
+    await expect(
+      page.locator('[data-decisions]').getByRole('button').first(),
+    ).toBeEnabled();
+  });
+
+  test('a card that waits looks every few seconds, not while hidden, and stops after 10 minutes (REQ-AIC-034, REQ-AIC-035)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await useSession(page, fresh());
+    await open(page, 'mod_video');
+    await expect(again(page)).toBeEnabled();
+    let reads = 0;
+    // The asked-for rating never comes.
+    await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+      reads++;
+      const response = await route.fetch();
+      const body = await response.json();
+      body.aiCheck.runs = body.aiCheck.runs.slice(-3);
+      return route.fulfill({ response, json: body });
+    });
+    await again(page).click();
+    await expect(card(page).getByRole('status')).not.toBeEmpty();
+    await page.clock.runFor(5_000);
+    await expect.poll(() => reads).toBe(1);
+    await page.evaluate(() =>
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'hidden',
+      }),
+    );
+    await page.clock.runFor(60_000);
+    expect(reads).toBe(1);
+    await page.clock.runFor(10 * 60_000);
+    await expect(card(page).getByRole('status')).toHaveText(
+      'No rating has come back after 10 minutes. You can check again.',
+    );
+    await expect(again(page)).toBeEnabled();
+  });
+
+  test('a queued story’s rating shows by itself once it is made (REQ-AIC-035)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await useSession(page, fresh());
+    await open(page, 'mod_written');
+    await expect(card(page)).toContainText('Queued for AI check');
+    await expect(again(page)).toHaveCount(0);
+    await page.route('**/v1/moderation/stories/mod_written', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.aiCheck = {
+        state: 'rated',
+        resumesOn: null,
+        runs: [
+          {
+            id: 'r',
+            at: '2026-11-04T10:00:00.000Z',
+            configId: 'c',
+            configVersion: 5,
+            main: 60,
+            error: null,
+            areas: [{ key: 'a', title: 'Area one', guidance: 'G', score: 60 }],
+          },
+        ],
+      };
+      return route.fulfill({ response, json: body });
+    });
+    await page.clock.runFor(5_000);
+    await expect(card(page).getByText('Main rating: 60%')).toBeVisible();
+    // Its only run is the one shown.
+    await expect(card(page).locator('[data-ai-runs]')).toHaveCount(0);
+  });
+
+  test('a story with no rating says why, and offers a check only where one can be made; its decision is open whatever the state (REQ-AIC-011, REQ-AIC-014, REQ-AIC-036)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh());
+    for (const [id, badge, why, button] of [
+      ['mod_written', 'Queued for AI check', 'The words are there', false],
+      [
+        'mod_processing',
+        'Missing transcript',
+        'An Admin approves this story.',
+        false,
+      ],
+      [
+        'mod_transcribing',
+        'Waiting for transcript',
+        'is still being made. The AI check starts once it is stored.',
+        false,
+      ],
+      [
+        'mod_long_title',
+        'Couldn’t be made',
+        'was tried 3 times, last on 4 Nov 2026, 08:30, and failed each time.',
+        true,
+      ],
+      [
+        'mod_wait_07',
+        'Couldn’t be made',
+        'No rating came back from the AI check.',
+        true,
+      ],
+      [
+        'mod_wait_05',
+        'Paused this month',
+        'Ratings start again on 1 December.',
+        false,
+      ],
+      [
+        'mod_wait_09',
+        'AI check is off',
+        'Stories aren’t sent to the AI at the moment.',
+        false,
+      ],
+    ] as const) {
+      await open(page, id);
+      await expect(card(page).locator('[data-slot=status-badge]')).toHaveText(
+        badge,
+      );
+      await expect(card(page)).toContainText(why);
+      await expect(again(page)).toHaveCount(button ? 1 : 0);
+      for (const name of ['Approve', 'Send back', 'Reject'])
+        await expect(
+          page.locator('[data-decisions]').getByRole('button', { name }),
+        ).toBeEnabled();
+    }
+    // Sent again: the rating from before is there to look at, but isn't the story's.
+    await open(page, 'mod_wait_08');
+    await expect(card(page)).toContainText('Queued for AI check');
+    await expect(areas(page)).toHaveCount(0);
+    await card(page).getByText('See the earlier run').click();
+    await card(page).getByText('Run 1 ·').click();
+    await expect(card(page).getByText('Main rating: 80%')).toBeVisible();
+    await expect(card(page)).toContainText('Queued for AI check');
+    // Never sent to the AI, and not waiting: nothing to say.
+    await open(page, 'mod_published');
+    await expect(page.locator('[data-decisions]')).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('what goes wrong in the card stays in it: refused, no connection, an api-admin older than the page (REQ-AIC-014, REQ-AIC-034)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-ai-check-off'));
+    await open(page, 'mod_video');
+    const problem = card(page).getByRole('alert');
+    await again(page).click();
+    await expect(problem).toHaveText('The AI check is off.');
+    for (const [code, detail] of [
+      ['no_configuration', 'Nothing is saved yet.'],
+      ['transcript_not_ready', 'The transcript is still being made.'],
+      ['transcript_unavailable', 'There are no words to check.'],
+    ]) {
+      await page.route('**/ai-check', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 409,
+              contentType: 'application/problem+json',
+              headers: { 'access-control-allow-origin': WEB_SIGNED_IN_URL },
+              json: {
+                type: 'about:blank',
+                title: 'Conflict',
+                status: 409,
+                code,
+                detail,
+              },
+            })
+          : route.continue(),
+      );
+      await again(page).click();
+      await expect(problem).toHaveText(detail);
+      await expect(again(page)).toBeEnabled();
+    }
+    await page.route('**/ai-check', (route) => route.abort());
+    await again(page).click();
+    await expect(problem).toContainText('We couldn’t reach He Is Real');
+    await expect(card(page).getByText('Main rating: 35%')).toBeVisible();
+    await expect(
+      page.locator('[data-decisions]').getByRole('button', { name: 'Approve' }),
+    ).toBeEnabled();
+
+    await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      delete body.aiCheck;
+      return route.fulfill({ response, json: body });
+    });
+    await open(page, 'mod_video');
+    await expect(page.locator('[data-decisions]')).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+});
+
+test('the stub’s AI check answers fit the contract', async ({
+  request,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-1280', 'one device');
+  const contract = new Contract('api-admin.yaml');
+  const call = async (
+    method: 'GET' | 'POST',
+    path: string,
+    session: string,
+  ) => {
+    const res = await request.fetch(`${STUB_USER_URL}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${fixtureToken(session)}` },
+    });
+    const body = await res.json();
+    expect(
+      contract.problems({
+        method,
+        path: new URL(res.url()).pathname,
+        status: res.status(),
+        contentType: res.headers()['content-type'] ?? null,
+        body,
+      }),
+      path,
+    ).toEqual([]);
+    return { status: res.status(), body };
+  };
+  const mine = fresh();
+  const stories = '/v1/moderation/stories';
+  const { body } = await call('GET', `${stories}?sort=rating&limit=50`, mine);
+  for (const { id } of body.data) await call('GET', `${stories}/${id}`, mine);
+  const check = (id: string, session = mine) =>
+    call('POST', `${stories}/${id}/ai-check`, session);
+  expect((await check('mod_video')).status).toBe(202);
+  expect((await check('no_such')).status).toBe(404);
+  expect((await check('mod_video', 'user-x')).status).toBe(403);
+  expect((await check('mod_video', fresh('moderator-off'))).status).toBe(409);
+  expect(
+    (await call('GET', `${stories}?state=rejected&sort=rating`, mine)).status,
+  ).toBe(400);
+});

@@ -69,12 +69,14 @@
 //   duplicates ignoring case, 428 without If-Match, 412 unless it's the version read).
 // - api-admin's moderation read side: `GET /v1/moderation/stories` (the moderators'
 //   list: `state`, default pending; a title search `q`, `format`s (any) and `theme`s (all);
-//   `sort` oldest, newest or changed; pages of 20, or `limit`; a cursor it gave out for that
+//   `sort` oldest, newest, changed or rating; pages of 20, or `limit`; a cursor it gave out for that
 //   sort; the counts per state and format; drafts Admins only) and `GET /v1/moderation/stories/{id}` (any state; a draft
 //   Admins only), the same fixed stories for every session as its decisions left them,
 //   Moderators and up only (sessions starting `moderator` are Moderators, `admin` Admins;
 //   everyone else 403 `role_required`). Its player and picture
 //   links point at the stub api-public-read's stand-in player and pictures.
+// - api-admin's AI check of a story, with `POST /v1/moderation/stories/{id}/ai-check`: see
+//   stub-ai-check.mjs.
 // - api-admin's decisions (M3 plan PR 6): `POST /v1/moderation/stories/{id}/{approve,
 //   request-changes,reject,hide,show,return-to-queue}`, per session, with the real one's checks:
 //   `If-Match` the story's `reviewTag` (428 / 412), a note of 1–2000 characters, the step allowed
@@ -117,6 +119,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { LATEST, LEGAL_VERSIONS } from './legal-fixtures.mjs';
+import { aiCheckOf, aiCheckRow, checkAgain } from './stub-ai-check.mjs';
 
 const port = Number(process.env.STUB_USER_PORT ?? 4313);
 const publicUrl = process.env.STUB_PUBLIC_URL ?? 'http://127.0.0.1:4310';
@@ -760,9 +763,6 @@ const LIST_WAIT = {
 /** Why a story can't be approved yet, the same on the list and on its page; else null. */
 const waitFor = (s) =>
   (s.status === 'pending' && s.statusLog.length > 0 && LIST_WAIT[s.id]) || null;
-/** The AI check's state: switched off, as it is everywhere, so nothing but a waiting story has one. */
-const aiCheckStateOf = (s) =>
-  s.status === 'pending' && s.statusLog.length > 0 ? 'off' : null;
 /** The waiting stories, oldest sent first, as api-admin's StoryModeration. */
 const MODERATION = [
   {
@@ -1112,7 +1112,7 @@ function moderated(token, id) {
       playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
     })),
     approvalWait: waitFor(story),
-    aiCheck: { state: aiCheckStateOf(story), resumesOn: null, runs: [] },
+    aiCheck: aiCheckOf(token, story, true),
     reviewTag: tagOf(story),
   };
 }
@@ -1274,7 +1274,7 @@ const DRAFT_STARTED = modHour(-60);
  */
 const CHANGED = { mod_long_title: modHour(60), mod_written: modHour(59) };
 const FORMATS = ['video', 'audio', 'written'];
-const SORTS = ['oldest', 'newest', 'changed'];
+const SORTS = ['oldest', 'newest', 'changed', 'rating'];
 
 /**
  * `GET /v1/moderation/stories` (listModerationStories): one state, narrowed by a title search,
@@ -1300,6 +1300,8 @@ function sendList(req, res, url, token) {
   const sorts = sp.getAll('sort');
   const sort = sorts[0] ?? 'oldest';
   if (sorts.length > 1 || !SORTS.includes(sort))
+    return invalid(res, '/sort', 'validation_failed');
+  if (sort === 'rating' && !['pending', 'processing'].includes(state))
     return invalid(res, '/sort', 'validation_failed');
   const qs = sp.getAll('q');
   const q = qs[0]?.trim();
@@ -1346,12 +1348,15 @@ function sendList(req, res, url, token) {
             ? 'transcript_unavailable'
             : null,
         approvalWait: waitFor(s),
-        aiCheck: { state: aiCheckStateOf(s), main: null },
+        aiCheck: aiCheckRow(token, s),
       };
     })
     .sort((a, b) => {
       const key = sort === 'changed' ? 'updatedAt' : 'since';
       const order = a[key].localeCompare(b[key]) || a.id.localeCompare(b.id);
+      // Lowest rating first, unrated last, equal ones oldest first.
+      if (sort === 'rating')
+        return (a.aiCheck.main ?? 101) - (b.aiCheck.main ?? 101) || order;
       return sort === 'oldest' ? order : -order;
     });
   const cursor = sp.get('cursor');
@@ -1405,7 +1410,7 @@ const readBody = (req) =>
     req.on('end', () => done(text));
   });
 
-const problem = (res, status, title, code) => {
+const problem = (res, status, title, code, detail) => {
   res.writeHead(status, {
     'content-type': 'application/problem+json',
     'cache-control': 'no-store',
@@ -1416,6 +1421,7 @@ const problem = (res, status, title, code) => {
       title,
       status,
       ...(code ? { code } : {}),
+      ...(detail ? { detail } : {}),
     }),
   );
 };
@@ -3121,6 +3127,19 @@ async function handle(req, res) {
             : null,
       })),
     });
+  }
+  const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
+  if (again && req.method === 'POST') {
+    if (!signedIn()) return;
+    if (roleOf(token) === 'User')
+      return problem(res, 403, 'Forbidden', 'role_required');
+    const story = moderationFor(token).get(decodeURIComponent(again[1]));
+    if (!story || story.statusLog.length === 0)
+      return problem(res, 404, 'Not found', 'not_found');
+    const { ratingId, code, detail } = checkAgain(token, story);
+    return ratingId
+      ? send(res, 202, { ratingId })
+      : problem(res, 409, 'Conflict', code, detail);
   }
   const decision =
     /^\/v1\/moderation\/stories\/([^/]+)\/(approve|request-changes|reject|hide|show|return-to-queue)$/.exec(
