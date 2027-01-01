@@ -190,7 +190,19 @@ export function useMapStory(
   return { story, checking, problem: problem ?? failure, open, check };
 }
 
-/** The story as the map draws it: with the draft's rating only while the page is a draft. */
+/** The story's rating in the test of the configuration whose results the page has. */
+function testedOf(
+  story: Subject,
+  tests: TestStory[],
+  tested: Tested | null,
+): MapStory['rating'] {
+  const rating =
+    story.kind === 'testStory' && tests.find((t) => t.id === story.id)?.rating;
+  if (!rating || !tested) return null;
+  return { ...rating, configVersion: tested.version, stale: tested.stale };
+}
+
+/** The story as the map draws it: with a draft's rating only while the page is a draft. */
 function drawnOf(
   { saved, draft, ...story }: Opened,
   tests: TestStory[],
@@ -198,26 +210,16 @@ function drawnOf(
   isDraft: boolean,
   words: string,
 ): MapStory {
-  const now = (rating: Drawn) => ({ ...rating, stale: false });
-  const inTest =
-    story.kind === 'testStory'
-      ? tests.find((t) => t.id === story.id)?.rating
-      : null;
-  const fromTest = inTest && {
-    ...inTest,
-    configVersion: tested?.version ?? null,
-    stale: !!tested?.stale,
-  };
+  const inTest = testedOf(story, tests, tested);
   if (isDraft) {
-    // A draft's ratings come before what the version in use gave: its check's, then its test's, unless
-    // only the test was of the words on the page. After Undo neither is left.
     const checked = draft && { ...draft, stale: draft.words !== words };
-    const tried = fromTest?.configVersion === null ? fromTest : null;
-    const rating = checked?.stale && tried?.stale === false ? tried : checked;
+    // Of the draft's check and its test, the check, unless only the test was of the words on the page.
+    const ofDraft = [checked, inTest?.configVersion === null ? inTest : null];
+    const rating = ofDraft.find((r) => r && !r.stale) ?? ofDraft.find(Boolean);
+    // The check has answered, whatever the story's own state is.
     if (rating) return { ...story, state: null, rating };
-    if (tried) return { ...story, rating: tried };
   }
-  return { ...story, rating: saved ? now(saved) : fromTest };
+  return { ...story, rating: saved ? { ...saved, stale: false } : inTest };
 }
 
 /** "Check again with AI" on a story, with the version in use: for Moderators and Admins. */

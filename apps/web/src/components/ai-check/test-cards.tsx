@@ -29,6 +29,7 @@ import {
   type TestStory,
   type TestSummary,
 } from './admin-api';
+import { DraftChanged } from './draft-changed';
 import {
   comparedWith,
   listsOf,
@@ -100,11 +101,7 @@ function Finished({
           <Text size="small" tone="quiet">
             {startedAt(run)}
           </Text>
-          {tested.stale && (
-            <Text size="small" tone="warning" data-tests-stale="">
-              You have changed the draft since this test.
-            </Text>
-          )}
+          {tested.stale && <DraftChanged />}
         </div>
         {others.length > 0 && (
           <div className="w-full sm:w-48">
@@ -382,18 +379,24 @@ function Row({ story }: { story: TestStory }) {
 export function FinalCheckCard({
   check: { run, summary },
   name,
+  stale,
 }: {
   check: NonNullable<TestResults['finalCheck']>;
   name: string;
+  /** The draft has other words now than those checked. */
+  stale: boolean;
 }) {
   if (!run.finished) return <Unfinished what="The final check" />;
   return (
     <Card className="mt-4 p-4 sm:p-5" data-final-check="">
       <Heading level={3}>Final check of {name}</Heading>
-      <Text size="small" tone="quiet" className="mb-4">
+      <Text size="small" tone="quiet">
         {startedAt(run)}
       </Text>
-      <Stats summary={summary} />
+      {stale && <DraftChanged />}
+      <div className="mt-4">
+        <Stats summary={summary} />
+      </div>
       <Text size="small" tone="quiet" className="mt-4">
         Only the counts are shown. Seeing which stories were wrong would let the
         configuration be fitted to them.

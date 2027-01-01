@@ -161,7 +161,7 @@ export function useTests(
     setStarting(set);
     const seen = runOf(results, set)?.startedAt;
     let isNew = (run: TestRun) => run.startedAt !== seen;
-    let id: string;
+    let id: string | undefined;
     try {
       id = await configId();
       const { total, startedAt } = await ask<{
@@ -176,9 +176,8 @@ export function useTests(
       const going =
         err instanceof ApiUserProblem && err.code === 'test_run_in_progress';
       // Someone else started the same one: its results are the ones to wait for.
-      if (!going || !config) return setStarting(null);
-      id = config;
-      setProgress(startingOf(set, null));
+      if (!going || !id) return setStarting(null);
+      if (showing.current === id) setProgress(startingOf(set, null));
     }
     setStarting(null);
     // The page went on to another configuration: the test carries on without it.

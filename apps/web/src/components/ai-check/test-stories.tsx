@@ -225,7 +225,11 @@ function Results({
         />
       )}
       {results.finalCheck && hidden !== 'heldBack' && (
-        <FinalCheckCard check={results.finalCheck} name={name} />
+        <FinalCheckCard
+          check={results.finalCheck}
+          name={name}
+          stale={tested.stale}
+        />
       )}
     </>
   );

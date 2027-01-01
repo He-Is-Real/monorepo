@@ -833,7 +833,7 @@ test.describe('/admin/ai-check', () => {
 
     // Other words than were tested: said, until they are tested too.
     await prompt(page).fill('Ten paper boats.');
-    await expect(page.locator('[data-tests-stale]')).toBeVisible();
+    await expect(results(page).locator('[data-draft-changed]')).toBeVisible();
     await expect(saveBar(page)).toContainText(
       'This draft has not been tested.',
     );
@@ -1000,6 +1000,51 @@ test.describe('/admin/ai-check', () => {
     await expect(page.locator('[data-tests-progress]')).toHaveCount(0);
   });
 
+  test('a changed draft is said beside its final check and a test story’s scores on the map too (REQ-AIC-053)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await finder(page).fill('bridge');
+    await page.getByRole('option', { name: /Bridge of nonsense/ }).click();
+    await prompt(page).fill('Nine paper boats.');
+    await page.getByRole('button', { name: 'Final check on 30' }).click();
+    const card = page.locator('[data-final-check]');
+    await expect(card).toContainText('Final check of the version 3 draft');
+    await page.getByRole('button', { name: /^Test the draft/ }).click();
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(scores(page)).toContainText(
+      'These scores: the version 3 draft',
+    );
+    const changed = page.locator('[data-draft-changed]');
+    await expect(changed).toHaveCount(0);
+
+    await prompt(page).fill('Ten paper boats.');
+    // On the map, the test and the final check.
+    await expect(changed).toHaveCount(3);
+    await expect(card).toContainText(
+      'You have changed the draft since this test.',
+    );
+    await prompt(page).fill('Nine paper boats.');
+    await expect(changed).toHaveCount(0);
+  });
+
+  test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-047)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-clash', LIVE);
+    await expect(results(page)).toContainText('Test of version 2');
+    await prompt(page).fill('Nine paper boats.');
+    const go = page.getByRole('button', { name: /^Test the draft/ });
+    const refused = page.waitForResponse('**/test-run');
+    await go.click();
+    expect((await refused).status()).toBe(409);
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(go).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Final check on 30' }),
+    ).toBeEnabled();
+  });
+
   test('a test another Admin has started is waited for, not started twice (REQ-AIC-047)', async ({
     page,
   }) => {
@@ -1008,7 +1053,14 @@ test.describe('/admin/ai-check', () => {
       'Version 2 has not been tested yet.',
     );
     const asked = asksOf(page);
-    await page.getByRole('button', { name: /^Test version 2/ }).click();
+    const release = await hold(page, '**/test-run');
+    const go = page.getByRole('button', { name: /^Test version 2/ });
+    await go.click();
+    // Pressed again before the first press is answered: the mouse is where the button is.
+    await expect(page.locator('[data-tests-progress]')).toBeVisible();
+    await go.click({ force: true });
+    await expect(go).toBeDisabled();
+    release();
     await expect(page.locator('[data-tests-problem]')).toContainText(
       'This test is already running.',
     );
