@@ -23,7 +23,7 @@ const conflict = (code: string, detail: string) =>
   new ProblemException(HttpStatus.CONFLICT, code, 'Conflict', detail);
 
 /**
- * Asks for ratings: an Admin's check of one story, and a test run.
+ * Asks for ratings: "Check again" on a story, an Admin's check of one story, and a test run.
  * Each answers at once; the rating job writes the ratings later.
  */
 @Injectable()
@@ -34,6 +34,28 @@ export class AiChecks {
     private readonly tests: TestStoriesStore,
     @Inject(RATING_QUEUE) private readonly queue: RatingQueue,
   ) {}
+
+  /** Whether stories people sent are rated at all (`AI_CHECK`). */
+  get ratesStories(): boolean {
+    return mayRate(this.queue.mode, 'story');
+  }
+
+  /** "Check again with AI": one story, with the version in use. */
+  async again(id: string): Promise<{ ratingId: string }> {
+    const subject = { kind: 'story', id } as const;
+    const found = await this.store.subject(subject);
+    if (!found) throw new NotFoundException();
+    this.requireOn('story');
+    const live = await this.configs.inUse();
+    if (!live) {
+      throw conflict(
+        'no_configuration',
+        'No AI check configuration has been saved yet.',
+      );
+    }
+    requireWords(found.transcript);
+    return this.ask(subject, live.id);
+  }
 
   /** One story or test story, with the version in use or a draft. */
   async check(

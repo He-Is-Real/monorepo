@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Body,
   Controller,
@@ -28,9 +27,13 @@ import {
 import { currentEvent } from '@heisreal/logging/event';
 import { RequiresRole } from '@heisreal/roles';
 import { MediaUrls } from '@heisreal/story-cards';
-import { checkStoryFilters, STORY_FORMATS } from '@heisreal/story-filters';
+import { STORY_FORMATS } from '@heisreal/story-filters';
 import type { Request, Response } from 'express';
-import { isCursorTime } from '../cursor-time';
+import { aiCheckState } from '../ai-check/ai-check-state';
+import { AiCheckModule } from '../ai-check/ai-check.module';
+import { AiChecks } from '../ai-check/ai-checks';
+import { scored } from '../ai-check/answers';
+import { StoryRatingsStore } from '../ai-check/story-ratings.store';
 import { sharingConsentOf } from '../stories/sharing-consent';
 import {
   type Decision,
@@ -44,13 +47,18 @@ import {
   waitOf,
 } from './decisions';
 import {
+  decodeCursor,
+  encodeCursor,
+  invalid,
+  parseFilters,
+  parseLimit,
+} from './list-query';
+import {
   LIST_STATES,
   type ListRow,
   type ListState,
   ModerationStore,
   type Opt,
-  type Sort,
-  SORTS,
   type StoryRow,
 } from './moderation.store';
 import { StoryMedia, StoryMediaModule } from './story-media';
@@ -58,110 +66,9 @@ import { StoryMedia, StoryMediaModule } from './story-media';
 /** Moderators' links last one hour (M3 plan concern C6), counted from each answer. */
 export const MODERATION_LINK_SECONDS = 60 * 60;
 
-/** A title search is 1–100 characters once trimmed. */
-const MAX_SEARCH = 100;
-
 const or = <T>(v: Opt<T>): T | null => v ?? null;
 const iso = (d: string) => new Date(d).toISOString();
 const isoOr = (d: Opt<string>) => (d ? iso(d) : null);
-
-const invalid = (pointer: string, message: string) =>
-  new BadRequestException({
-    code: 'validation_failed',
-    message,
-    errors: [{ pointer, message }],
-  });
-
-function parseLimit(raw: string | undefined): number {
-  if (raw === undefined) return 20;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1 || n > 50) {
-    throw invalid('/limit', 'limit is 1–50');
-  }
-  return n;
-}
-
-/**
- * The cursor: the sort it pages, and the last row's sort time as the database gave it
- * (to the nanosecond) and its own id, so no row repeats or is skipped.
- */
-function encodeCursor(sort: Sort, row: ListRow): string {
-  const at = sort === 'changed' ? row.updatedAt : row.since;
-  return Buffer.from(JSON.stringify([sort, at, recordKey(row.key)])).toString(
-    'base64url',
-  );
-}
-
-/** A cursor this service gave out for this sort, as [time, id]; anything else is a `400`. */
-function decodeCursor(
-  raw: string | undefined,
-  sort: Sort,
-): [string, string] | undefined {
-  if (raw === undefined) return undefined;
-  try {
-    const [given, at, entry] = JSON.parse(
-      Buffer.from(raw, 'base64url').toString('utf8'),
-    ) as unknown[];
-    if (
-      given === sort &&
-      typeof at === 'string' &&
-      isCursorTime(at) &&
-      typeof entry === 'string' &&
-      isStoryId(entry)
-    ) {
-      return [at, entry];
-    }
-  } catch {
-    // fall through
-  }
-  throw invalid('/cursor', 'The cursor isn’t one this service gave out');
-}
-
-/** A query parameter's values: none, one, or repeated (Express's simple parser). */
-function many(raw: unknown, pointer: string): string[] {
-  if (raw === undefined) return [];
-  if (typeof raw === 'string') return [raw];
-  if (Array.isArray(raw) && raw.every((v) => typeof v === 'string'))
-    return raw as string[];
-  throw invalid(pointer, 'Give it as one value, or repeat the parameter');
-}
-
-/**
- * The search, browse's theme and format filter (libs/story-filters) and the sort,
- * checked: anything else is a `400`.
- */
-function parseFilters(query: {
-  q?: unknown;
-  format?: unknown;
-  theme?: unknown;
-  sort?: unknown;
-}) {
-  const once = (raw: unknown, pointer: string) => {
-    const values = many(raw, pointer);
-    if (values.length > 1) throw invalid(pointer, 'Give this parameter once');
-    return values[0];
-  };
-  const { filters, errors } = checkStoryFilters({
-    // Themes stack: `theme` repeats, one value per theme.
-    themes: many(query.theme, '/theme'),
-    format: once(query.format, '/format'),
-  });
-  if (errors[0]) throw invalid(errors[0].pointer, errors[0].message);
-  const sorts = many(query.sort, '/sort');
-  const sort = (sorts[0] ?? 'oldest') as Sort;
-  if (sorts.length > 1 || !SORTS.includes(sort)) {
-    throw invalid('/sort', `sort is one of ${SORTS.join(', ')}`);
-  }
-  const qs = many(query.q, '/q');
-  const q = qs[0]?.trim();
-  if (
-    qs.length > 1 ||
-    (q !== undefined && (q === '' || [...q].length > MAX_SEARCH))
-  ) {
-    throw invalid('/q', `A title search is 1–${MAX_SEARCH} characters`);
-  }
-  return { ...filters, sort, q };
-}
 
 /** Drafts never sent are for Admins only. */
 function requireAdmin(role?: string): void {
@@ -221,6 +128,8 @@ export class ModerationController {
     @Inject(MediaUrls) private readonly links: MediaUrls,
     private readonly people: PersonSessions,
     private readonly media: StoryMedia,
+    private readonly aiChecks: AiChecks,
+    private readonly ratings: StoryRatingsStore,
   ) {}
 
   /**
@@ -371,6 +280,16 @@ export class ModerationController {
     return this.decision(req, res, id, ifMatch, 'returnedToQueue');
   }
 
+  /** "Check again with AI": one more rating with the version in use. It changes nothing on the story. */
+  @Post('stories/:id/ai-check')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequiresRole('Moderator')
+  async checkStoryAgain(@Param('id') id: string) {
+    if (!isStoryId(id)) throw new NotFoundException();
+    currentEvent()?.set({ story: { id } });
+    return this.aiChecks.again(id);
+  }
+
   /**
    * An Admin's Delete (Joel 2026-11-14): the story in any state an Admin can open, gone as
    * its owner's Delete takes it (moderation.store.ts, deleteStory), whatever changed since the page was
@@ -404,6 +323,12 @@ export class ModerationController {
       throw invalid('/state', `state is one of ${LIST_STATES.join(', ')}`);
     }
     const { themes, format, sort, q } = parseFilters(req.query);
+    if (sort === 'rating' && state !== 'pending' && state !== 'processing') {
+      throw invalid(
+        '/sort',
+        'Only stories waiting for review are sorted by rating',
+      );
+    }
     const take = parseLimit(limit);
     const after = decodeCursor(cursor, sort);
     // Drafts never sent, and how many there are, are for Admins only.
@@ -452,6 +377,7 @@ export class ModerationController {
               ? r.standing.mediaProblem
               : null,
           approvalWait: r.standing.wait ? waitOf(r.standing.wait) : null,
+          aiCheck: this.rowAiCheck(r),
         })),
         nextCursor:
           rows.length > take && last ? encodeCursor(sort, last) : null,
@@ -493,8 +419,9 @@ export class ModerationController {
     const admin = role === 'Admin';
     const senderIp = admin && sent ? or(sent.senderIp) : null;
     const senderEmail = admin && sent ? or(sent.senderEmail) : null;
-    const [blocked, tag] = await Promise.all([
+    const [blocked, aiCheck, tag] = await Promise.all([
       this.store.senderBlocked(senderEmail, senderIp),
+      this.storyAiCheck(id),
       this.tagOf(s),
     ]);
     return conditional(
@@ -503,6 +430,7 @@ export class ModerationController {
         ...this.storyView(s),
         submittedAt: sent ? iso(sent.at) : null,
         approvalWait: wait ? waitOf(wait) : null,
+        aiCheck,
         senderIp,
         senderIpBlocked: senderIp ? blocked.ip : null,
         senderEmail,
@@ -522,6 +450,38 @@ export class ModerationController {
       },
       ifNoneMatch,
     );
+  }
+
+  /** A list row's "AI check": its state, and the main rating when it has one. */
+  private rowAiCheck(row: ListRow) {
+    if (!row.rating) return { state: null, main: null };
+    const { state, main } = aiCheckState(
+      row.rating,
+      this.aiChecks.ratesStories,
+    );
+    return { state, main };
+  }
+
+  /** The review page's "AI check": its state, and every run with a saved version, newest first. */
+  private async storyAiCheck(id: string) {
+    const { facts, runs } = await this.ratings.story(id);
+    const { state, resumesOn } = aiCheckState(
+      facts,
+      this.aiChecks.ratesStories,
+    );
+    return {
+      state,
+      resumesOn,
+      runs: runs.map((r) => ({
+        id: r.id,
+        at: iso(r.at),
+        configId: r.config.id,
+        configVersion: r.config.version ?? null,
+        main: or(r.main),
+        error: or(r.error),
+        areas: scored(r.config.areas, r.areaScores),
+      })),
+    };
   }
 
   /** What a decision on the story as this page shows it names, with its files' fingerprints. */
@@ -585,7 +545,7 @@ export class ModerationController {
 }
 
 @Module({
-  imports: [StoryMediaModule],
+  imports: [AiCheckModule, StoryMediaModule],
   controllers: [ModerationController],
   providers: [ModerationStore],
 })
