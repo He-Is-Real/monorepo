@@ -27,7 +27,7 @@ import { TEST_STAFF_SUFFIX } from './staff';
  *
  * Wiped: story (every story, hand-made ones too: dev is for trying things, and resets are expected;
  * DVR-1 A), and through its cascade its status log and storyFile rows,
- * idempotencyKey,
+ * idempotencyKey, the AI check's ratings, configurations and test stories (schema-07),
  * every theme and every category
  * but Other (which can't be deleted). Kept: people who aren't
  * fixtures (Clerk sign-ins), the legal texts' versions, settings, the upload and submission
@@ -49,7 +49,14 @@ LET $principles = fn::legal::latest('sharingPrinciples');
 IF $terms = NONE OR $testimony = NONE OR $principles = NONE {
   THROW 'dev-seed: this database has no terms of use, testimony consent (data/0002) or sharing principles (data/0004), so nothing was changed';
 };
+LET $written_against = (SELECT VALUE id FROM ONLY type::record('sharingPrinciples', $aiConfig.principles));
+IF $written_against = NONE {
+  THROW 'dev-seed: ai-config.json: principles is not a version of the Sharing Principles in this database, so nothing was changed';
+};
 
+DELETE storyRating RETURN NONE;
+DELETE ratingConfig RETURN NONE;
+DELETE ratingTestStory RETURN NONE;
 DELETE story RETURN NONE;
 DELETE idempotencyKey RETURN NONE;
 DELETE theme RETURN NONE;
@@ -129,6 +136,17 @@ FOR $t IN $themes {
 -- An admin page opened before the reset must reload before saving (themes plan v3, A2).
 UPSERT themeCatalog:current SET changedBy = NONE RETURN NONE;
 
+-- The AI check's first configuration and its test stories, from the two private files. savedBy names
+-- the fixture moderator, because the files name nobody.
+CREATE type::record('ratingConfig', $aiConfig.id) CONTENT object::extend($aiConfig.row, {
+  version: 1, principles: $written_against, savedBy: type::record('user', $moderator)
+}) RETURN NONE;
+FOR $s IN $testStories {
+  CREATE type::record('ratingTestStory', $s.id) CONTENT object::extend($s.row, {
+    themeRefs: $s.themes.map(|$t| type::record('theme', $t))
+  }) RETURN NONE;
+};
+
 FOR $s IN $stories {
   LET $story = type::record('story', $s.id);
   LET $submitter = type::record('user', $s.submitter);
@@ -198,6 +216,8 @@ RETURN {
   files: count(SELECT id FROM storyFile WHERE string::starts_with(<string> record::id(story), 'seed_')),
   statusEntries: count(SELECT id FROM storyStatusLog),
   themes: count(SELECT id FROM theme),
+  testStories: count(SELECT id FROM ratingTestStory),
+  aiConfigs: count(SELECT id FROM ratingConfig),
   fixturePeople: count(SELECT id FROM user WHERE string::starts_with(<string> record::id(id), 'seed_'))
 };
 `;
@@ -208,16 +228,20 @@ export interface SeedSummary {
   files: number;
   statusEntries: number;
   themes: number;
+  testStories: number;
+  aiConfigs: number;
   fixturePeople: number;
 }
 
 /**
- * A database error's message without the values it quotes, from the first quotation mark to the last:
- * `Found '<a story's title>' for field …` holds the private set's words, and this is logged. An
- * apostrophe inside a word (`Couldn't`) starts no quotation.
+ * A database error's message without the values it quotes: what it found (`Found <value> for field …`),
+ * and anything from the first quotation mark to the last. The private files' words and numbers would
+ * be in them, and this is logged. An apostrophe inside a word (`Couldn't`) starts no quotation.
  */
 const withoutValues = (message: string) =>
-  message.replace(/(?<!\w)['"].*['"]/s, '…');
+  message
+    .replace(/Found .* for field/s, 'Found … for field')
+    .replace(/(?<!\w)['"].*['"]/s, '…');
 
 /** Runs a query and throws the root cause of the first failed statement, without its values. */
 async function runQuery(

@@ -1,96 +1,65 @@
-import type { Dataset } from '../src/app/dataset/types';
-import type { BunnyMedia } from '../src/app/media';
+import type { PrivateFiles } from '../src/app/private/files';
 
 /**
- * A tiny set in the private set's shape, for its tests: nonsense words only. Never a realistic story,
- * and nothing from the private set, which stays out of this public repository.
+ * The private files' shape, filled with nonsense for the tests. Never a realistic story, prompt or
+ * area, and nothing from the real files, which stay out of this public repository.
  */
-export const nonsense = (): Dataset => ({
-  people: ['seed_blim'],
-  moderator: 'seed_plover',
-  categories: [],
-  themes: [
+export const nonsense = (): PrivateFiles => ({
+  testStories: [
     {
-      key: 'frob',
-      id: '01JBTESTTHEME0000000000001',
-      name: 'Frob',
-      category: 'other',
-    },
-  ],
-  stories: [
-    {
-      id: 'seed_x1',
-      slug: 'zxq-plover-nine',
+      id: 'ts001',
       title: 'Zxq plover nine',
-      submitter: 'seed_blim',
-      format: 'video',
-      themes: ['frob'],
-      media: {
-        clip: 'zxq-one',
-        processing: 'ready',
-        transcript: [{ startMs: 0, text: 'Wibble frobnic quux.' }],
-        captions: { language: 'en', vtt: 'WEBVTT\n\nWibble frobnic quux.' },
-      },
-      status: 'approved',
-      reviews: [{ decision: 'approve' }],
-      publishedDaysAgo: 1,
+      body: 'Wibble frobnic quux.',
+      primaryFormat: 'written',
+      themes: ['hope', 'healing'],
+      expected: { min: 61, max: 97 },
+      expectedNote: 'Snarfle the grommet.',
+      heldBack: false,
     },
     {
-      id: 'seed_x2',
-      slug: 'zxq-plover-ten',
+      id: 'ts002',
       title: 'Zxq plover ten',
-      submitter: 'seed_blim',
-      format: 'audio',
-      themes: ['frob'],
-      media: { clip: 'zxq-two', processing: 'ready' },
-      status: 'pending',
+      primaryFormat: 'video',
+      themes: ['hope'],
+      transcript: [
+        { startMs: 0, text: 'Wibble frobnic.' },
+        { startMs: 4200, text: 'Quux plover.' },
+      ],
+      expected: { min: 3, max: 23 },
+      expectedNote: 'Snarfle no grommet.',
+      heldBack: true,
     },
     {
-      id: 'seed_x3',
-      slug: 'zxq-plover-eleven',
+      id: 'ts003',
       title: 'Zxq plover eleven',
-      body: 'Wibble frobnic quux. '.repeat(12),
-      submitter: 'seed_blim',
-      format: 'written',
-      themes: ['frob'],
-      image: { file: 'zxq-picture', processing: 'ready' },
-      status: 'rejected',
-      reviews: [{ decision: 'reject', feedback: 'Snarfle the grommet.' }],
+      body: 'Quux.',
+      primaryFormat: 'audio',
+      themes: [],
+      transcript: [{ startMs: 0, text: 'Frobnic.' }],
+      expected: { min: 37, max: 37 },
+      expectedNote: 'Snarfle.',
+      heldBack: false,
     },
   ],
-  testAccounts: [],
-  newcomerAccounts: [],
+  aiConfig: {
+    systemPrompt: 'Wibble the plover.',
+    areas: [
+      { key: 'one', title: 'Area one', guidance: 'Frobnic the quux.' },
+      { key: 'two', title: 'Area two', guidance: 'Grommet the quux.' },
+    ],
+    model: 'model-1.0.0',
+    principles: 0,
+  },
 });
 
-/** Words of the set that no log line, error or printed line may hold. */
+/** The two files' text, as the private folder and the bucket hold them. */
+export const nonsenseFiles = (
+  { testStories, aiConfig } = nonsense(),
+): Record<string, string> => ({
+  'test-stories.json': JSON.stringify({ stories: testStories }),
+  'ai-config.json': JSON.stringify(aiConfig),
+});
+
+/** Words and range ends of the set that no log line, error or printed line may hold. */
 export const NONSENSE_WORDS =
-  /plover|wibble|frobnic|quux|snarfle|grommet|WEBVTT/i;
-
-export const nonsenseMedia = (): BunnyMedia => ({
-  libraryId: '123',
-  clips: {
-    'zxq-one': {
-      kind: 'video',
-      videoId: 'video-1',
-      thumbnailPath: 'video-1/thumbnail.jpg',
-      width: 720,
-      height: 1280,
-      durationSeconds: 245,
-    },
-    'zxq-two': {
-      kind: 'audio',
-      videoId: 'video-2',
-      thumbnailPath: 'video-2/thumbnail_a.jpg',
-      width: 1280,
-      height: 720,
-      durationSeconds: 301,
-    },
-  },
-  images: {
-    'zxq-picture': {
-      path: 'dev-seed-private/zxq-picture.webp',
-      width: 800,
-      height: 600,
-    },
-  },
-});
+  /zxq|plover|wibble|frobnic|quux|snarfle|grommet|area one|\b(61|97|23|37)\b/i;

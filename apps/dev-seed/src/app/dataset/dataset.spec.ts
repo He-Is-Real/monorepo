@@ -1,4 +1,4 @@
-import { type ClipId, CLIPS, IMAGES, type ImageId } from '../media';
+import { type ClipId, CLIPS, IMAGES } from '../media';
 import { DATASET } from './index';
 
 // The dummy dataset goes onto dev: everything in it must read as test content.
@@ -49,7 +49,7 @@ describe('the D47 dummy dataset', () => {
 
   it('has a published written story with pixel art, enlarged as the share page would (REQ-SHR-068)', () => {
     const art = published.flatMap((s) => {
-      const image = s.image && IMAGES[s.image.file as ImageId];
+      const image = s.image && IMAGES[s.image.file];
       return s.format === 'written' && image && 'pixelArt' in image
         ? [image]
         : [];

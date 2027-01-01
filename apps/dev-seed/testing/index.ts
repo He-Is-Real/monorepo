@@ -6,6 +6,7 @@ import { DATASET } from '../src/app/dataset';
 import { buildVars, fakeUploads } from '../src/app/plan';
 import { resetWithPictures } from '../src/app/reset-dev';
 import { reset } from '../src/app/seed';
+import { nonsense } from './nonsense';
 
 export { DATASET, PICTURE_STORY } from '../src/app/dataset';
 export type { StoryFixture, ThemeFixture } from '../src/app/dataset';
@@ -41,7 +42,7 @@ export async function devDatabaseWithDataset(
   dataset = DATASET,
 ): Promise<TestDatabase> {
   const { t, seeder } = await devDatabase({ environment: 'dev' });
-  await reset(seeder, buildVars(dataset, fakeUploads()));
+  await reset(seeder, buildVars(dataset, fakeUploads(), nonsense()));
   return t;
 }
 
@@ -56,6 +57,6 @@ export async function resetDev(
     zone,
     DATASET.stories,
     uploads,
-    buildVars(DATASET, uploads),
+    buildVars(DATASET, uploads, nonsense()),
   );
 }

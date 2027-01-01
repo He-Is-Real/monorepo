@@ -1,3 +1,5 @@
+import type { ClipId, ImageId } from '../media';
+
 /**
  * Where a fixture story ends up (Story states, Joel 2026-11-11), as its owner would see it: a
  * draft never sent, waiting for review, published, not accepted, sent back for changes, or sent and
@@ -63,15 +65,14 @@ export interface StoryFixture {
    * the clip's own video, so never with a placeholder.
    */
   media?: {
-    /** An id in the set's bunny-media.json, which says whether it is video or audio. */
-    clip: string;
+    clip: ClipId;
     processing?: Processing;
     placeholder?: string;
     transcript?: { startMs: number; text: string }[];
     captions?: { language: string; vtt: string };
   };
   /** Written only: the optional image. */
-  image?: { file: string; processing?: Processing };
+  image?: { file: ImageId; processing?: Processing };
   /**
    * Where the story ends up. The seed walks it there the way the services will (sent, then a
    * moderator's decisions, then the owner's Edit), so its status log and versions look real.

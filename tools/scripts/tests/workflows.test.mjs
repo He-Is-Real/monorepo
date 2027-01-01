@@ -6,13 +6,7 @@
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -179,85 +173,6 @@ test('dev-behavioural-tests.yml: masks both staff test addresses before the test
   for (const name of secrets) assert.ok(steps[mask].run.includes(name), name);
   for (const { uses = '' } of Object.values(jobs).flatMap((j) => j.steps))
     assert.doesNotMatch(uses, /upload/);
-});
-
-// "Reset dev data" chooses between the repository's stories and the private ones; every deploy's tests
-// need the repository's. The action's step runs here with a stand-in for gcloud.
-describe('resetting dev to a dataset', () => {
-  const { runs, inputs } = load(
-    join(repo, '.github/actions/dev-seed/action.yml'),
-  );
-  const step = runs.steps.find((s) => s.run?.includes('gcloud'));
-  const reset = (dataset, exit = 0) => {
-    const temp = tempFolder('dev-seed-');
-    const at = (name) => join(temp, name);
-    writeFileSync(
-      at('gcloud'),
-      `#!/bin/sh\nprintf '%s\\n' "$@" > "$RUNNER_TEMP/args"\necho dev-seed-abc\nexit ${exit}\n`,
-      { mode: 0o755 },
-    );
-    const { status } = spawnSync(
-      'bash',
-      ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run],
-      {
-        env: {
-          PATH: `${temp}:${process.env.PATH}`,
-          RUNNER_TEMP: temp,
-          GITHUB_STEP_SUMMARY: at('summary'),
-          DATASET: dataset,
-        },
-      },
-    );
-    const read = (name) =>
-      existsSync(at(name)) ? readFileSync(at(name), 'utf8') : '';
-    return { status, args: read('args').split('\n'), summary: read('summary') };
-  };
-
-  test('"Reset dev data" offers the two datasets, the repository\'s first, and passes the choice on', () => {
-    const { on, jobs } = workflows['reset-dev-data.yml'];
-    assert.deepEqual(on.workflow_dispatch.inputs.dataset.options, [
-      'repo',
-      'private',
-    ]);
-    assert.equal(on.workflow_dispatch.inputs.dataset.type, 'choice');
-    assert.equal(on.workflow_dispatch.inputs.dataset.default, 'repo');
-    const use = jobs.reset.steps.find((s) => s.uses?.endsWith('/dev-seed'));
-    assert.equal(use.with.dataset, '${{ inputs.dataset }}');
-    assert.equal(step.env.DATASET, '${{ inputs.dataset }}');
-  });
-
-  test('"Dev behavioural tests" always reset to the repository\'s stories', () => {
-    const { on, jobs } = workflows['dev-behavioural-tests.yml'];
-    assert.equal(on.workflow_dispatch, null);
-    const use = jobs.reset.steps.find((s) => s.uses?.endsWith('/dev-seed'));
-    assert.equal(use.with, undefined);
-    assert.equal(inputs.dataset.default, 'repo');
-  });
-
-  for (const dataset of ['repo', 'private']) {
-    test(`${dataset}: the Job runs with it, and the summary says so`, () => {
-      const { status, args, summary } = reset(dataset);
-      assert.equal(status, 0);
-      const flag = args.indexOf('--update-env-vars');
-      assert.equal(args[flag + 1], `DEV_SEED_DATASET=${dataset}`);
-      assert.match(summary, /dev-seed execution `dev-seed-abc`/);
-      assert.ok(summary.includes(` applied the \`${dataset}\` dataset`));
-    });
-  }
-
-  test('a failed run fails the step, and its summary does not say the dataset was applied', () => {
-    const { status, summary } = reset('private', 1);
-    assert.equal(status, 1);
-    assert.doesNotMatch(summary, / applied the/);
-  });
-
-  test('any other value starts nothing', () => {
-    for (const dataset of ['', 'repo,SURREAL_URL=ws://elsewhere']) {
-      const { status, args } = reset(dataset);
-      assert.equal(status, 1);
-      assert.deepEqual(args, ['']);
-    }
-  });
 });
 
 // Worker OS, the OpenTofu plan and the Prowler install check run when a script they run changes: every tools/scripts file

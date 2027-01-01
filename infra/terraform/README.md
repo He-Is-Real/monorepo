@@ -258,7 +258,7 @@ kubectl -n database get secrets --as "$P"                                       
 | `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                                                                |
 | `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                |
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
-| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root), with overrides, used only to choose the dataset: no secrets, no logs                                                                                                                                   |
+| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
 | `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                    |
 | `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                              |
 
@@ -275,7 +275,7 @@ the `production` environment (its manual approval).
   **tf-deployer could grant itself access to Bunny through its service-account roles. That's
   accepted.** It would take a change to code on `main`, merged after review.
 - **Backups bucket:** only the backup job (create-only) and developers (restores).
-- **Private dev dataset** (`heisreal-dev-seed-private`): only the dev-seed Job (read) and developers
+- **Dev's private seed files** (`heisreal-dev-seed-private`): only the dev-seed Job (read) and developers
   (upload). No CI identity reads it.
 - **`dev/bunny/`:** readable by developers and `tf-bunny`, and by Google-managed service agents
   acting for their own services; its state is encrypted with `tofu-bunny`, which only developers
@@ -305,8 +305,8 @@ run fails on its permission error; add the permission to `posture.tf` if it read
 ## Dev data
 
 The `dev-seed` Cloud Run Job (`modules/gcp/dev_seed.tf`, app `apps/dev-seed`) resets the dev
-database to the dummy dataset, or to the private one in the bucket `heisreal-dev-seed-private`
-(`apps/dev-seed/README.md`, "The private dataset"), in one transaction. Dev only: `dev_seed` in the gcp module and
+database, in one transaction, to the dummy dataset and the AI check's private files in the bucket
+`heisreal-dev-seed-private` (`apps/dev-seed/README.md`, "The private files"). Dev only: `dev_seed` in the gcp module and
 `dev_seed_login` in the cluster module refuse any project but `heisreal-dev` (tested in
 `modules/cluster/tests/dev_seed.tftest.hcl` and `modules/db-identity/tests`). The Job signs in as `dev_seed`, a system user (EDITOR) that SurrealDB's
 startup init creates only with `dev_seed_login`; its password is `surreal-dev-seed-password`.

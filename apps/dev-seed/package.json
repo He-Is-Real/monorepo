@@ -131,7 +131,15 @@
         "executor": "nx:run-commands",
         "cache": false,
         "options": {
-          "command": "SWC_NODE_PROJECT=apps/dev-seed/tsconfig.app.json node -r @swc-node/register apps/dev-seed/src/media/upload-private.ts",
+          "command": "SWC_NODE_PROJECT=apps/dev-seed/tsconfig.app.json node -r @swc-node/register apps/dev-seed/src/private/upload-private.ts",
+          "cwd": "{workspaceRoot}"
+        }
+      },
+      "save-config": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "SWC_NODE_PROJECT=apps/dev-seed/tsconfig.app.json node -r @swc-node/register apps/dev-seed/src/private/save-config.ts",
           "cwd": "{workspaceRoot}"
         }
       },

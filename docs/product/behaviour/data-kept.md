@@ -15,7 +15,7 @@ Next id: REQ-DAT-053
 - **REQ-DAT-007** On the Limits page an Admin sets the rejected time and the editing time, each 7 to 3,650 days; a change moves every story's deletion date at once. [G3]
 - **REQ-DAT-008** The nightly clean-up never deletes a story that is waiting for review, published or hidden. [G3]
 - **REQ-DAT-030** The nightly clean-up deletes a story only once the deletion date its owner sees on My submissions has passed. [G3]
-- **REQ-DAT-031** Deleting a story deletes its history, every heart on it, its place in search, its pictures, and the records of its files with their transcripts and captions. [TC19]
+- **REQ-DAT-031** Deleting a story deletes its history, every heart on it, its place in search, its pictures, its AI ratings, and the records of its files with their transcripts and captions. [AIM-9]
 - **REQ-DAT-033** Clearing the IP address a story was sent from (REQ-DAT-016) is the only change ever made to an entry in a story's history. [G21]
 - **REQ-DAT-036** A Moderator's or Admin's work email on a story's history is kept with that story and deleted with it; it is not removed when the staff member's own account is deleted. [EM-1]
 

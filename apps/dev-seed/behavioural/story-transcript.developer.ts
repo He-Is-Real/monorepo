@@ -2,11 +2,8 @@ import { expect, type Page, test } from '@heisreal/policy-watch';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { captionFile, printTimes, secondsUntil } from './caption-file';
-import {
-  devDatabaseViewer,
-  storedCaptionsLanguage,
-  storedParagraphs,
-} from './dev-database';
+import { storedCaptionsLanguage, storedParagraphs } from './dev-database';
+import { devDatabaseViewer } from '../src/dev-viewer';
 import { expectNoDeployUnderWay, failingOnReset } from './dev-reset';
 import { approveAnyway, takeDown } from './moderate';
 import { runCommand } from '../src/media/run-command';

@@ -199,9 +199,8 @@ resource "google_service_account_iam_member" "ci_snapshot_pusher_wif" {
 
 # --- dev seeder: "Reset dev data" -------------------------------------
 # Starts the dev-seed Cloud Run Job, which resets dev to dummy data. No project role: the
-# gcp root grants it jobsExecutorWithOverrides and viewer on that one Job only. The overrides are for
-# the dataset chosen in "Reset dev data" and nothing else. No approval step: it only touches made-up
-# data in dev.
+# gcp root grants it jobsExecutor and viewer on that one Job only. No approval step: it only
+# touches dummy data in dev.
 resource "google_service_account" "ci_dev_seeder" {
   project      = google_project.this.project_id
   account_id   = "ci-dev-seeder"
