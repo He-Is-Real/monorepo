@@ -67,3 +67,9 @@ import {
   to = cloudflare_dns_record.website["198.49.23.144"]
   id = "700fd12617ef5ce3f66b1da66496734b/4dc9c48db4ae16942618ab60b275ae24"
 }
+
+# ishereal.today's zone, added on 1 January 2027 with the `cf` CLI for the same reason.
+import {
+  to = cloudflare_zone.redirect
+  id = "4c10cc28ea638797b1b82f7954b1c100"
+}
