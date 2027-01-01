@@ -1,5 +1,5 @@
 # OpenTofu state for every root in this environment (bootstrap, gcp, images, cluster, bunny, stripe,
-# axiom), separated by prefix, encrypted with the KMS keys in kms.tf. Versioned so any past state can be recovered.
+# axiom, cloudflare, openrouter), separated by prefix, encrypted with the KMS keys in kms.tf. Versioned so any past state can be recovered.
 resource "google_storage_bucket" "tfstate" {
   project                     = google_project.this.project_id
   name                        = "${var.project_id}-tfstate"
@@ -34,7 +34,8 @@ resource "google_storage_bucket" "tfstate" {
     }
   }
 
-  # The bunny root's saved plans and raw CI output (tofu-apply.yml, tofu-drift.yml). Cleanup
+  # The bunny root's saved plans and raw CI output, and the openrouter root's saved plans
+  # (tofu-apply.yml, tofu-drift.yml). Cleanup
   # only: with versioning and soft delete they're recoverable for about two more weeks.
   lifecycle_rule {
     condition {
@@ -42,6 +43,7 @@ resource "google_storage_bucket" "tfstate" {
       matches_prefix = [
         "${var.environment}/bunny/plans/",
         "${var.environment}/bunny/logs/",
+        "${var.environment}/openrouter/plans/",
       ]
     }
     action {
@@ -60,7 +62,9 @@ resource "google_storage_bucket" "tfstate" {
 # objects" bindings, so only the CI identities below (and developers, through
 # developers_storage) can touch state.
 #
-# The bunny root's state is the one exception to "state holds no secrets": the
+# Two roots are exceptions to "state holds no secrets". The openrouter root's state and saved plans
+# hold the AI check's API key (Joel 2027-01-01): tf-deployer, which CI gets on main only, applies it,
+# but neither planner can read it, because tf-planner runs pull requests' code. The bunny root's: the
 # Bunny provider keeps the Stream library keys, the storage zone passwords and
 # the pull zone's token key there. CI identities other than tf-bunny get nothing
 # under its prefix (objects or lock), so only developers and tf-bunny can read
@@ -75,10 +79,19 @@ locals {
   private_state_prefixes = ["${var.environment}/bunny/"]
   # Prefixes no CI identity may read or write (keep in step with live/org's backend).
   local_only_state_prefixes = ["org/"]
-  ci_state_condition = join(" && ", [
-    for p in concat(local.private_state_prefixes, local.local_only_state_prefixes) :
-    "!resource.name.startsWith('projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/${p}')"
-  ])
+  # Prefixes the deployer may use but no planner may read (keep in step with live/dev/openrouter's
+  # backend and OPENROUTER_PLANS in tofu-apply.yml).
+  deployer_only_state_prefixes = ["${var.environment}/openrouter/"]
+  ci_state_closed = {
+    deployer = concat(local.private_state_prefixes, local.local_only_state_prefixes)
+    planners = concat(local.private_state_prefixes, local.local_only_state_prefixes, local.deployer_only_state_prefixes)
+  }
+  ci_state_condition = {
+    for who, prefixes in local.ci_state_closed : who => join(" && ", [
+      for p in prefixes :
+      "!resource.name.startsWith('projects/_/buckets/${google_storage_bucket.tfstate.name}/objects/${p}')"
+    ])
+  }
 }
 
 data "google_iam_policy" "tfstate" {
@@ -88,7 +101,7 @@ data "google_iam_policy" "tfstate" {
     condition {
       title       = "not-private-state"
       description = "No access to state that holds secrets (the bunny root) or the org root's."
-      expression  = local.ci_state_condition
+      expression  = local.ci_state_condition.deployer
     }
   }
   binding {
@@ -99,8 +112,8 @@ data "google_iam_policy" "tfstate" {
     ]
     condition {
       title       = "not-private-state"
-      description = "No access to state that holds secrets (the bunny root) or the org root's."
-      expression  = local.ci_state_condition
+      description = "No access to state that holds secrets (the bunny and openrouter roots) or the org root's."
+      expression  = local.ci_state_condition.planners
     }
   }
   # The bucket-type clause lets the backend list object names (workspaces); object

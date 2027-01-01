@@ -196,6 +196,13 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   'stale_version',
   'agreement_version_changed',
   'document_changed',
+  // The AI check, for staff: nothing saved yet, another Admin saved first, switched off, an earlier
+  // version, or a test still running
+  'no_configuration',
+  'configuration_changed',
+  'ai_check_off',
+  'not_current',
+  'test_run_in_progress',
   // The Staff page: removing or demoting the last Admin
   'last_admin',
   // An agreement to give first

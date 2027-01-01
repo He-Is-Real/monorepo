@@ -25,6 +25,11 @@ export interface StaffClerk {
    * be reached or answers an error.
    */
   setRole(email: string, role: StaffRole | null): Promise<StaffClerkChange>;
+  /**
+   * The email of each Clerk user in `clerkUserIds` who has one, by Clerk id: a name for a page to
+   * show. Empty while Clerk is off or can't be reached, so a page never fails for want of a name.
+   */
+  emails(clerkUserIds: string[]): Promise<Map<string, string>>;
 }
 
 /** What Clerk changed, for the log (no ids or emails): how many accounts got the role. */
@@ -73,6 +78,25 @@ export class ClerkStaffApi implements StaffClerk {
       });
     }
     return { count: ids.length };
+  }
+
+  async emails(clerkUserIds: string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(clerkUserIds)].filter((id) =>
+      CLERK_USER_ID.test(id),
+    );
+    const found = new Map<string, string>();
+    if (!this.enabled || ids.length === 0) return found;
+    const params = new URLSearchParams({ limit: String(ids.length) });
+    for (const id of ids) params.append('user_id', id);
+    try {
+      for (const user of list(await this.json('GET', `/users?${params}`))) {
+        const email = primaryEmailOf(user);
+        if (email) found.set(String(user['id']), email);
+      }
+    } catch {
+      // The call's status is already on the request's event (external.clerk).
+    }
+    return found;
   }
 
   private async json(
@@ -141,6 +165,18 @@ function emailsOf(user: Json): string[] {
       ? [a['email_address'].toLowerCase()]
       : [];
   });
+}
+
+/** The address Clerk holds as the user's main one, if it is verified; else their first verified one. */
+function primaryEmailOf(user: Json): string | undefined {
+  const verified = emailsOf(user);
+  const addresses = user['email_addresses'];
+  const primary = (Array.isArray(addresses) ? (addresses as Json[]) : []).find(
+    (a) => a?.['id'] === user['primary_email_address_id'],
+  )?.['email_address'];
+  return typeof primary === 'string' && verified.includes(primary.toLowerCase())
+    ? primary.toLowerCase()
+    : verified[0];
 }
 
 /**

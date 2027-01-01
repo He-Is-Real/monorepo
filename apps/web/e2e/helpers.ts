@@ -84,11 +84,11 @@ export async function shots(
  * part-way through loading (added at DOMContentLoaded, the header once stayed laid out for
  * normal text under 200% text on CI).
  */
-export const enlargeText = (page: Page) =>
-  page.addInitScript(() => {
+export const enlargeText = (page: Page, percent = 200) =>
+  page.addInitScript((size) => {
     const enlarge = () => {
       const style = document.createElement('style');
-      style.textContent = 'html { font-size: 200% !important; }';
+      style.textContent = `html { font-size: ${size}% !important; }`;
       document.head.prepend(style);
     };
     if (document.head) return enlarge();
@@ -98,7 +98,7 @@ export const enlargeText = (page: Page) =>
       enlarge();
     });
     watch.observe(document, { childList: true, subtree: true });
-  });
+  }, percent);
 
 /** Waits for the page's web fonts: until then text is in the fallback font, at other widths. */
 export const fontsLoaded = (page: Page) =>

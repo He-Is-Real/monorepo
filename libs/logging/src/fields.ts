@@ -142,7 +142,7 @@ export const LOG_FIELDS: readonly string[] = [
   'rating.cost_usd',
   'rating.input_tokens',
   'rating.model',
-  // Ratings that couldn't be put on rating-jobs (libs/rating-queue).
+  // Ratings the AI check was asked for that couldn't be put on rating-jobs (libs/rating-queue).
   'rating.unsent_count',
   'reason',
   'ref',

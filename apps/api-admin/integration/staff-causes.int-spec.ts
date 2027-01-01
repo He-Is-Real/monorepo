@@ -164,6 +164,62 @@ describe('why a request failed, to staff only (api-admin)', () => {
     });
   });
 
+  describe('the AI check’s configuration in the log', () => {
+    const CONFIGS = '/v1/admin/rating-configs';
+    const words = {
+      systemPrompt: 'Wibble prompt',
+      areas: [{ title: 'Wibble area', guidance: 'Wibble guidance' }],
+    };
+    /** Sends `body` as an Admin; answers the status and every line logged until the request's own. */
+    const logged = async (path: string, body: object) => {
+      const lines: string[] = [];
+      const keep = (line: unknown) => void lines.push(String(line));
+      const spies = (['log', 'warn', 'error'] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation(keep),
+      );
+      try {
+        const { status } = await fetch(`${url}${path}`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token('user_boss', 'Admin')}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+        await vi.waitFor(() =>
+          expect(lines.join('\n')).toMatch(/"message":"POST /),
+        );
+        return { status, log: lines.join('\n') };
+      } finally {
+        spies.forEach((spy) => spy.mockRestore());
+      }
+    };
+
+    it.each([CONFIGS, `${CONFIGS}/abc/checks`, `${CONFIGS}/abc/test-run`])(
+      'a refused request to %s leaves none of its words (AIM-8)',
+      async (path) => {
+        const { status, log } = await logged(path, {
+          ...words,
+          version: 1,
+          principlesVersion: -1,
+        });
+        expect(status).toBe(400);
+        expect(log).not.toMatch(/wibble/i);
+      },
+    );
+
+    it('a saved version is named by its id alone', async () => {
+      const { status, log } = await logged(CONFIGS, {
+        ...words,
+        version: 1,
+        principlesVersion: 0,
+      });
+      expect(status).toBe(201);
+      expect(log).toMatch(/"rating":\{"config_id":"[^"]+"\}/);
+      expect(log).not.toMatch(/wibble/i);
+    });
+  });
+
   it('a cause never holds the caller’s own token (REQ-ERR-052)', async () => {
     const mine = token('user_mod', 'Moderator');
     const quoting = new Error(`refused <${mine}> and ${btoa(mine)}`);

@@ -2,19 +2,38 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-020
+Next id: REQ-AIC-032
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
+## The configuration
+
+- **REQ-AIC-001** When an Admin saves the AI check's prompt and areas, they become the next numbered version, in use at once. Earlier versions stay as they were, and Moderators and Admins can read every version. [AIM-10]
+- **REQ-AIC-002** When two Admins save the same version number, the first save stands and the second is refused, with nothing written. [AICB-1]
+- **REQ-AIC-003** While an area stays in the configuration, it is the same area in every version, whatever its title. A configuration names the Sharing Principles version it was written against. [AIM-10]
+- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft that has a rating back until a version is saved after it. [AIM-22]
+
+## The test stories
+
+- **REQ-AIC-005** When a test story is rated, its result is as expected if the main rating is inside the story's range. Good stories marked down, bad stories passed and bad stories out of range are counted apart, and a miss by 5 points or less is also "close". [AITS-7]
+- **REQ-AIC-006** When a test has run for 10 minutes, it is finished, and every story without a rating counts as "couldn't be made". The newest test is the one shown. [AICB-1]
+- **REQ-AIC-007** When a draft is tested and then saved unchanged, the saved version shows the draft's test results. Moderators see the results of saved versions. [AICB-1]
+- **REQ-AIC-008** While a test story is kept back for the final check, nobody is shown anything about it or its rating except the final check's counts. [AITS-8]
+- **REQ-AIC-009** When a Moderator or Admin opens the AI check, it shows the story most recently rated with a saved version. [AIM-21]
+
+## Whether it is on
+
+- **REQ-AIC-021** Whether the AI check is on or off, Moderators and Admins can see if submitted stories are sent to the AI now, and if test stories are. They see nothing else about how the check is set up. [AICB-1]
+
 ## How a rating is made
 
-- **REQ-AIC-010** When a person sends a written story for review, the AI check rates it at once, each time it is sent. [AIM-6]
-- **REQ-AIC-011** When a video or audio story waiting for review gets its transcript, the AI check rates it. A video or audio story without a transcript never reaches the AI. [AIM-16]
-- **REQ-AIC-012** The AI gets a story's title, theme names and words (the written body or the transcript). It never gets the byline, anything that names the person's account, file ids or a Moderator's note. [AIM-15]
-- **REQ-AIC-013** When the AI check rates a story, it asks one question for each area of the configuration, made from the area's title and guidance. [AIM-18]
-- **REQ-AIC-014** Each area's rating is a whole number from 0 to 100: 0 clearly fails, about 25 mostly fails, about 50 is unclear or mixed, about 75 mostly passes and 100 clearly passes. [AIM-4]
-- **REQ-AIC-015** A story's main rating is its lowest area's, worked out by our system. The AI is never asked for a main rating. [AIM-3]
-- **REQ-AIC-016** When a story is rated again, the new rating is added and the earlier ones stay until the story is deleted. [AIM-9]
-- **REQ-AIC-017** When the AI fails to answer, the AI check tries up to 3 times in all, a few seconds apart. Then it keeps a failed rating with the reason and no numbers, and does not try again on its own. [AIM-12]
-- **REQ-AIC-018** When the month's spending limit for the AI is reached, the AI check stops asking and keeps a paused rating with no numbers. [AIM-12]
-- **REQ-AIC-019** Sending a story and deciding on it never wait for a rating. [AIM-12]
+- **REQ-AIC-022** When a person sends a written story for review, the AI check rates it at once, each time it is sent. [AIM-6]
+- **REQ-AIC-023** When a video or audio story waiting for review gets its transcript, the AI check rates it. A video or audio story without a transcript never reaches the AI. [AIM-16]
+- **REQ-AIC-024** The AI gets a story's title, theme names and words (the written body or the transcript). It never gets the byline, anything that names the person's account, file ids or a Moderator's note. [AIM-15]
+- **REQ-AIC-025** When the AI check rates a story, it asks one question for each area of the configuration, made from the area's title and guidance. [AIM-18]
+- **REQ-AIC-026** Each area's rating is a whole number from 0 to 100: 0 clearly fails, about 25 mostly fails, about 50 is unclear or mixed, about 75 mostly passes and 100 clearly passes. [AIM-4]
+- **REQ-AIC-027** A story's main rating is its lowest area's, worked out by our system. The AI is never asked for a main rating. [AIM-3]
+- **REQ-AIC-028** When a story is rated again, the new rating is added and the earlier ones stay until the story is deleted. [AIM-9]
+- **REQ-AIC-029** When the AI fails to answer, the AI check tries up to 3 times in all, a few seconds apart. Then it keeps a failed rating with the reason and no numbers, and does not try again on its own. [AIM-12]
+- **REQ-AIC-030** When the month's spending limit for the AI is reached, the AI check stops asking and keeps a paused rating with no numbers. [AIM-12]
+- **REQ-AIC-031** Sending a story and deciding on it never wait for a rating. [AIM-12]

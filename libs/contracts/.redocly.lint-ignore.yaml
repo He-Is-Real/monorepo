@@ -3,6 +3,7 @@
 # - /health has no 4xx response: it takes no input and needs no auth.
 # - InferenceResult is a Dapr pub/sub message (inference-result), not an HTTP body.
 # - MediaJob is a Pub/Sub message (media-jobs) the media worker pulls, not an HTTP body.
+# - RatingJob is a Pub/Sub message (rating-jobs), not an HTTP body.
 openapi/api-public-read.yaml:
   operation-4xx-response:
     - '#/paths/~1health/get/responses'
@@ -18,3 +19,4 @@ openapi/worker.yaml:
   no-unused-components:
     - '#/components/schemas/InferenceResult'
     - '#/components/schemas/MediaJob'
+    - '#/components/schemas/RatingJob'

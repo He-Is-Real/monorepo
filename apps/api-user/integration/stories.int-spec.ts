@@ -238,7 +238,7 @@ describe('the submit flow for written stories', () => {
     expect(locked.body.code).toBe('story_locked');
   });
 
-  it('asks the AI check for one rating each time a story is sent, and none for a repeat of the same request (REQ-AIC-010)', async () => {
+  it('asks the AI check for one rating each time a story is sent, and none for a repeat of the same request (REQ-AIC-022)', async () => {
     await person('rated');
     const { id } = (await create('rated', { themeIds: ['healing'] })).body;
     ratings.length = 0;
@@ -257,7 +257,7 @@ describe('the submit flow for written stories', () => {
     expect(ratings[1].ratingId).not.toBe(ratings[0].ratingId);
   });
 
-  it('is sent, and can be approved, when no rating could be asked for (REQ-AIC-019)', async () => {
+  it('is sent, and can be approved, when no rating could be asked for (REQ-AIC-031)', async () => {
     await person('unrated');
     await createPeople(t, { moderator: 'user_mod' });
     const { id } = (await create('unrated', { themeIds: ['healing'] })).body;

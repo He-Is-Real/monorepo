@@ -260,7 +260,7 @@ describe('the rating job', () => {
   });
 
   describe('a rating', () => {
-    it('of a written story asks one question per area and stores whole scores, the lowest as the main one (REQ-AIC-012, REQ-AIC-013, REQ-AIC-014, REQ-AIC-015)', async () => {
+    it('of a written story asks one question per area and stores whole scores, the lowest as the main one (REQ-AIC-024, REQ-AIC-025, REQ-AIC-026, REQ-AIC-027)', async () => {
       const id = await written();
       const j = job(id, 'story', { traceId: TRACE });
       expect(await push(j)).toBe(204);
@@ -319,7 +319,7 @@ describe('the rating job', () => {
       });
     });
 
-    it('of a recorded story reads its transcript, and waits for it (REQ-AIC-011)', async () => {
+    it('of a recorded story reads its transcript, and waits for it (REQ-AIC-023)', async () => {
       const { id, video } = await recorded();
       await push(job(id));
       expect(calls).toEqual([]);
@@ -357,7 +357,7 @@ describe('the rating job', () => {
       expect(calls[1].body.state.words).toBe('Plugh one.\n\nPlugh two.');
     });
 
-    it('asked for once is made once, however often its message comes; asked for again, it is made again (REQ-AIC-016)', async () => {
+    it('asked for once is made once, however often its message comes; asked for again, it is made again (REQ-AIC-028)', async () => {
       const id = await written();
       const first = job(id);
       await Promise.all([push(first), push(first)]);
@@ -442,7 +442,7 @@ describe('the rating job', () => {
       return row?.['error'];
     };
 
-    it('that may pass is tried three times in all, then stored (REQ-AIC-017)', async () => {
+    it('that may pass is tried three times in all, then stored (REQ-AIC-029)', async () => {
       for (const a of [
         new TypeError('fetch failed'),
         brokenOff(new TypeError('terminated')),
@@ -483,7 +483,7 @@ describe('the rating job', () => {
       expect(waits).toEqual([13_000]);
     });
 
-    it('because the month’s money is spent pauses it after one call (REQ-AIC-018)', async () => {
+    it('because the month’s money is spent pauses it after one call (REQ-AIC-030)', async () => {
       for (const a of [
         refused(402, 'openrouter_key_limit'),
         refused(403, 'openrouter_key_limit'),
@@ -639,7 +639,7 @@ describe('the rating job', () => {
       expect(await res.json()).toEqual({ outcome: 'applied' });
     };
 
-    it('a rating of its story is asked for (REQ-AIC-011)', async () => {
+    it('a rating of its story is asked for (REQ-AIC-023)', async () => {
       const { id, video } = await recorded();
       await transcribed(await transcribeJob(video), video);
       expect(queued).toMatchObject([{ subject: { kind: 'story', id } }]);

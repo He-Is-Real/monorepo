@@ -21,10 +21,11 @@ class FakeClerkApi {
       });
     if (method === 'GET' && path === '/users') {
       const email = url.searchParams.get('email_address');
+      const ids = url.searchParams.getAll('user_id');
       return answer(
         200,
         this.users
-          .filter((u) => u.email === email)
+          .filter((u) => u.email === email || ids.includes(u.id))
           .map((u) => ({
             id: u.id,
             email_addresses: [
@@ -79,5 +80,26 @@ describe('staff roles in Clerk', () => {
 
   it('changes nothing for an email with no account', async () => {
     expect(await api.setRole(ann, 'Moderator')).toEqual({ count: 0 });
+  });
+
+  it('names an account by its verified email, and nobody while Clerk can’t answer', async () => {
+    clerk.users.push(
+      { id: 'user_ann', email: ann, verified: true, role: null },
+      {
+        id: 'user_imp',
+        email: 'x@heisreal.today',
+        verified: false,
+        role: null,
+      },
+    );
+    const ids = ['user_ann', 'user_imp', 'user_gone'];
+    expect(await api.emails(ids)).toEqual(new Map([['user_ann', ann]]));
+    clerk.fetch = async () => new Response('', { status: 500 });
+    const down = new ClerkStaffApi(
+      { get: async () => 'sk_test_fake' },
+      'clerk-secret-key',
+      clerk.fetch,
+    );
+    expect(await down.emails(ids)).toEqual(new Map());
   });
 });

@@ -28,9 +28,9 @@ you let us store it, show it to our moderators and, once approved, publish it on
 
 ## 4. Moderation
 
-Our moderators read, watch or listen to every story before it’s published. They may approve it,
-ask you for changes or decline it, and they tell you why. We don’t rewrite your story: if
-something needs changing, we ask you.
+Every story is reviewed before it’s published. It may be approved, sent back to you for changes
+or declined, and we tell you why. We don’t rewrite your story: if something needs changing, we
+ask you.
 
 ## 5. Our right to remove content
 
@@ -44,8 +44,7 @@ deleted.
 ## 6. Your right to withdraw or delete
 
 Your story stays yours. You can take a story off the site to edit it, or delete it, at any time.
-An edited story is checked by our moderators again before it’s back. You can delete your whole
-account.
+An edited story is reviewed again before it’s back. You can delete your whole account.
 
 ## 7. No warranties
 
