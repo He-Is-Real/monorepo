@@ -7,7 +7,7 @@ import { Button, Text, textLinkVariants } from '@heisreal/web-ui';
 const BAR_SHARE = 0.38;
 
 /** How many changes aren't saved, as the bar says it. */
-export const notSavedYet = (changes: number) =>
+const notSavedYet = (changes: number) =>
   changes === 1 ? '1 change not saved yet' : `${changes} changes not saved yet`;
 
 /**
@@ -34,7 +34,7 @@ export function SaveBar({
   onUndo: () => void;
   saveRef: React.Ref<HTMLButtonElement>;
   saveLabel?: string;
-  /** A line under how many changes there are (the AI check's last test). */
+  /** A line under how many changes there are (the AI check's draft). */
   note?: React.ReactNode;
 }) {
   const id = useId();

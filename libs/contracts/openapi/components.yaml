@@ -2309,7 +2309,7 @@ components:
           type: [string, 'null']
           description: The story most recently rated with a saved version.
         latestDraft:
-          description: 'For an Admin only: their newest draft made since this version that has a rating, else `null`.'
+          description: 'For an Admin only: their newest draft made since this version, tested or not, else `null`.'
           oneOf:
             - $ref: '#/components/schemas/RatingConfig'
             - type: 'null'
@@ -2582,17 +2582,170 @@ components:
           type: boolean
           description: It missed its range by 5 points or less.
 
+    RatingRange:
+      type: object
+      description: The lowest and highest main rating we expect of a test story.
+      required: [min, max]
+      additionalProperties: false
+      properties:
+        min:
+          type: integer
+          minimum: 0
+          maximum: 100
+        max:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    RatingTestStoryListItem:
+      type: object
+      description: A test story in the AI Test Dataset, without its words.
+      required:
+        [
+          id,
+          title,
+          primaryFormat,
+          expected,
+          expectedNote,
+          heldBack,
+          version,
+          changedByEmail,
+          changedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        primaryFormat:
+          type: string
+          enum: [video, audio, written]
+        expected:
+          $ref: '#/components/schemas/RatingRange'
+        expectedNote:
+          type: string
+        heldBack:
+          type: boolean
+          description: Whether it is kept back for the final check.
+        version:
+          type: integer
+          minimum: 1
+        changedByEmail:
+          type: [string, 'null']
+          description: "The email of who last saved it, from Clerk; `null` when nobody has, when Clerk can't say, or when their account is gone."
+        changedAt:
+          type: [string, 'null']
+          format: date-time
+          description: '`null` until somebody saves it on the site.'
+
+    RatingTestStoryList:
+      type: object
+      description: Every test story.
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingTestStoryListItem'
+
+    RatingTestStoryDetail:
+      type: object
+      description: A test story in the AI Test Dataset, with its words.
+      required:
+        [
+          id,
+          title,
+          primaryFormat,
+          expected,
+          expectedNote,
+          heldBack,
+          version,
+          changedByEmail,
+          changedAt,
+          body,
+          transcript,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        primaryFormat:
+          type: string
+          enum: [video, audio, written]
+        expected:
+          $ref: '#/components/schemas/RatingRange'
+        expectedNote:
+          type: string
+        heldBack:
+          type: boolean
+          description: Whether it is kept back for the final check.
+        version:
+          type: integer
+          minimum: 1
+        changedByEmail:
+          type: [string, 'null']
+          description: "The email of who last saved it, from Clerk; `null` when nobody has, when Clerk can't say, or when their account is gone."
+        changedAt:
+          type: [string, 'null']
+          format: date-time
+          description: '`null` until somebody saves it on the site.'
+        body:
+          type: [string, 'null']
+          description: The words of a written one.
+        transcript:
+          description: The words of a video or audio one, in time order.
+          oneOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/TranscriptParagraph'
+            - type: 'null'
+
+    SaveRatingTestStory:
+      type: object
+      description: |
+        Command `SaveRatingTestStory`, as a JSON Merge Patch: what is left out stays as it is.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        expected:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            min:
+              type: integer
+              minimum: 0
+              maximum: 100
+            max:
+              type: integer
+              minimum: 0
+              maximum: 100
+        expectedNote:
+          type: string
+          minLength: 1
+          maxLength: 500
+
     RatingTestResults:
       type: object
       description: |
         A configuration's newest test run and final check. `run` is `null` until a first test has two ratings.
-      required: [run, data, summary, finalCheck]
+      required: [run, changedSinceRun, data, summary, finalCheck]
       additionalProperties: false
       properties:
         run:
           oneOf:
             - $ref: '#/components/schemas/RatingTestRun'
             - type: 'null'
+        changedSinceRun:
+          type: integer
+          minimum: 0
+          description: |
+            How many of the working test stories had their range or note saved since that run started;
+            0 with no run. Results are always judged by today's ranges.
         data:
           type: array
           items:

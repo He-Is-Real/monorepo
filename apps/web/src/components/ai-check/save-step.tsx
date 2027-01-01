@@ -76,8 +76,8 @@ export function SaveStep({
   onSave: () => void;
   onUndo: () => void;
   onReload: () => Promise<void>;
-  /** How the draft did on the test stories. */
-  note: ReactNode;
+  /** A line in the save bar. */
+  note?: ReactNode;
 }) {
   const alert = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);

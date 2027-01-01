@@ -12,9 +12,10 @@ import {
   type WideEvent,
   writeErrorLine,
 } from '@heisreal/logging/event';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { sendProblem } from './server-error';
-import { outcomeForStatus } from './wide-events';
+import { bodyIsNeverLogged, outcomeForStatus } from './wide-events';
+import { errorKind, withheldError } from './withheld-error';
 
 /** An RFC 9457 problem (`components.yaml#/components/schemas/Problem`). */
 export interface Problem {
@@ -80,7 +81,8 @@ export class ProblemFilter implements ExceptionFilter {
   constructor(@Optional() private readonly database?: DatabaseAvailability) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
     const event = currentEvent();
     let problem: Problem;
     if (this.database?.noticeFailure(exception)) {
@@ -89,7 +91,11 @@ export class ProblemFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       problem = httpProblem(exception, event);
     } else {
-      problem = unexpectedProblem(exception, event);
+      problem = unexpectedProblem(
+        exception,
+        event,
+        bodyIsNeverLogged(http.getRequest<Request>()),
+      );
     }
     const cause = this.causeOf(exception, problem, host);
     sendProblem(response, { ...problem, ...(cause ? { cause } : {}) });
@@ -155,15 +161,24 @@ function httpProblem(
   return problem;
 }
 
-/** Anything else: the immediate error line, then a bare 500 with no detail. */
+/**
+ * Anything else: the immediate error line, then a bare 500 with no detail. `withheld`: on a route
+ * whose body is never logged the line has the error's type, code and stack frames, not its message.
+ */
 function unexpectedProblem(
   exception: unknown,
   event: WideEvent | undefined,
+  withheld: boolean,
 ): Problem {
   // The immediate error line (Error Reporting reads its stack), then the event's fields.
-  writeErrorLine(exception, { ref: event?.ref, traceId: event?.traceId });
+  writeErrorLine(withheld ? withheldError(exception) : exception, {
+    ref: event?.ref,
+    traceId: event?.traceId,
+  });
   event?.fail({
-    type: exception instanceof Error ? exception.name : 'Error',
+    ...(withheld
+      ? errorKind(exception)
+      : { type: exception instanceof Error ? exception.name : 'Error' }),
     retriable: false,
   });
   return {

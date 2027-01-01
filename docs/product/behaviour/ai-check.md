@@ -11,15 +11,22 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-001** When an Admin saves the AI check's prompt and areas, they become the next numbered version, in use at once. Earlier versions stay as they were, and Moderators and Admins can read every version. [AIM-10]
 - **REQ-AIC-002** When two Admins save the same version number, the first save stands and the second is refused, with nothing written. [AICB-1]
 - **REQ-AIC-003** While an area stays in the configuration, it is the same area in every version, whatever its title. A configuration names the Sharing Principles version it was written against. [AIM-10]
-- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft that has a rating back until a version is saved after it. [AIM-22]
+- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft back until a version is saved after it. [AICB-20]
 
 ## The test stories
 
 - **REQ-AIC-005** When a test story is rated, its result is as expected if the main rating is inside the story's range. Good stories marked down, bad stories passed and bad stories out of range are counted apart, and a miss by 5 points or less is also "close". [AITS-7]
 - **REQ-AIC-006** When a test has run for 10 minutes, it is finished, and every story without a rating counts as "couldn't be made". The newest test is the one shown. [AICB-1]
 - **REQ-AIC-007** When a draft is tested and then saved unchanged, the saved version shows the draft's test results. Moderators see the results of saved versions. [AICB-1]
-- **REQ-AIC-008** While a test story is kept back for the final check, nobody is shown anything about it or its rating except the final check's counts. [AITS-8]
+- **REQ-AIC-008** While a test story is kept back for the final check, the AI check's ratings and test results show nothing about it except the final check's counts. Only the AI Test Dataset lists it (REQ-AIC-075). [AITD-5]
 - **REQ-AIC-009** When a Moderator or Admin opens the AI check, it shows the story most recently rated with a saved version. [AIM-21]
+
+## The AI Test Dataset
+
+- **REQ-AIC-072** When a Moderator or Admin changes a test story's expected range or its note, nothing else about the story changes. The story then names who last saved it, and when. [AITD-3]
+- **REQ-AIC-073** When two people save the same test story at once, the first save stands and the second is refused, with nothing written. [AITD-4]
+- **REQ-AIC-074** When a test story's range changes, every test is judged by the new range, earlier ones too. A test's results say how many working test stories were saved since it ran. [AITD-6]
+- **REQ-AIC-075** Moderators and Admins can read every test story with its words, range and note, and change any range or note. One kept back for the final check is marked. [AITD-5]
 
 ## Whether it is on
 
@@ -67,7 +74,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-082** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
 - **REQ-AIC-083** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
 - **REQ-AIC-084** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
-- **REQ-AIC-077** While an Admin has unsaved changes on the AI check page, following a link to another page asks first, and staying keeps what was typed. [AIM-10]
+- **REQ-AIC-077** While an Admin has unsaved changes to the version in use on the AI check page, the page stores them as a draft a few seconds after typing stops and when the Admin leaves, and shows them again when that Admin returns. [AICB-20]
 - **REQ-AIC-076** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
 - **REQ-AIC-085** On the AI check page an Admin tests the version in use, or the draft on the page, on the working test stories or as a final check. The page shows how many are checked and how many couldn't be made, and the test carries on if they leave. [AITS-13]
 - **REQ-AIC-086** A finished test shows how many stories are as expected and how many are not, each kind of miss, and each working story's expected range, rating and areas, listed as not as expected, changed since a chosen earlier version, or all. [AITS-13]

@@ -67,6 +67,7 @@ describe('the AI check’s private files (REQ-DEVS-007)', () => {
         ...fields,
         id: `ratingTestStory:${id}`,
         themeRefs: themes.map(theme),
+        version: 1,
       })),
     );
     expect(ratings).toEqual([]);

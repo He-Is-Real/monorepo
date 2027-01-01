@@ -42,6 +42,7 @@ import { AiCheckController } from './ai-check/ai-check.controller';
 import { AiCheckModule } from './ai-check/ai-check.module';
 import { RatingConfigsController } from './ai-check/rating-configs.controller';
 import { RatingsController } from './ai-check/ratings.controller';
+import { TestDatasetController } from './ai-check/test-dataset.controller';
 import { TestResultsController } from './ai-check/test-results.controller';
 import { BODY_PARSERS } from './body-parser';
 import { signInRefusal } from './sign-in-refusal';
@@ -106,6 +107,7 @@ export class AppModule implements NestModule {
         RatingsController,
         StaffController,
         SubmissionSettingsController,
+        TestDatasetController,
         TestResultsController,
         ThemesController,
       );

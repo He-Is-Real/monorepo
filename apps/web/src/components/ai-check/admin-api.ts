@@ -1,5 +1,5 @@
 import { emptyAnswer } from '@/components/admin/staff-problem';
-import type { ApiUser } from '@/lib/api-user';
+import type { ApiUser, CommandOptions } from '@/lib/api-user';
 import type { AreaScore } from './ai-check-api';
 
 /** api-admin's `RatingArea`: one thing the AI scores. */
@@ -125,10 +125,12 @@ export async function ask<T>(
   client: ApiUser,
   path: string,
   body?: unknown,
+  options?: Pick<CommandOptions, 'keepalive'>,
 ): Promise<T> {
   const { data, reference } = await client.command<T>(path, {
     method: 'POST',
     body,
+    ...options,
   });
   if (!data) throw emptyAnswer(reference);
   return data;

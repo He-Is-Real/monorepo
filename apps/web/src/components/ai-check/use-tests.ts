@@ -18,6 +18,7 @@ import {
   type TestStory,
 } from './admin-api';
 import { runOf, type TestSet, underway } from './test-results';
+import type { StoredDraft } from './use-stored-draft';
 import { waitForAnswer } from './wait-for-answer';
 
 /** A test on its way: how many of its stories are done. `total` is null until api-admin has said it. */
@@ -209,15 +210,19 @@ export interface Tested {
   stale: boolean;
 }
 
-/** The results the page shows: the draft's while there are changes, as it was last stored, else the version's in use. */
+/**
+ * The results the page shows: while there are changes, those of the draft tested last, which stay as
+ * later words are stored as newer drafts; else the version's in use.
+ */
 export function useShownTests(
   client: ApiUser,
   saved: { id: string; version: number } | null,
-  /** The draft api-admin has, and its words. */
-  draft: { id: string; words: string } | null,
+  /** The draft the page opened with. */
+  first: StoredDraft | null,
   /** The words on the page; null while they are the version's in use. */
   words: string | null,
 ) {
+  const [draft, setDraft] = useState(first);
   const tested: Tested | null =
     words !== null && draft
       ? { id: draft.id, version: null, stale: draft.words !== words }
@@ -227,6 +232,21 @@ export function useShownTests(
   return {
     tests,
     tested,
+    /** Tests the configuration `configId` gives, and shows its results from then on. */
+    startTest: (
+      set: TestSet,
+      configId: () => Promise<string>,
+      refused: (err: unknown) => boolean,
+    ) =>
+      tests.start(
+        set,
+        async () => {
+          const id = await configId();
+          if (words !== null) setDraft({ id, words });
+          return id;
+        },
+        refused,
+      ),
     stories: tests.results?.data ?? NO_TESTS,
     /** The results of the draft exactly as it is on the page, if it has any. */
     ofDraft: isDrafts ? tests.results : null,
