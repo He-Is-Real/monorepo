@@ -272,7 +272,7 @@ export class Staff {
 }
 
 /**
- * api-admin.yaml, tag Staff: the Staff page's list
+ * api-admin.yaml, tag Staff: the Staff page's list, for Moderators and Admins,
  * and its changes, for Admins only. A change takes effect when the person's session token
  * is next renewed, within about a minute.
  */
@@ -284,7 +284,7 @@ export class StaffController {
   ) {}
 
   @Get()
-  @RequiresRole('Admin')
+  @RequiresRole('Moderator')
   async list(@Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'private, no-store');
     const rows = await this.staff.list();

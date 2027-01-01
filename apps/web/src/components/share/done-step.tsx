@@ -10,8 +10,8 @@ export function DoneStep({ heading }: { heading: HeadingRef }) {
         Thank you for sharing your story
       </StepHeading>
       <Text tone="quiet" className="mb-6">
-        It’s waiting for review. Our team reads every story before it goes on
-        the site.
+        It’s waiting for review. Every story is reviewed before it goes on the
+        site.
       </Text>
       <div className="flex flex-col justify-center gap-3 sm:flex-row">
         <a href="/stories" className={primary}>

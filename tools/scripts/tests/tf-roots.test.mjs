@@ -113,6 +113,10 @@ test('the stripe root and module select stripe', () => {
   assert.equal(changed(`${tf}/live/dev/stripe/main.tf`), 'stripe');
 });
 
+test('the openrouter root selects openrouter', () => {
+  assert.equal(changed(`${tf}/live/dev/openrouter/main.tf`), 'openrouter');
+});
+
 test('the axiom root selects axiom', () => {
   assert.equal(changed(`${tf}/live/dev/axiom/main.tf`), 'axiom');
 });
@@ -127,7 +131,7 @@ test('the cloudflare root, its module and its token script select cloudflare', (
   }
 });
 
-test('the tofu tooling selects gcp, cluster, bunny, stripe, axiom and cloudflare', () => {
+test('the tofu tooling selects gcp, cluster, bunny, stripe, axiom, openrouter and cloudflare', () => {
   for (const file of [
     'tools/scripts/tf.sh',
     'tools/scripts/tf-stage.sh',
@@ -137,7 +141,7 @@ test('the tofu tooling selects gcp, cluster, bunny, stripe, axiom and cloudflare
   ]) {
     assert.equal(
       changed(file),
-      'gcp\ncluster\nbunny\nstripe\naxiom\ncloudflare',
+      'gcp\ncluster\nbunny\nstripe\naxiom\nopenrouter\ncloudflare',
       file,
     );
   }
@@ -177,10 +181,11 @@ test('every root, in order', () => {
       `${tf}/modules/gcp/a.tf`,
       `${tf}/modules/stripe/a.tf`,
       `${tf}/live/dev/axiom/a.tf`,
+      `${tf}/live/dev/openrouter/a.tf`,
       `${tf}/modules/cloudflare/a.tf`,
       `${tf}/modules/org/a.tf`,
     ),
-    'gcp\nimages\ncluster\nbunny\nstripe\naxiom\ncloudflare\nbootstrap\norg',
+    'gcp\nimages\ncluster\nbunny\nstripe\naxiom\nopenrouter\ncloudflare\nbootstrap\norg',
   );
 });
 
