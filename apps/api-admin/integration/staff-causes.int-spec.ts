@@ -164,6 +164,36 @@ describe('why a request failed, to staff only (api-admin)', () => {
     });
   });
 
+  it('a refused AI check configuration leaves none of its words in the log (AIM-8)', async () => {
+    const lines: string[] = [];
+    const keep = (line: unknown) => void lines.push(String(line));
+    const spies = (['log', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(keep),
+    );
+    try {
+      const res = await fetch(`${url}/v1/admin/rating-configs`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token('user_boss', 'Admin')}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          version: 1,
+          systemPrompt: 'Wibble prompt',
+          areas: [{ title: 'Wibble area', guidance: 'Wibble guidance' }],
+          principlesVersion: -1,
+        }),
+      });
+      expect(res.status).toBe(400);
+      await vi.waitFor(() =>
+        expect(lines.join('\n')).toContain('POST /v1/admin/rating-configs 400'),
+      );
+      expect(lines.join('\n')).not.toMatch(/wibble/i);
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+  });
+
   it('a cause never holds the caller’s own token (REQ-ERR-052)', async () => {
     const mine = token('user_mod', 'Moderator');
     const quoting = new Error(`refused <${mine}> and ${btoa(mine)}`);

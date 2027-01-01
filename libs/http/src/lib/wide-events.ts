@@ -51,7 +51,8 @@ export function wideEvents(
     /**
      * Paths whose request body is never logged, not hashed and not in full, whatever the
      * outcome: an exception to "refusals log the body", for anonymous routes anyone could
-     * use to write their own text into our logs (api-user's `/v1/error-reports`). Their
+     * use to write their own text into our logs (api-user's `/v1/error-reports`), and for
+     * text that is private (api-admin's `/v1/admin/rating-configs`). Their
      * refusals still log the failed field names and checks (fixed metadata, never the values).
      */
     bodyNeverLogged?: readonly string[];
