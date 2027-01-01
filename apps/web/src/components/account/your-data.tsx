@@ -79,7 +79,7 @@ const outcomeUnknown = (err: unknown) =>
 
 /**
  * Your data (Joel 2026-10-30): the profile's serious choices about the person's data, in one
- * place. "Download my data" saves everything we hold about them as one JSON file (M2 plan PR 12;
+ * place. "Download my data" saves their data as one JSON file (M2 plan PR 12;
  * Art 15, Art 20); "Delete my account" is how they withdraw their consent and erase everything
  * (plan 4e, 8b P4: deleting the account is the withdrawal) after a typed
  * confirmation, and signs them out. Each story is edited or deleted on its own in My
@@ -183,11 +183,11 @@ function DownloadMyData() {
           Download my data
         </Heading>
         <Text size="inherit" tone="quiet" className="mb-4">
-          Get a copy of everything we hold about you, in one file (JSON) that
-          explains each part: your account and sign-in details, every story
-          you’ve started or shared, what you agreed to, favourites and limits.
-          Your videos, audio and pictures are in it as links that work for 7
-          days, including a link to download each video or audio as an MP4 file.
+          Get a copy of your data in one file (JSON) that explains each part:
+          your account and sign-in details, every story you’ve started or
+          shared, what you agreed to, favourites and limits. Your videos, audio
+          and pictures are in it as links that work for 7 days, including a link
+          to download each video or audio as an MP4 file.
         </Text>
         <Button
           variant="outline"

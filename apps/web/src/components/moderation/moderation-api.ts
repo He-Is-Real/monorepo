@@ -1,6 +1,10 @@
 import { staffProblem } from '@/components/admin/staff-problem';
 import { ourSideProblem } from '@/components/errors/problem';
 import type { StatusTone } from '@heisreal/web-ui';
+import type {
+  AiCheckState,
+  StoryAiCheck,
+} from '@/components/ai-check/ai-check-api';
 import type { ReactNode } from 'react';
 import {
   sanitizeStoryFilters,
@@ -62,6 +66,11 @@ export interface ListItem {
   mediaProblem?: 'ours' | 'transcript_unavailable' | null;
   /** On a `processing` story: why it can't be approved yet. */
   approvalWait: ApprovalWait | null;
+  /**
+   * Its AI check: the main rating, or why there is none. Missing from an api-admin older than this
+   * page (during a deploy).
+   */
+  aiCheck?: { state: AiCheckState; main: number | null };
 }
 
 /** api-admin's `ApprovalWait`: why a story can't be approved yet, and from when, if that is known. */
@@ -94,8 +103,21 @@ export const SORTS = [
   { sort: 'oldest', label: 'Oldest first' },
   { sort: 'newest', label: 'Newest first' },
   { sort: 'changed', label: 'Recently changed' },
+  // Only for the stories waiting for review: `sortsFor`.
+  { sort: 'rating', label: 'Lowest rating first' },
 ] as const;
 export type Sort = (typeof SORTS)[number]['sort'];
+
+/** The orders a state offers: lowest rating first only where a rating is waited for. */
+export const sortsFor = (state: ListState) =>
+  SORTS.filter((s) => s.sort !== 'rating' || state === 'pending');
+
+/** These filters on another state, in the default order if it doesn't offer theirs. */
+export const inState = (f: ListFilters, state: ListState): ListFilters => ({
+  ...f,
+  state,
+  sort: sortsFor(state).some((s) => s.sort === f.sort) ? f.sort : 'oldest',
+});
 
 /**
  * What the list shows: every filter and the sort live in the address. The theme and
@@ -124,13 +146,14 @@ export function listFilters(
   const [state] = all(sp['state']);
   const [sort] = all(sp['sort']);
   const q = all(sp['q'])[0]?.trim() ?? '';
-  return {
-    state: isListState(state) ? state : 'pending',
+  const filters: ListFilters = {
+    state: 'pending',
     q: q === '' ? null : [...q].slice(0, MAX_SEARCH).join(''),
     // As browse reads its address: an unknown or repeated one is left out (themes stack).
     ...sanitizeStoryFilters({ theme: sp['theme'], format: sp['format'] }),
     sort: SORTS.some((s) => s.sort === sort) ? (sort as Sort) : 'oldest',
   };
+  return inState(filters, isListState(state) ? state : 'pending');
 }
 
 /** The filters as query parameters, defaults left out (the page's address and api-admin's). */
@@ -286,6 +309,8 @@ export interface ModerationStory {
    * for a Moderator. Missing from an api-admin older than this page (during a deploy).
    */
   socialMediaSharingConsent?: Agreement | null;
+  /** Its AI check. Missing from an api-admin older than this page (during a deploy). */
+  aiCheck?: StoryAiCheck;
   /** What a decision names in `If-Match`. */
   reviewTag: string;
   statusLog: StatusEntry[];

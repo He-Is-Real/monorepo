@@ -1,12 +1,17 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { cn } from './cn';
 import { headingVariants } from './text';
 
 export interface RadioOption {
   value: string;
   label: string;
+  /**
+   * Shown at the row's end (a badge), and read with the label. While the row has its hover colour it
+   * stands on the card's, where a badge's words are 4.5:1 or more on their tint.
+   */
+  end?: ReactNode;
 }
 
 export interface RadioGroupProps {
@@ -73,7 +78,7 @@ export function RadioGroup({
         <label
           // Not the value: it may change while the button keeps the focus.
           key={o.label}
-          className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+          className="group/radio relative flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
         >
           <input
             type="radio"
@@ -100,7 +105,16 @@ export function RadioGroup({
           >
             <span className="size-2 rounded-full bg-primary-foreground" />
           </span>
-          {o.label}
+          {o.end ? (
+            <>
+              <span className="min-w-0 flex-1 py-1">{o.label}</span>{' '}
+              <span className="flex max-w-full rounded-full group-hover/radio:bg-card">
+                {o.end}
+              </span>
+            </>
+          ) : (
+            o.label
+          )}
         </label>
       ))}
     </fieldset>

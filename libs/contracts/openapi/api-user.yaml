@@ -308,8 +308,8 @@ paths:
       operationId: exportMyData
       summary: Download my data (GDPR Art 15 and Art 20)
       description: |
-        Query `ExportMyData`, the profile's **Download my data** (M2 plan PR 12): everything we hold about
-        the signed-in person, as one JSON file that explains each part (`about.sections`) and what it
+        Query `ExportMyData`, the profile's **Download my data** (M2 plan PR 12): the signed-in
+        person's data, as one JSON file that explains each part (`about.sections`) and what it
         leaves out (`about.notIncluded`). Synchronous: the data is small.
 
         - Read in the person's own database session, so the database shows them their own rows

@@ -113,7 +113,7 @@ export function toExport(
       generatedAt: generatedAt.toISOString(),
       linksExpireAt: urls.linksExpireAt(),
       summary:
-        'Everything He Is Real Today holds about you, as you asked for it. Each part is explained in "sections" below, and "notIncluded" says what this file leaves out and why. Times are in UTC.',
+        'Your data from He Is Real Today, as you asked for it. Each part is explained in "sections" below, and "notIncluded" says what this file leaves out and why. Times are in UTC.',
       sections: SECTIONS,
       notIncluded: NOT_INCLUDED,
     },
