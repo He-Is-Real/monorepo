@@ -39,7 +39,13 @@ import {
   wordsOf,
 } from './config-model';
 import { ConfigFields, useVersions, VersionSection } from './config-sections';
-import { LOAD_FAILED, SaveStep, StartNotice, type Status } from './save-step';
+import {
+  isWaiting,
+  LOAD_FAILED,
+  SaveStep,
+  StartNotice,
+  type Status,
+} from './save-step';
 import type { TestSet } from './test-results';
 import { LastTest, TestStories } from './test-stories';
 import { useShownTests } from './use-tests';
@@ -262,8 +268,7 @@ function Page({
     principles,
   );
   const isDraft = version === nextVersion;
-  const busy =
-    status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
+  const busy = isWaiting(status);
   const { tests, tested, stories, ofDraft } = useShownTests(
     client,
     saved,

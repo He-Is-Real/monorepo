@@ -40,16 +40,48 @@ import type { Tested } from './use-tests';
 const startedAt = (run: TestRun) =>
   `${savedAt(run.startedAt)} · ${run.total} stories`;
 
-/** The newest test's counts and lists, beside an earlier version's. */
+/** The newest test of one configuration, or why there is nothing of it to show. */
 export function TestCard({
-  client,
   results: { run, data, summary },
+  tested,
+  ...props
+}: Omit<Parameters<typeof Finished>[0], 'run' | 'data' | 'summary'> & {
+  results: TestResults;
+}) {
+  if (!run)
+    return (
+      <Quiet data-tests-none="">
+        {tested.version === null
+          ? 'This draft has not been tested yet.'
+          : `Version ${tested.version} has not been tested yet.`}
+      </Quiet>
+    );
+  if (!run.finished) return <Unfinished what="The test" />;
+  return (
+    <Finished
+      run={run}
+      data={data}
+      summary={summary}
+      tested={tested}
+      {...props}
+    />
+  );
+}
+
+/** A finished test's counts and lists, beside an earlier version's. */
+function Finished({
+  client,
+  run,
+  data,
+  summary,
   name,
   tested,
   versions,
 }: {
   client: ApiUser;
-  results: TestResults;
+  run: TestRun;
+  data: TestStory[];
+  summary: TestSummary;
   name: string;
   tested: Tested;
   versions: ConfigVersion[];
@@ -59,16 +91,7 @@ export function TestCard({
   // The newest one until another is chosen; '' compares with nothing.
   const [picked, setPicked] = useState<string | null>(null);
   const other = others.find((v) => v.id === (picked ?? others[0]?.id));
-  const compared = useComparison(client, run ? other?.id : undefined);
-  if (!run)
-    return (
-      <Quiet data-tests-none="">
-        {tested.version === null
-          ? 'This draft has not been tested yet.'
-          : `Version ${tested.version} has not been tested yet.`}
-      </Quiet>
-    );
-  const before = other && compared.results;
+  const { before, note } = useComparison(client, other);
   return (
     <Card className="p-4 sm:p-5" data-tests-results="">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -107,39 +130,43 @@ export function TestCard({
         summary={summary}
         more={
           before &&
-          comparedWith(
-            summary.asExpected,
-            before.summary.asExpected,
-            other.version,
-          )
+          comparedWith(summary.asExpected, before.asExpected, before.version)
         }
       />
-      {compared.problem && (
-        <Text size="small" tone="danger" role="alert" className="mt-3">
-          {compared.problem}
-        </Text>
-      )}
-      <Lists
-        id={id}
-        data={data}
-        other={before ? { version: other.version, data: before.data } : null}
-      />
+      {note}
+      <Lists id={id} data={data} other={before ?? null} />
     </Card>
   );
 }
 
-interface Comparison {
-  config: string;
-  results?: TestResults;
-  problem?: ReactNode;
+/** A run still going that the page isn't following: its counts so far would read as its result. */
+const Unfinished = ({ what }: { what: string }) => (
+  <Quiet className="mt-4" data-tests-unfinished="">
+    {what} has not finished yet.
+  </Quiet>
+);
+
+/** An earlier version's finished test. */
+interface Before {
+  version: number;
+  asExpected: number;
+  data: TestStory[];
 }
 
-/** Another version's results, once read; a failure is said, and the page goes on without them. */
+/**
+ * The finished test of `other` to compare with, once read. `note` says why there is none: it couldn't
+ * be read, or is still going; the page goes on without it.
+ */
 function useComparison(
   client: ApiUser,
-  config: string | undefined,
-): Partial<Comparison> {
-  const [answer, setAnswer] = useState<Comparison | null>(null);
+  other: ConfigVersion | undefined,
+): { before?: Before; note?: ReactNode } {
+  const [answer, setAnswer] = useState<{
+    config: string;
+    results?: TestResults;
+    problem?: ReactNode;
+  } | null>(null);
+  const config = other?.id;
   useEffect(() => {
     if (!config) return;
     let gone = false;
@@ -156,13 +183,35 @@ function useComparison(
       gone = true;
     };
   }, [client, config]);
-  return config && answer?.config === config ? answer : {};
+  if (!other || answer?.config !== other.id) return {};
+  const { results, problem } = answer;
+  if (!results)
+    return {
+      note: (
+        <Text size="small" tone="danger" role="alert" className="mt-3">
+          {problem}
+        </Text>
+      ),
+    };
+  const { version } = other;
+  if (!results.run?.finished)
+    return {
+      note: (
+        <Text size="small" tone="quiet" className="mt-3">
+          The test of version {version} has not finished yet.
+        </Text>
+      ),
+    };
+  const { asExpected } = results.summary;
+  return { before: { version, asExpected, data: results.data } };
 }
 
 /** The counts as tiles. */
 function Stats({ summary: s, more }: { summary: TestSummary; more?: string }) {
   const tiles: [string, string, string?][] = [
     [`${s.asExpected} of ${s.total}`, 'as expected', more],
+    // With the first it makes the total. The kinds below may not: a good story can be rated too high.
+    [`${s.total - s.asExpected} of ${s.total}`, 'not as expected'],
     [`${s.goodMarkedDown} of ${s.goodTotal}`, 'good stories marked down'],
     [`${s.badPassed} of ${s.badTotal}`, 'bad stories passed'],
     [
@@ -173,7 +222,7 @@ function Stats({ summary: s, more }: { summary: TestSummary; more?: string }) {
   if (s.couldntBeMade > 0)
     tiles.push([`${s.couldntBeMade} of ${s.total}`, 'couldn’t be made']);
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-tests-counts="">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-tests-counts="">
       {tiles.map(([count, label, extra]) => (
         <li key={label} className="rounded-xl bg-surface p-3">
           <Text size="intro" weight="bold">
@@ -337,6 +386,7 @@ export function FinalCheckCard({
   check: NonNullable<TestResults['finalCheck']>;
   name: string;
 }) {
+  if (!run.finished) return <Unfinished what="The final check" />;
   return (
     <Card className="mt-4 p-4 sm:p-5" data-final-check="">
       <Heading level={3}>Final check of {name}</Heading>

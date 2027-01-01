@@ -17,6 +17,10 @@ export type Status =
    */
   | { kind: 'stale'; failed?: ReactNode; reloading?: boolean };
 
+/** Whether the form waits for an answer: the save's, or the newer version's after a 409. */
+export const isWaiting = (status: Status): boolean =>
+  status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
+
 /** What just happened, focused as the page starts again. */
 export function StartNotice({
   kind,
@@ -131,7 +135,7 @@ export function SaveStep({
       {changes.length > 0 && (
         <SaveBar
           changes={changes}
-          busy={status.kind === 'busy' || reloading}
+          busy={isWaiting(status)}
           stale={status.kind === 'stale'}
           onUndo={onUndo}
           saveRef={saveButton}

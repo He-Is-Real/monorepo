@@ -20,12 +20,29 @@ import {
 import { runOf, type TestSet, underway } from './test-results';
 import { waitForAnswer } from './wait-for-answer';
 
-/** A test on its way: how many of its ratings are in. `total` is null until api-admin has said it. */
+/** A test on its way: how many of its stories are done. `total` is null until api-admin has said it. */
 export interface Progress {
   set: TestSet;
+  /** Rated, or given up on. */
   done: number;
+  /** Of those, how many couldn't be made. */
+  failed: number;
   total: number | null;
 }
+
+const progressOf = (set: TestSet, run: TestRun): Progress => ({
+  set,
+  done: run.rated + run.failed,
+  failed: run.failed,
+  total: run.total,
+});
+/** Before the first look at it. */
+const startingOf = (set: TestSet, total: number | null): Progress => ({
+  set,
+  done: 0,
+  failed: 0,
+  total,
+});
 
 interface Answer {
   /** The configuration the results are of. */
@@ -47,6 +64,8 @@ export function useTests(
   const [problem, setProblem] = useState<ReactNode>(null);
   /** Why the results couldn't be read at all. */
   const [unread, setUnread] = useState<ReactNode>(null);
+  /** The set whose test ended while the page watched. */
+  const [ended, setEnded] = useState<TestSet | null>(null);
   const [retry, setRetry] = useState(0);
   /** From the press until api-admin has said it started, whatever the page shows meanwhile. */
   const [starting, setStarting] = useState<TestSet | null>(null);
@@ -54,6 +73,10 @@ export function useTests(
   const showing = useRef(config);
   useEffect(() => {
     showing.current = config;
+    // Once the page is left it shows none: a test whose start is answered after that isn't watched.
+    return () => {
+      showing.current = undefined;
+    };
   }, [config]);
 
   /** Looks until `set` has a finished run that `isNew`, and shows its results. */
@@ -67,18 +90,14 @@ export function useTests(
           const now = await read<TestResults>(client, paths.results(id));
           const run = runOf(now, set);
           if (!run || !isNew(run)) return null;
-          if (!stop.signal.aborted)
-            setProgress({
-              set,
-              done: run.rated + run.failed,
-              total: run.total,
-            });
+          if (!stop.signal.aborted) setProgress(progressOf(set, run));
           return run.finished ? now : null;
         }, stop.signal);
         if (stop.signal.aborted) return;
         if (results) {
           setAnswer({ config: id, results });
           setProblem(null);
+          setEnded(set);
           const other = underway(results);
           if (other) return void watch(id, other, () => true);
         } else
@@ -104,7 +123,7 @@ export function useTests(
         const run = set && runOf(results, set);
         // Unless a press here is already watching one.
         if (!set || !run || watching.current) return;
-        setProgress({ set, done: run.rated + run.failed, total: run.total });
+        setProgress(progressOf(set, run));
         void watch(config, set, () => true);
       },
       (err: unknown) =>
@@ -124,6 +143,7 @@ export function useTests(
       setProgress(null);
       setProblem(null);
       setUnread(null);
+      setEnded(null);
     },
     [config],
   );
@@ -137,6 +157,7 @@ export function useTests(
     refused: (err: unknown) => boolean,
   ) => {
     setProblem(null);
+    setEnded(null);
     setStarting(set);
     const seen = runOf(results, set)?.startedAt;
     let isNew = (run: TestRun) => run.startedAt !== seen;
@@ -148,7 +169,7 @@ export function useTests(
         startedAt: string;
       }>(client, paths.test(id), { set });
       isNew = (run) => Date.parse(run.startedAt) >= Date.parse(startedAt);
-      if (showing.current === id) setProgress({ set, done: 0, total });
+      if (showing.current === id) setProgress(startingOf(set, total));
     } catch (err) {
       if (!refused(err))
         setProblem(staffProblem(err, 'The test couldn’t be started.'));
@@ -157,7 +178,7 @@ export function useTests(
       // Someone else started the same one: its results are the ones to wait for.
       if (!going || !config) return setStarting(null);
       id = config;
-      setProgress({ set, done: 0, total: null });
+      setProgress(startingOf(set, null));
     }
     setStarting(null);
     // The page went on to another configuration: the test carries on without it.
@@ -166,7 +187,8 @@ export function useTests(
 
   return {
     results,
-    progress: starting ? { set: starting, done: 0, total: null } : progress,
+    progress: starting ? startingOf(starting, null) : progress,
+    ended,
     problem: problem ?? (results ? null : unread),
     /** Why there are no results, and no test stories for the map's search; null once there are. */
     unread: results ? null : unread,

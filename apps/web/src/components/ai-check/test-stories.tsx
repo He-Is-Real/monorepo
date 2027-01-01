@@ -36,7 +36,7 @@ export function TestStories({
 
 function Section({
   client,
-  tests: { results, progress, problem, again },
+  tests: { results, progress, ended, problem, again },
   tested,
   next,
   draft,
@@ -71,9 +71,11 @@ function Section({
         />
       )}
       <Problem problem={problem} again={results ? null : again} />
-      <div role="status">
-        {progress && <Waiting progress={progress} canLeave={!!onTest} />}
-      </div>
+      {progress && <Waiting progress={progress} canLeave={!!onTest} />}
+      {/* Apart from the bar, whose every step would be read out with all its words. */}
+      <p role="status" className="sr-only">
+        {announced(progress, ended)}
+      </p>
       {none && <Quiet>There are no test stories here yet.</Quiet>}
       {results && !none && (
         <Results
@@ -88,6 +90,20 @@ function Section({
     </section>
   );
 }
+
+const NAMES: Record<TestSet, string> = {
+  working: 'The test',
+  heldBack: 'The final check',
+};
+
+/** What screen readers hear: that a test has started, and that it has ended. */
+const announced = (progress: Progress | null, ended: TestSet | null) =>
+  [
+    ended && `${NAMES[ended]} has finished.`,
+    progress && progress.total !== null && `${NAMES[progress.set]} is running.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
 /** What went wrong, or that the results are on their way; `again`, while there are none, reads them once more. */
 function Problem({
@@ -199,26 +215,27 @@ function Results({
 
 /** A test on its way. */
 function Waiting({
-  progress: { set, done, total },
+  progress: { set, done, failed, total },
   canLeave,
 }: {
   progress: Progress;
   canLeave: boolean;
 }) {
-  const what = set === 'working' ? 'The test' : 'The final check';
+  const what = NAMES[set];
   return (
     <Card className="mb-4 p-4 sm:p-5" data-tests-progress={set}>
       <Text weight="bold">
         {total === null
           ? `${what} is starting…`
-          : `${what} is running: ${done} of ${total} stories rated`}
+          : `${what} is running: ${done} of ${total} stories checked${failed ? `, ${failed} couldn’t be made` : ''}`}
       </Text>
       <div
         role="progressbar"
-        aria-label="Stories rated"
+        aria-label="Stories checked"
         aria-valuemin={0}
-        aria-valuemax={total ?? 100}
-        aria-valuenow={done}
+        // Without them it says it is busy, not how far it is: that isn't known yet.
+        aria-valuemax={total ?? undefined}
+        aria-valuenow={total === null ? undefined : done}
         className="my-3 h-3 overflow-hidden rounded-full bg-surface"
       >
         <div

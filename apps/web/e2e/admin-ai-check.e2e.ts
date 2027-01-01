@@ -628,10 +628,12 @@ test.describe('/admin/ai-check', () => {
     // The version in use has a test already, beside the one before it.
     await expect(results(page)).toContainText('Test of version 2');
     await expect(counts(page)).toHaveText([
-      /^2 of 4as expected2 more than version 1$/,
-      /^1 of 2good stories marked down$/,
-      /^1 of 2bad stories passed$/,
-      /^0 of 2bad stories out of expected range$/,
+      '1 of 4as expected1 more than version 1',
+      // The two below, and a good story given more than we expect.
+      '3 of 4not as expected',
+      '1 of 2good stories marked down',
+      '1 of 2bad stories passed',
+      '0 of 2bad stories out of expected range',
     ]);
     await page
       .getByRole('tab', { name: 'Changed since version 1 (2)' })
@@ -651,29 +653,45 @@ test.describe('/admin/ai-check', () => {
       page.getByRole('button', { name: 'Final check on 30' }),
     ).toBeDisabled();
     await expect(page.locator('[data-tests-progress]')).toContainText(
-      'The test is running: 2 of 4 stories rated',
+      'The test is running: 2 of 4 stories checked, 1 couldn’t be made',
     );
     await expect(results(page)).toContainText('Test of the version 3 draft');
     await expect(go).toBeEnabled();
     await expect(saveBar(page)).toContainText(
-      'Last test of this draft: 3 of 4 as expected',
+      'Last test of this draft: 2 of 4 as expected',
     );
-    await expect(counts(page).last()).toHaveText('1 of 4couldn’t be made');
+    const ofDraft = [
+      '2 of 4as expected1 more than version 2',
+      '2 of 4not as expected',
+      '0 of 2good stories marked down',
+      '0 of 2bad stories passed',
+      '0 of 2bad stories out of expected range',
+      '1 of 4couldn’t be made',
+    ];
+    await expect(counts(page)).toHaveText(ofDraft);
+    await expect(
+      page.getByRole('tab', { name: 'Changed since version 2 (2)' }),
+    ).toBeVisible();
 
     // The one not made is in the list of those not as expected, with why.
-    await expect(stories(page)).toHaveCount(1);
-    await expect(stories(page)).toContainText('The rating couldn’t be made.');
+    await expect(stories(page)).toHaveCount(2);
+    await expect(stories(page).last()).toContainText(
+      'The rating couldn’t be made.',
+    );
     await page.getByRole('tab', { name: 'All (4)' }).click();
     const first = stories(page).first();
-    await expect(first).toContainText('As expected');
-    await expect(first).toContainText('Expected 75 to 100 · AI gave 100');
+    await expect(first).toContainText('Out of expected range');
+    await expect(first).toContainText('Expected 75 to 90 · AI gave 100');
+    await expect(first).toContainText(
+      'A made-up note about the lantern in the made-up hall.',
+    );
     await first.getByText('See the areas').click();
     await expect(
       first.getByRole('list', { name: 'Rating per area' }),
     ).toBeVisible();
     await chooseOption(page.getByLabel('Compare with'), 'Nothing');
     await expect(page.getByRole('tab')).toHaveText([
-      'Not as expected (1)',
+      'Not as expected (2)',
       'All (4)',
     ]);
 
@@ -689,18 +707,131 @@ test.describe('/admin/ai-check', () => {
     await saveBar(page).getByRole('button', { name: /^Save/ }).click();
     await page.getByRole('button', { name: 'Yes, save' }).click();
     await expect(results(page)).toContainText('Test of version 3');
+    await expect(counts(page)).toHaveText(ofDraft);
+  });
+
+  test('a test still running is never shown as a result, nor compared with (REQ-AIC-048, REQ-AIC-049)', async ({
+    page,
+  }) => {
+    // Version 2's test and final check are half done, for as long as this page looks.
+    const going = { startedAt: '2026-12-28T04:00:00.000Z', finished: false };
+    let of = 'config_2';
+    await page.route('**/v1/admin/rating-test-stories*', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      if (!route.request().url().endsWith(of))
+        return route.fulfill({ response: res });
+      return route.fulfill({
+        response: res,
+        json: {
+          ...body,
+          run: { ...going, total: 4, rated: 2, failed: 0 },
+          finalCheck: {
+            run: { ...going, total: 30, rated: 12, failed: 0 },
+            summary: { ...body.summary, total: 30 },
+          },
+        },
+      });
+    });
+    await open(page, 'admin-ai', LIVE);
+    await expect(page.locator('[data-tests-progress]')).toContainText(
+      'The test is running: 2 of 4',
+    );
+    await expect(page.locator('[data-tests-unfinished]')).toHaveText(
+      'The final check has not finished yet.',
+    );
+    await expect(page.locator('[data-tests-counts]')).toHaveCount(0);
+
+    // Version 1's is the one half done: version 2's results show, beside nothing.
+    of = 'config_1';
+    await page.reload();
+    await expect(results(page)).toContainText(
+      'The test of version 1 has not finished yet.',
+    );
+    await expect(counts(page).first()).toHaveText('1 of 4as expected');
+    await expect(page.getByRole('tab')).toHaveText([
+      'Not as expected (3)',
+      'All (4)',
+    ]);
+  });
+
+  test('a test is announced as it starts and ends, not at every step between (REQ-AIC-047)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(results(page)).toBeVisible();
+    // Everything a live region of the section says, as it changes.
+    await page.locator('#test-stories').evaluate((section) => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver(() => {
+        const words = [...section.querySelectorAll('[role="status"]')]
+          .map((el) => el.textContent ?? '')
+          .join('');
+        if (words && words !== said.at(-1)) said.push(words);
+      }).observe(section, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+    const release = await hold(page, '**/test-run');
+    await page.getByRole('button', { name: /^Test version 2/ }).click();
+    const bar = page.getByRole('progressbar', { name: 'Stories checked' });
+    await expect(bar).toBeVisible();
+    // How many there are isn't known yet, so neither is how far it is.
+    await expect(bar).not.toHaveAttribute('aria-valuenow');
+    release();
+    await expect(bar).toHaveAttribute('aria-valuenow', '2');
+    await expect(bar).toHaveAttribute('aria-valuemax', '4');
+    await expect(results(page)).toBeVisible();
+    expect(await page.evaluate(() => Reflect.get(window, 'said'))).toEqual([
+      'The test is running.',
+      'The test has finished.',
+    ]);
+  });
+
+  test('leaving the page while a test is being started asks for no results afterwards (REQ-AIC-047)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    await expect(results(page)).toBeVisible();
+    const release = await hold(page, '**/test-run');
+    const sent = page.waitForRequest('**/test-run');
+    await page.getByRole('button', { name: /^Test version 2/ }).click();
+    await sent;
+    await page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'Themes' })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    const asked = asksOf(page);
+    const started = page.waitForResponse('**/test-run');
+    release();
+    await (await started).finished();
+    // Each step is longer than the page waits before it looks; the answer is dealt with by the first's end.
+    for (let i = 0; i < 5; i++) await page.clock.runFor(4_000);
+    expect(asked.filter((a) => a.includes('rating-test-stories'))).toEqual([]);
   });
 
   test('the final check gives counts alone, and a reload finds a test still running (REQ-AIC-008, REQ-AIC-047, REQ-AIC-049)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
+    await expect(results(page)).toBeVisible();
+    await expect(scores(page)).toContainText('These scores');
+    const asked = asksOf(page);
+    const sent = page.waitForRequest('**/test-run');
     await page.getByRole('button', { name: 'Final check on 30' }).click();
+    expect((await sent).postDataJSON()).toEqual({ set: 'heldBack' });
     await expect(
       page.locator('[data-tests-progress="heldBack"]'),
     ).toBeVisible();
     await expect(page.locator('[data-tests-progress]')).toContainText(
-      '15 of 30 stories rated',
+      '15 of 30 stories checked',
     );
     const card = page.locator('[data-final-check]');
     await expect(card).toContainText('Final check of version 2');
@@ -708,7 +839,12 @@ test.describe('/admin/ai-check', () => {
       '25 of 30as expected',
     );
     await expect(card).toContainText('Only the counts are shown.');
-    await expect(card.getByRole('listitem')).toHaveCount(4);
+    await expect(card.getByRole('listitem')).toHaveCount(5);
+    // One press, then looks at the counts: no story or rating of its own is asked for.
+    expect(asked[0]).toBe('POST /v1/admin/rating-configs/config_2/test-run');
+    expect(new Set(asked.slice(1))).toEqual(
+      new Set(['GET /v1/admin/rating-test-stories']),
+    );
 
     const looked = page.waitForResponse((r) =>
       r.url().endsWith('/rating-test-stories?config=config_2'),
@@ -732,6 +868,7 @@ test.describe('/admin/ai-check', () => {
     await expect(page.locator('[data-tests-none]')).toHaveText(
       'Version 2 has not been tested yet.',
     );
+    const asked = asksOf(page);
     await page.getByRole('button', { name: /^Test version 2/ }).click();
     await expect(page.locator('[data-tests-problem]')).toContainText(
       'This test is already running.',
@@ -741,17 +878,31 @@ test.describe('/admin/ai-check', () => {
     ).toBeDisabled();
     await expect(results(page)).toContainText('Test of version 2');
     await expect(page.locator('[data-tests-problem]')).toHaveCount(0);
+    expect(asked.filter((a) => a.startsWith('POST '))).toEqual([
+      'POST /v1/admin/rating-configs/config_2/test-run',
+    ]);
   });
 
   test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-050)', async ({
     page,
   }) => {
+    const tested: (string | null)[] = [];
+    page.on('request', (r) => {
+      const url = new URL(r.url());
+      if (r.method() === 'GET' && url.pathname.endsWith('/rating-test-stories'))
+        tested.push(url.searchParams.get('config'));
+    });
+    const asked = asksOf(page);
     await open(page, 'moderator-ai', LIVE);
     await expect(results(page)).toContainText('Test of version 2');
+    await expect(counts(page).first()).toContainText('more than version 1');
     await expect(
       page.getByRole('button', { name: /^(Test|Final check)/ }),
     ).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText(/draft/i);
+    // The saved versions' results only, and nothing sent.
+    expect(new Set(tested)).toEqual(new Set(['config_2', 'config_1']));
+    expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
   });
 
   test('with the check off, or no test stories, a test can’t start and the page says why (REQ-AIC-011)', async ({

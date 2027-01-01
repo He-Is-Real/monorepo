@@ -30,7 +30,8 @@ const PROMPT =
 
 /** The working test stories, as the contract's `RatingTestStory` but for what a test gives. */
 const TESTS = [
-  ['ts_lantern', 'The lantern in the made-up hall', 75, 100],
+  // Good, and the AI can still give it more than we expect.
+  ['ts_lantern', 'The lantern in the made-up hall', 75, 90],
   ['ts_kettle', 'A kettle that never was', 0, 24],
   ['ts_bridge', 'Bridge of nonsense', 31, 74],
   ['ts_waiting', 'Waiting for a pretend bus', 75, 100],
@@ -92,9 +93,9 @@ function resultsOf(config, stories, run) {
     const miss = main < min ? min - main : Math.max(main - max, 0);
     const outcome = !miss
       ? 'asExpected'
-      : min >= 75
+      : min >= 75 && main < min
         ? 'markedDown'
-        : main >= 75
+        : min < 75 && main >= 75
           ? 'passedByMistake'
           : 'outOfRange';
     return {
@@ -104,7 +105,8 @@ function resultsOf(config, stories, run) {
       close: miss > 0 && miss <= 5,
     };
   });
-  const count = (outcome) => data.filter((t) => t.outcome === outcome).length;
+  const count = (outcome, of = data) =>
+    of.filter((t) => t.outcome === outcome).length;
   const good = stories.filter((t) => t.expected.min >= 75).length;
   return {
     data,
@@ -114,23 +116,29 @@ function resultsOf(config, stories, run) {
       goodMarkedDown: count('markedDown'),
       goodTotal: good,
       badPassed: count('passedByMistake'),
-      badOutOfRange: count('outOfRange'),
+      badOutOfRange: count(
+        'outOfRange',
+        data.filter((t) => t.expected.min < 75),
+      ),
       badTotal: data.length - good,
       couldntBeMade: run?.finished ? count(null) : 0,
     },
   };
 }
 
-/** A configuration's run of one set: `null` until its second look, half done then, finished after. */
-function runNow(kept, total) {
+/**
+ * A configuration's run of one set: `null` until its second look, half done then, finished after.
+ * `failed`: how many of its ratings couldn't be made, the first ones in.
+ */
+function runNow(kept, total, failed = 0) {
   if (!kept) return null;
   if (!kept.finished && ++kept.looks >= 3) kept.finished = true;
   if (!kept.finished && kept.looks < 2) return null;
   return {
     startedAt: kept.startedAt,
     total,
-    rated: kept.finished ? total : Math.floor(total / 2),
-    failed: 0,
+    rated: (kept.finished ? total : Math.floor(total / 2)) - failed,
+    failed,
     finished: !!kept.finished,
   };
 }
@@ -299,7 +307,8 @@ export async function aiAdmin(req, res, url, token, role, io) {
     const of = byId(url.searchParams.get('config'));
     if (!of) return refuse(404, 'not_found');
     const stories = testsOf(token);
-    const run = runNow(of.runs.working, stories.length);
+    const lost = MAINS[of.version] ? 0 : 1;
+    const run = runNow(of.runs.working, stories.length, lost);
     const held = runNow(of.runs.heldBack, HELD_BACK);
     return io.cached(req, res, {
       run,

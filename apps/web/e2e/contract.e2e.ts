@@ -720,17 +720,16 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
       'test_run_in_progress',
     );
   }
-  // Nothing of it yet, half of it, then all of it.
-  for (const finished of [undefined, false, true])
-    expect(
-      (
-        await call(
-          'admin-ai',
-          'GET',
-          `/v1/admin/rating-test-stories?config=${live.id}`,
-        )
-      ).body.run?.finished,
-    ).toBe(finished);
+  // Nothing of either set yet, half of it, then all of it.
+  for (const finished of [undefined, false, true]) {
+    const { body } = await call(
+      'admin-ai',
+      'GET',
+      `/v1/admin/rating-test-stories?config=${live.id}`,
+    );
+    expect(body.run?.finished).toBe(finished);
+    expect(body.finalCheck?.run.finished).toBe(finished);
+  }
   for (const version of [2, 3])
     expect(
       (await call('admin-ai', 'POST', configs, { ...words, version })).status,
