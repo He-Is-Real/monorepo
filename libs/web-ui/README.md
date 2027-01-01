@@ -207,6 +207,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   (Draft, Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new
   file), `success` (Published), `warning` (Taken down, Hidden), `danger` (Not accepted). My
   submissions and the moderators' list.
+- `RatingBar`, `RatingScore` and `RatingFigure`: a rating from 0 to 100 (the AI check's). The bar is a
+  grey track filled as far as the rating; the score is the number beside it, so the bar never stands
+  alone; the figure is the main rating, large ("35%"). All three take their colour from `ratingTone`:
+  `success` from 75, `warning` from 50, `danger` below. Use it for a rating's `StatusBadge` too. The
+  review page's AI check.
 - `Confirm`: the one "Are you sure?" step, shown in place of the buttons that
   opened it: a bold `question`, the detail (children: a line, a list), the action
   (`confirmLabel`, `onConfirm`) and the way out (`onCancel`; "Keep it" for `danger`, "Cancel"

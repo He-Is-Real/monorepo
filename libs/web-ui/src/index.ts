@@ -17,6 +17,7 @@ export {
   type RadioGroupProps,
   type RadioOption,
 } from './radio-group';
+export { RatingBar, RatingFigure, RatingScore, ratingTone } from './rating';
 export { SearchBox, type SearchBoxProps } from './search-box';
 export {
   Select,
