@@ -24,7 +24,8 @@ export interface Words {
 
 /** api-admin's `SaveRatingTestStory`. */
 export interface StoryPatch {
-  expected?: RatingRange;
+  /** An end left out stays as it is. */
+  expected?: Partial<RatingRange>;
   expectedNote?: string;
 }
 
@@ -46,18 +47,22 @@ export const groupOf = ({ min, max }: RatingRange): Group =>
 
 /** What is typed on a story and not saved; what is left out is as it was saved. */
 export interface Draft {
-  range?: { min: string; max: string };
+  min?: string;
+  max?: string;
   note?: string;
 }
 
 /** What the form shows: what is typed, else what is saved. */
 export const shownOf = (story: DatasetStory, draft: Draft = {}) => ({
-  min: draft.range?.min ?? String(story.expected.min),
-  max: draft.range?.max ?? String(story.expected.max),
+  min: draft.min ?? String(story.expected.min),
+  max: draft.max ?? String(story.expected.max),
   note: draft.note ?? story.expectedNote,
 });
 
-/** `draft` with one thing more typed. Typed back to what is saved, it is no longer part of it. */
+/**
+ * `draft` with one thing more typed. Typed back to what is saved, it is no longer part of it. Each end
+ * of the range is kept on its own: one nobody typed follows what is saved, also by someone else.
+ */
 export function typed(
   story: DatasetStory,
   draft: Draft | undefined,
@@ -66,7 +71,8 @@ export function typed(
   const saved = shownOf(story);
   const { min, max, note } = { ...shownOf(story, draft), ...now };
   return {
-    ...((min !== saved.min || max !== saved.max) && { range: { min, max } }),
+    ...(min !== saved.min && { min }),
+    ...(max !== saved.max && { max }),
     ...(note !== saved.note && { note }),
   };
 }
@@ -92,7 +98,9 @@ export function checked(story: DatasetStory, draft: Draft | undefined) {
         : null;
   const range =
     min === null || max === null || rangeError ? null : { min, max };
-  const changesRange = min !== story.expected.min || max !== story.expected.max;
+  const changesMin = min !== story.expected.min;
+  const changesMax = max !== story.expected.max;
+  const changesRange = changesMin || changesMax;
   const changesNote = note !== story.expectedNote;
   return {
     range,
@@ -105,7 +113,13 @@ export function checked(story: DatasetStory, draft: Draft | undefined) {
     changesRange,
     changesNote,
     patch: {
-      ...(range && changesRange && { expected: range }),
+      ...(range &&
+        changesRange && {
+          expected: {
+            ...(changesMin && { min: range.min }),
+            ...(changesMax && { max: range.max }),
+          },
+        }),
       ...(changesNote && { expectedNote: note }),
     } satisfies StoryPatch,
   };

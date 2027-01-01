@@ -100,7 +100,8 @@ export function useDataset(client: ApiUser) {
       if (!data) throw emptyAnswer(reference);
       const now = {
         ...story,
-        ...patch,
+        expected: { ...story.expected, ...patch.expected },
+        expectedNote: patch.expectedNote ?? story.expectedNote,
         version: data.version,
         changedByEmail: null,
         changedAt: new Date().toISOString(),

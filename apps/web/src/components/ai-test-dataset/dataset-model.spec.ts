@@ -49,6 +49,17 @@ test('what is typed stays on top of someone else’s change, and what isn’t ty
   });
 });
 
+test('an end of the range that wasn’t typed takes someone else’s, and only the typed one is saved (REQ-AIC-104)', () => {
+  const mine = { ...STORY, expected: { min: 0, max: 24 } };
+  const draft = typed(mine, undefined, { min: '10' });
+  const theirs = { ...mine, expected: { min: 0, max: 55 } };
+  expect(shownOf(theirs, draft)).toMatchObject({ min: '10', max: '55' });
+  expect(checked(theirs, draft)).toMatchObject({
+    range: { min: 10, max: 55 },
+    patch: { expected: { min: 10 } },
+  });
+});
+
 test('typed back to what is saved, nothing is unsaved (REQ-AIC-101)', () => {
   const draft = typed(STORY, undefined, { min: '4' });
   expect(isUnsaved(STORY, draft)).toBe(true);

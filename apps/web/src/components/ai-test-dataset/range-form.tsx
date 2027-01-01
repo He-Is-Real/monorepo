@@ -187,8 +187,10 @@ export function RangeForm({
           />
           <FieldError role="alert" className="mt-1.5" />
           <FieldHint className="mt-1.5">
-            Why we expect this range. It is shown beside a test result and never
-            sent to the AI.
+            {/* A final check shows counts only (REQ-AIC-008). */}
+            {story.heldBack
+              ? 'Why we expect this range. It is shown only on this page, as the final check gives counts and no stories, and never sent to the AI.'
+              : 'Why we expect this range. It is shown beside a test result and never sent to the AI.'}
           </FieldHint>
         </div>
       </Field>

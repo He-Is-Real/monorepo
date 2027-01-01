@@ -316,16 +316,25 @@ test.describe('/admin/ai-test-dataset', () => {
     await expect(story.noteSaved).toHaveText('Note: Nonsense once more.');
   });
 
-  test('a story kept back is changed like the rest (REQ-AIC-075)', async ({
+  test('a story kept back is changed like the rest, and its note’s hint says it shows only here (REQ-AIC-008, REQ-AIC-075)', async ({
     page,
   }) => {
     await open(page, 'admin-ai');
     const story = storyOf(page, 'ts_kept_ladder');
     await story.title.click();
+    await expect(story.note).toHaveAccessibleDescription(
+      'Why we expect this range. It is shown only on this page, as the final check gives counts and no stories, and never sent to the AI.',
+    );
     await story.highest.fill('20');
     await story.button('Save').click();
     await expect(story.status).toContainText('Saved');
     await expect(story.range).toHaveText('0 to 20');
+
+    const working = storyOf(page, 'ts_lantern');
+    await working.title.click();
+    await expect(working.note).toHaveAccessibleDescription(
+      'Why we expect this range. It is shown beside a test result and never sent to the AI.',
+    );
   });
 
   test('a wrong range or note says why and is not saved (REQ-AIC-102)', async ({
@@ -413,6 +422,7 @@ test.describe('/admin/ai-test-dataset', () => {
     await open(page, 'moderator-ai-raced');
     const story = storyOf(page, 'ts_kettle');
     await story.title.click();
+    await story.lowest.fill('10');
     await story.note.fill('My own nonsense.');
     await story.button('Save').click();
     const stale = story.row.locator('[data-dataset-stale]');
@@ -435,16 +445,21 @@ test.describe('/admin/ai-test-dataset', () => {
     await expect(story.range).toHaveText('5 to 55');
     await expect(story.noteSaved).toHaveText('Note: Nonsense by another.');
     await expect(story.last).toContainText('other-moderator@heisreal.today');
-    // The range wasn't typed, so it is theirs; the note was.
-    await expect(story.lowest).toHaveValue('5');
+    // The highest wasn't typed, so it is theirs; the lowest and the note were.
+    await expect(story.lowest).toHaveValue('10');
+    await expect(story.highest).toHaveValue('55');
     await expect(story.note).toHaveValue('My own nonsense.');
     await expect(story.status).toHaveText(
-      'Not saved You have changed the note. The row above shows what is saved now.',
+      'Not saved You have changed the range and the note. The row above shows what is saved now.',
     );
     await expect(story.status).toBeFocused();
+    const asked = asksOf(page);
     await story.button('Save').click();
     await expect(story.status).toContainText('Saved');
-    await expect(story.range).toHaveText('5 to 55');
+    expect(asked[0]).toBe(
+      'PATCH /ts_kettle {"expected":{"min":10},"expectedNote":"My own nonsense."}',
+    );
+    await expect(story.range).toHaveText('10 to 55');
     await expect(story.noteSaved).toHaveText('Note: My own nonsense.');
   });
 
