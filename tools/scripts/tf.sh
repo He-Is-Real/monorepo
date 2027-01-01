@@ -28,8 +28,8 @@
 #
 # Refuses debug logs (TF_LOG*, RUNNER_DEBUG=1): they can print secrets into public CI logs.
 # Always unsets TF_ENCRYPTION, which would replace the encryption config in code.
-# For bunny and openrouter, refuses what prints the keys in state (`state pull`, `console`, `show -json`,
-# `output -json|-raw`, any `-show-sensitive`): use plan-summary.
+# For bunny and openrouter, refuses what prints the keys in state (`state pull`, `console`, -json, -json-into
+# and -raw on `state`, `show` and `output`, any -show-sensitive): use plan-summary.
 #
 # Exit codes: 64 usage, 1 refusal, otherwise tofu's.
 set -euo pipefail
@@ -317,10 +317,10 @@ if [ "$root" = bunny ] || [ "$root" = openrouter ]; then
   done
   case "$1" in
   console) refuse "$@" ;;
-  state) [ "${2:-}" != pull ] || refuse "$@" ;;
-  show | output)
+  state | show | output)
+    [ "$1 ${2:-}" != 'state pull' ] || refuse "$@"
     for arg in "${@:2}"; do
-      case "$arg" in -json | --json | -json=* | --json=* | -raw | --raw | -raw=* | --raw=*) refuse "$@" ;; esac
+      case "$arg" in -json* | --json* | -raw* | --raw*) refuse "$@" ;; esac
     done
     ;;
   esac

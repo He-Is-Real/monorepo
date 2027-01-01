@@ -329,6 +329,11 @@ for (const root of ['bunny', 'openrouter']) {
     for (const args of [
       ['state', 'pull'],
       ['state', 'show', '-show-sensitive', 'x'],
+      ['state', 'show', '-json', 'x'],
+      ['state', 'show', '-json-into=/dev/stdout', 'x'],
+      ['show', '-json-into=/dev/stdout'],
+      ['show', '--json-into', '/dev/stdout'],
+      ['output', '-raw', 'x'],
       ['show', '-json', 'x'],
       ['show', '-show-sensitive'],
       ['output', '-json'],
