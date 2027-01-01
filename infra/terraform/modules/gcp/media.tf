@@ -42,7 +42,8 @@
 # transcription turned on pulls them, and a long transcription never holds back a story's check
 # and render jobs, whose order per story is kept on media-jobs.
 # The result writer takes traffic from the internet (the worker is off Google Cloud), but Cloud Run
-# refuses every request without a Google ID token of a run.invoker (media-worker only) before it
+# refuses every request without a Google ID token of a run.invoker (media-worker, and rating-push for
+# the AI check's jobs) before it
 # reaches our code.
 
 locals {
@@ -229,13 +230,15 @@ resource "google_cloud_run_v2_service" "result_writer" {
   labels              = local.labels
 
   # The worker calls it from Joel's machine, so it takes traffic from the internet; Cloud Run
-  # refuses any request without a Google ID token of a run.invoker (media-worker only) before it
+  # refuses any request without a Google ID token of a run.invoker (media-worker, rating-push) before it
   # reaches our code.
   ingress              = "INGRESS_TRAFFIC_ALL"
   invoker_iam_disabled = false
 
   template {
     service_account = google_service_account.result_writer[0].email
+    # A rating job may wait for its turn (ai_check.tf); a media worker's call ends in under a minute.
+    timeout = "600s"
 
     scaling {
       min_instance_count = 0
@@ -325,6 +328,14 @@ resource "google_cloud_run_v2_service" "result_writer" {
         name  = "BUNNY_SOUND_TOKEN_KEY_SECRET"
         value = var.media_ready.sound_token_key_secret
       }
+      # The AI check (ai_check.tf): its switch and topic, and OpenRouter's key by name.
+      dynamic "env" {
+        for_each = merge(local.ai_check_env, { OPENROUTER_API_KEY_SECRET = "openrouter-ai-check-key" })
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
       # Logs (libs/logging): the names of the HMAC keys (secrets.tf), read through libs/secrets.
       dynamic "env" {
         for_each = local.log_hmac_env
@@ -354,12 +365,13 @@ resource "google_cloud_run_v2_service" "result_writer" {
 
   depends_on = [
     google_secret_manager_secret_iam_member.result_writer,
+    google_secret_manager_secret_iam_member.result_writer_openrouter_key,
     google_secret_manager_secret_iam_member.log_hmac,
     google_secret_manager_secret_iam_member.axiom_ingest_token,
   ]
 }
 
-# Only the worker may call the result writer.
+# Only the worker may call the result writer, and the AI check's push (ai_check.tf).
 resource "google_cloud_run_v2_service_iam_member" "result_writer_worker" {
   count = local.media_ready ? 1 : 0
 
