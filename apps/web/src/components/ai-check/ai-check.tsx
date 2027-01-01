@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import { AdminAccess, useRole } from '@/components/admin/admin-access';
-import { notSavedYet } from '@/components/admin/limits-save-bar';
 import { NARROW } from '@/components/admin/admin-page';
 import { staffProblem } from '@/components/admin/staff-problem';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -41,6 +40,7 @@ import {
   toSave,
   wordsOf,
 } from './config-model';
+import { usePageDraft } from './draft-state';
 import { ConfigFields, VersionSection } from './config-sections';
 import {
   type Happened,
@@ -50,8 +50,8 @@ import {
   type Status,
 } from './save-step';
 import { type AiSwitch, useAiSwitch } from './use-ai-switch';
-import { useLeaveWarning } from './use-leave-warning';
 import { askAgain, askWith, useMapStory } from './use-map-story';
+import { draftsSettled, type StoredDraft } from './use-stored-draft';
 
 /** The title's version and whether it is a draft; null until it is known. */
 type Title = { version: number; draft: boolean } | null;
@@ -115,12 +115,6 @@ export function AiCheck({
   );
 }
 
-/** A draft api-admin has stored, and its words: while the page's are the same, it is that draft. */
-interface StoredDraft {
-  id: string;
-  words: string;
-}
-
 /** What the page starts from. */
 interface Start {
   /** Goes up with each load, so the page starts again from it. */
@@ -128,6 +122,7 @@ interface Start {
   /** The version in use; null before the first is saved. */
   saved: CurrentConfig | null;
   form: Form;
+  /** The draft api-admin gives back, whether or not the page shows it. */
   draft: StoredDraft | null;
   notice: Happened | null;
 }
@@ -164,9 +159,10 @@ function Loader({
   const begin = useCallback(
     async (notice: Start['notice'], typed?: Form) => {
       const mine = ++load.current;
+      await draftsSettled();
       const saved = await current(client);
       if (load.current !== mine) return;
-      const stored = (!typed && notice === null && saved?.latestDraft) || null;
+      const stored = (notice?.kind !== 'saved' && saved?.latestDraft) || null;
       setStart({
         at: mine,
         saved,
@@ -271,13 +267,12 @@ function Page({
 }) {
   const { saved } = start;
   const [form, setForm] = useState(start.form);
-  const [draft, setDraft] = useState(start.draft);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const { versions, setVersions, tests, testsProblem, readTests } =
     useSavedData(client, saved?.id);
 
-  const { before, words, changed, nextVersion, version } = standing(
+  const { before, live, words, changed, nextVersion, version } = standing(
     saved,
     form,
     principles,
@@ -293,7 +288,13 @@ function Page({
     onTitle(saved || isAdmin ? { version, draft: isDraft } : null);
   }, [onTitle, version, isDraft, saved, isAdmin]);
 
-  useLeaveWarning(unsaved ? notSavedYet(changes.length) : null);
+  const draft = usePageDraft(
+    client,
+    start.draft,
+    { form, words, live },
+    unsaved,
+    status,
+  );
 
   const change = (patch: Partial<Form>) => {
     const next = { ...form, ...patch };
@@ -314,13 +315,7 @@ function Page({
   /** The configuration on the page, as api-admin knows it: the version in use, or a stored draft. */
   const configId = async (): Promise<string> => {
     if (saved && !changed) return saved.id;
-    if (draft?.words === words) return draft.id;
-    const { id } = await ask<{ id: string }>(client, paths.configs, {
-      version: null,
-      ...toSave(form),
-    });
-    setDraft({ id, words });
-    return id;
+    return draft.idOf();
   };
 
   const check = () => {
@@ -340,6 +335,8 @@ function Page({
 
   const save = async () => {
     setStatus({ kind: 'busy' });
+    // A draft on its way would be newer than the version, and come back after it.
+    await draftsSettled();
     let made: { version: number };
     try {
       made = await ask(client, paths.configs, {
@@ -436,7 +433,9 @@ function Page({
                 if (status.kind !== 'stale') setStatus({ kind: 'idle' });
               }}
               onReload={() => reload(form)}
+              note={draft.line}
             />
+            {!unsaved && draft.line}
           </form>
         ) : (
           <ConfigFields
@@ -466,6 +465,8 @@ function standing(
   const nextVersion = (saved?.version ?? 0) + 1;
   return {
     before,
+    /** The words in use; null before the first version is saved. */
+    live: saved && wordsOf(before),
     words,
     changed,
     nextVersion,

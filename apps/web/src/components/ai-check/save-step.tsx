@@ -59,6 +59,7 @@ export function SaveStep({
   onSave,
   onUndo,
   onReload,
+  note,
 }: {
   status: Status;
   setStatus: (status: Status) => void;
@@ -69,6 +70,8 @@ export function SaveStep({
   onSave: () => void;
   onUndo: () => void;
   onReload: () => Promise<void>;
+  /** A line in the save bar. */
+  note?: ReactNode;
 }) {
   const alert = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
@@ -140,6 +143,7 @@ export function SaveStep({
           onUndo={onUndo}
           saveRef={saveButton}
           saveLabel={`Save as version ${version}…`}
+          note={note}
         />
       )}
     </>

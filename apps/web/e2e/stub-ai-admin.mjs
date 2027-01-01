@@ -290,10 +290,9 @@ export async function aiAdmin(req, res, url, token, role, io) {
         'no_configuration',
         'No AI check configuration has been saved yet.',
       );
-    const used = new Set([...s.ratings.values()].map((r) => r.rating.configId));
     const draft = s.configs
       .slice(s.configs.indexOf(live))
-      .filter((c) => c.version === null && used.has(c.id))
+      .filter((c) => c.version === null)
       .at(-1);
     return io.cached(req, res, {
       ...full(live),

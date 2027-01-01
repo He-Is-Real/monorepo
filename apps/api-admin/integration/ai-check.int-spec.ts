@@ -248,7 +248,7 @@ describe('the AI check (api-admin)', () => {
       });
     });
 
-    it('an Admin gets their own newest draft that has a rating back, until a version is saved after it (REQ-AIC-004)', async () => {
+    it('an Admin gets their own newest draft back, tested or not, until a version is saved after it (REQ-AIC-004)', async () => {
       await save(1);
       const mine = await save(null, config({ systemPrompt: 'Mine' }));
       const theirs = await save(
@@ -256,20 +256,23 @@ describe('the AI check (api-admin)', () => {
         config({ systemPrompt: 'Theirs' }),
         OTHER,
       );
-      const tested = async () =>
-        (await configs.testedDraft(ADMIN, (await configs.inUse())?.at ?? ''))
+      const back = async () =>
+        (await configs.newestDraft(ADMIN, (await configs.inUse())?.at ?? ''))
           ?.id;
-      expect(await tested()).toBeUndefined();
+      expect(await back()).toBe(mine.id);
       const at = Date.now();
       await rate(ratingId(at, 1), 'ratingTestStory:good1', mine.id, {
         main: 90,
       });
       await rate(ratingId(at, 2), 'story:ann_s', theirs.id, { main: 90 });
-      await save(null, config({ systemPrompt: 'Never rated' }));
-      expect(await tested()).toBe(mine.id);
+      const untested = await save(
+        null,
+        config({ systemPrompt: 'Never rated' }),
+      );
+      expect(await back()).toBe(untested.id);
 
       await save(2, config({ systemPrompt: 'Mine' }));
-      expect(await tested()).toBeUndefined();
+      expect(await back()).toBeUndefined();
     });
   });
 

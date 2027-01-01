@@ -199,7 +199,7 @@ export class RatingConfigsController {
 
   private async myDraft(req: Request, since: string) {
     const user = await this.people.run(req, async ({ user }) => user);
-    return this.store.testedDraft(user, since);
+    return this.store.newestDraft(user, since);
   }
 
   private emailsOf(rows: ConfigSummaryRow[]): Promise<Map<string, string>> {

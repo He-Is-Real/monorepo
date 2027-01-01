@@ -30,6 +30,32 @@ const prompt = (page: Page) =>
 const saveBar = (page: Page) => page.locator('[data-save-bar]');
 const scores = (page: Page) => page.locator('[data-map-scores]');
 const map = (page: Page) => page.getByRole('group', { name: /^Tube map:/ });
+/** What storing the draft is doing. */
+const draftState = (page: Page) => page.locator('[data-draft-state]');
+const menuLink = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Admin pages' })
+    .getByRole('link', { name });
+const CONFIGS = '/v1/admin/rating-configs';
+/** The configurations the page sends from now on: a version's number, or "draft", and its prompt. */
+function savesOf(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() !== 'POST' || new URL(r.url()).pathname !== CONFIGS) return;
+    const { version, systemPrompt } = r.postDataJSON();
+    sent.push(`${version ?? 'draft'}: ${systemPrompt}`);
+  });
+  return sent;
+}
+/** Every box the browser shows from now on, by its kind; each is said yes to. */
+function dialogsOf(page: Page): string[] {
+  const shown: string[] = [];
+  page.on('dialog', (d) => {
+    shown.push(d.type());
+    void d.accept();
+  });
+  return shown;
+}
 const finder = (page: Page) => page.getByLabel('Story on the map');
 /** What the page asks api-admin from now on, as "POST /v1/…", without the looks at another page. */
 function asksOf(page: Page): string[] {
@@ -358,7 +384,7 @@ test.describe('/admin/ai-check', () => {
     await review.close();
 
     await prompt(page).fill('Nine paper boats.');
-    page.on('dialog', (d) => void d.accept());
+    await expect(draftState(page)).toHaveText('Draft saved');
     await page.reload();
     await expect(prompt(page)).toHaveValue('Nine paper boats.');
     await expect(
@@ -487,46 +513,223 @@ test.describe('/admin/ai-check', () => {
     release();
   });
 
-  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-077)', async ({
+  test('the page stores a draft once typing stops, one save at a time, and a reload brings it back (REQ-AIC-077, REQ-AIC-004)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
-    const asked: string[] = [];
-    let leave = false;
-    page.on('dialog', (d) => {
-      asked.push(`${d.type()}: ${d.message()}`);
-      return leave ? d.accept() : d.dismiss();
+    const sent = savesOf(page);
+    const dialogs = dialogsOf(page);
+    const release = await hold(page, `**${CONFIGS}`);
+    await prompt(page).fill('');
+    await prompt(page).pressSequentially('Nine boats');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await expect(draftState(page)).toHaveAttribute('role', 'status');
+    expect(sent).toEqual(['draft: Nine boats']);
+    // Changed meanwhile, and the page hidden: sent once the first is answered, not beside it.
+    await prompt(page).fill('Ten boats');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
     });
-    const themes = page
-      .getByRole('navigation', { name: 'Admin pages' })
-      .getByRole('link', { name: 'Themes' });
-    await prompt(page).fill('Nine paper boats.');
-    await expect(saveBar(page)).toBeVisible();
-    await themes.click();
-    await expect.poll(() => asked).toEqual(['confirm: 1 change not saved yet']);
-    await expect(page).toHaveURL(/\/admin\/ai-check$/);
-    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    expect(sent).toHaveLength(1);
+    release();
+    await expect
+      .poll(() => sent)
+      .toEqual(['draft: Nine boats', 'draft: Ten boats']);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    // The save bar is about a version: it still counts the change.
+    await expect(saveBar(page)).toContainText('1 change not saved yet');
 
-    leave = true;
-    await themes.click();
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten boats');
+    // All of it was stored, so the browser had nothing to ask.
+    expect(dialogs).toEqual([]);
+  });
+
+  test('a link of the Admin menu stores the draft at once and asks nothing, and the page shows it again (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const dialogs = dialogsOf(page);
+    // Time stands still: only leaving can store it.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await prompt(page).fill('Nine paper boats.');
+    await menuLink(page, 'Themes').click();
+    await expect.poll(() => sent).toEqual(['draft: Nine paper boats.']);
+    await page.clock.resume();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Themes' }),
     ).toBeVisible();
-    expect(asked).toHaveLength(2);
+    await menuLink(page, 'AI check').click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    expect(dialogs).toEqual([]);
+    expect(sent).toHaveLength(1);
+  });
 
-    // With nothing changed, it just goes.
-    await page
-      .getByRole('navigation', { name: 'Admin pages' })
-      .getByRole('link', { name: 'AI check' })
-      .click();
+  test('a page reloaded before its changes are stored asks, and stores them as it goes (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const dialogs = dialogsOf(page);
+    await prompt(page).fill('Nine paper boats.');
+    await page.reload();
+    expect(dialogs).toEqual(['beforeunload']);
+    // The page may have been read again before the draft arrived.
+    await expect(async () => {
+      await page.reload();
+      await expect(
+        page.getByRole('heading', { level: 1, name: DRAFT }),
+      ).toBeVisible({ timeout: 3_000 });
+    }).toPass();
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+  });
+
+  test('changes that can’t be saved yet aren’t stored, and no error is added; they are once put right (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    await page.getByRole('button', { name: 'Add an area' }).click();
+    await page.getByLabel('New area’s title').fill('Area one');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-area="Area one"]')).toHaveCount(2);
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('');
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await page.getByRole('button', { name: 'Rename Area one' }).last().click();
+    await page.getByLabel('Rename Area one').last().fill('Area four');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-area="Area four"]')).toHaveCount(1);
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    expect(sent).toHaveLength(1);
+
+    // Nor does an API that refuses the words as not valid add one.
+    await page.route(`**${CONFIGS}`, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/problem+json',
+        headers: { 'access-control-allow-origin': '*' },
+        json: {
+          type: 'about:blank',
+          title: 'Validation failed',
+          status: 400,
+          code: 'validation_failed',
+          errors: [{ pointer: '/areas', message: 'Made-up refusal.' }],
+        },
+      }),
+    );
+    const refused = page.waitForResponse(`**${CONFIGS}`);
+    await prompt(page).fill('Nine paper boats.');
+    await page.clock.fastForward(10_000);
+    await refused;
+    await expect(draftState(page)).toHaveText('');
+    await expect(page.getByText('Made-up refusal.')).toHaveCount(0);
+  });
+
+  test('a draft that couldn’t be stored is said, and "Try again" stores it (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await page.route(`**${CONFIGS}`, (r) => r.abort());
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    await page.unroute(`**${CONFIGS}`);
+    await saveBar(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(draftState(page)).toHaveText('Draft saved');
+  });
+
+  test('a discarded draft doesn’t come back, and the next change starts from the version in use (REQ-AIC-004, REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const live = await prompt(page).inputValue();
+    const sent = savesOf(page);
+    await page.getByRole('button', { name: 'Remove Area three' }).click();
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    const cleared = page.waitForResponse(`**${CONFIGS}`);
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(saveBar(page)).toHaveCount(0);
+    await cleared;
+    expect(sent).toEqual(['draft: Nine paper boats.', `draft: ${live}`]);
+
+    await page.reload();
     await expect(
       page.getByRole('heading', { level: 1, name: LIVE }),
     ).toBeVisible();
-    await themes.click();
+    await expect(prompt(page)).toHaveValue(live);
+    await expect(saveBar(page)).toHaveCount(0);
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.reload();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+    expect(await areas(page)).toEqual(['Area one', 'Area two', 'Area three']);
+  });
+
+  test('"Check with the draft" and the page’s own save store the same words once (REQ-AIC-077, REQ-AIC-080)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const check = page.getByRole('button', { name: 'Check with the draft' });
+    await prompt(page).fill('Nine paper boats.');
+    await check.click();
+    await page.clock.fastForward(10_000);
+    await expect(scores(page)).toContainText('the version 3 draft');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await prompt(page).fill('Ten paper boats.');
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await check.click();
+    await page.clock.fastForward(10_000);
+    await expect(page.locator('[data-draft-changed]')).toHaveCount(0);
+    expect(sent).toEqual([
+      'draft: Nine paper boats.',
+      'draft: Ten paper boats.',
+    ]);
+  });
+
+  test('a version is saved after the draft on its way, so that draft doesn’t come back (REQ-AIC-004, REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const release = await hold(page, `**${CONFIGS}`);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten paper boats.');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(prompt(page)).toBeDisabled();
+    expect(sent).toEqual(['draft: Nine paper boats.']);
+    release();
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Themes' }),
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
     ).toBeVisible();
-    expect(asked).toHaveLength(2);
+    expect(sent).toEqual(['draft: Nine paper boats.', '3: Ten paper boats.']);
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
   });
 
   test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-081)', async ({

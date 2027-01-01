@@ -11,7 +11,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-001** When an Admin saves the AI check's prompt and areas, they become the next numbered version, in use at once. Earlier versions stay as they were, and Moderators and Admins can read every version. [AIM-10]
 - **REQ-AIC-002** When two Admins save the same version number, the first save stands and the second is refused, with nothing written. [AICB-1]
 - **REQ-AIC-003** While an area stays in the configuration, it is the same area in every version, whatever its title. A configuration names the Sharing Principles version it was written against. [AIM-10]
-- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft that has a rating back until a version is saved after it. [AIM-22]
+- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft back until a version is saved after it. [AICB-20]
 
 ## The test stories
 
@@ -74,5 +74,5 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-082** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
 - **REQ-AIC-083** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
 - **REQ-AIC-084** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
-- **REQ-AIC-077** While an Admin has unsaved changes on the AI check page, following a link to another page asks first, and staying keeps what was typed. [AIM-10]
+- **REQ-AIC-077** While an Admin has unsaved changes to the version in use on the AI check page, the page stores them as a draft a few seconds after typing stops and when the Admin leaves, and shows them again when that Admin returns. [AICB-20]
 - **REQ-AIC-076** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
