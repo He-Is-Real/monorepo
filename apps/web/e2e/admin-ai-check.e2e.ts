@@ -1058,6 +1058,35 @@ test.describe('/admin/ai-check', () => {
     await expect(changed).toHaveCount(0);
   });
 
+  test('while a test story is checked again with a changed draft, the map still says its scores are of the earlier one (REQ-AIC-080)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await finder(page).fill('bridge');
+    await page.getByRole('option', { name: /Bridge of nonsense/ }).click();
+    await prompt(page).fill('Nine paper boats.');
+    const check = page.getByRole('button', { name: 'Check with the draft' });
+    await check.click();
+    const main = map(page).getByRole('link', {
+      name: 'Main rating: 76%, lowest stop',
+    });
+    await expect(main).toBeVisible();
+
+    await prompt(page).fill('Ten paper boats.');
+    const release = await hold(page, '**/v1/admin/ratings/*');
+    await check.click();
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible();
+    await expect(main).toBeVisible();
+    const changed = page.locator('[data-draft-changed]');
+    await expect(changed).toHaveText(
+      'You have changed the draft since this test.',
+    );
+    release();
+    // The new scores are of the words on the page.
+    await expect(check).toBeVisible();
+    await expect(changed).toHaveCount(0);
+  });
+
   test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-085)', async ({
     page,
   }) => {

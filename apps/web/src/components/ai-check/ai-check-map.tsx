@@ -106,7 +106,7 @@ function Scores({
           ? 'The AI is reading the story. The scores show here when it finishes.'
           : scoresLine(story, version)}
       </Text>
-      {!checking && story?.rating?.stale && <DraftChanged className="mt-1" />}
+      {story?.rating?.stale && <DraftChanged className="mt-1" />}
     </>
   );
 }
