@@ -387,6 +387,39 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', 'mailto:info@heisreal.today');
   });
 
+  test('the testimony consent and the privacy notice say AI may check a story before its review, and neither says who reviews it (REQ-CON-006)', async ({
+    page,
+  }) => {
+    const main = page.getByRole('main');
+    for (const path of ['/testimony-consent', '/privacy']) {
+      await page.goto(path);
+      await expect(main).toContainText(
+        'We may use automated tools, including AI, to check a story against our sharing principles and submission criteria before it’s reviewed. The check gives each story numbers that are used in its review.',
+      );
+      await expect(main).not.toContainText('moderators review it');
+    }
+    await page.goto('/testimony-consent');
+    await expect(main).toContainText(
+      'to make a transcript and captions of a recording, or a short summary to help our moderators and readers',
+    );
+    await expect(main).toContainText(
+      'We keep your story in our database for review, and once it’s approved we publish it on heisreal.today.',
+    );
+  });
+
+  test('the privacy notice names the two companies that get a story’s words for the AI check, and what protects the transfer (REQ-CON-063)', async ({
+    page,
+  }) => {
+    await page.goto('/privacy');
+    const main = page.getByRole('main');
+    await expect(main).toContainText(
+      'OpenRouter and TypeSafe AI, both United States companies: the AI check of stories.',
+    );
+    await expect(main).toContainText(
+      'For the AI check, that protection is standard contractual clauses and the UK Addendum to them, in our agreement with OpenRouter.',
+    );
+  });
+
   test('the footer links the site’s pages', async ({ page }) => {
     await page.goto('/about');
     const nav = page.getByRole('navigation', { name: 'Footer' });
