@@ -55,8 +55,9 @@ const scores = (one: unknown, two: unknown, extra: object = {}): Answer => ({
     ...extra,
   },
 });
-/** A 200 whose body starts, then breaks off with `error`. */
-const brokenOff = (error: Error): Answer => ({
+/** An answer, a 200 unless `more` says otherwise, whose body starts, then breaks off with `error`. */
+const brokenOff = (error: Error, more: object = {}): Answer => ({
+  ...more,
   raw: () => {
     let started = false;
     return new ReadableStream({
@@ -467,6 +468,19 @@ describe('the rating job', () => {
       });
       expect(await failed(busy('5'), busy('60'), scores(4, 4))).toBeUndefined();
       expect(waits).toEqual([5_000, 15_000]);
+    });
+
+    it('whose error breaks off still counts by its status: refused at once, or OpenRouter’s own wait kept to', async () => {
+      const gone = new TypeError('terminated');
+      expect(await failed(brokenOff(gone, { status: 401 }))).toBe('refused');
+      expect(calls).toHaveLength(1);
+      waits = [];
+      const busy = brokenOff(gone, {
+        status: 429,
+        headers: { 'retry-after': '13' },
+      });
+      expect(await failed(busy, scores(4, 4))).toBeUndefined();
+      expect(waits).toEqual([13_000]);
     });
 
     it('because the month’s money is spent pauses it after one call (REQ-AIC-018)', async () => {

@@ -100,8 +100,14 @@ export class OpenRouter {
           return {
             status: res.status,
             retryAfter: res.headers.get('retry-after'),
-            // A body that stalls or breaks off throws here, so it is tried again.
-            body: parsed(await res.text()),
+            // A 200 that stalls or breaks off throws here, so it is tried again. An error that does
+            // is known by its status.
+            body: parsed(
+              await res.text().catch((err: unknown) => {
+                if (res.ok) throw err;
+                return '';
+              }),
+            ),
           };
         },
         'POST',
