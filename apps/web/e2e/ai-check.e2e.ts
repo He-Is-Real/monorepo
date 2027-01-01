@@ -669,7 +669,11 @@ test.describe('the AI check', () => {
     await useSession(page, fresh('moderator-ai-check-off'));
     let read = page.waitForResponse('**/v1/admin/ai-check');
     await open(page, 'mod_video');
-    await (await read).finished();
+    // Test stories are sent: only the answer for submitted ones may count here.
+    expect(await (await read).json()).toEqual({
+      ratesSubmittedStories: false,
+      ratesTestStories: true,
+    });
     await expect(card(page).getByText('Main rating: 35%')).toBeVisible();
     await expect(card(page).getByText('See all 3 runs')).toBeVisible();
     await expect(again(page)).toHaveCount(0);

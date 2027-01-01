@@ -678,17 +678,17 @@ test('the stub api-admin’s read of whether the AI check is on fits the contrac
     ).toEqual([]);
     return { status: res.status(), body, etag: res.headers()['etag'] };
   };
-  for (const [session, sent] of [
-    ['moderator-ai-check', true],
-    ['admin-ai-check', true],
-    ['moderator-ai-check-off', false],
-    ['admin', false],
+  for (const [session, submitted, tests] of [
+    ['moderator-ai-check', true, true],
+    ['admin-ai-check', true, true],
+    ['moderator-ai-check-off', false, true],
+    ['admin', false, false],
   ] as const) {
     const { status, body, etag } = await read(session);
     expect(status).toBe(200);
     expect(body, session).toEqual({
-      ratesSubmittedStories: sent,
-      ratesTestStories: sent,
+      ratesSubmittedStories: submitted,
+      ratesTestStories: tests,
     });
     expect((await read(session, { 'if-none-match': etag })).status).toBe(304);
   }
