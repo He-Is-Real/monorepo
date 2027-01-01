@@ -202,7 +202,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   the pale brand fill, bold words and a ✓ (`ChipTick` when `asChild` puts the look on a `Link` or
   a `label`). `add`: the dashed add chip (a plus `Icon` before its words). A chip of several controls (an
   Admin theme's name and its close icon) puts `chipVariants({ padding: 'none' })` on a wrapper.
-- `Tag`: a grey label that only says something (a card's themes, "Coming soon"). Not pressable.
+- `Tag`: a grey label that only says something (a card's themes, a starter topic). Not pressable.
 - `StatusBadge`: a story's status, a dot and a word coloured by meaning (`tone`): `neutral`
   (Draft, Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new
   file), `success` (Published), `warning` (Taken down, Hidden), `danger` (Not accepted). My
