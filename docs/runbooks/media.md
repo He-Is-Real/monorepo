@@ -820,8 +820,9 @@ worker, delete that file, start it, and run step 3 again.
 ## The AI check's ratings
 
 What the AI check does is in `docs/product/behaviour/ai-check.md`. A story sent for review, a stored
-transcript, "Check again" and a test run each publish one message on `rating-jobs`; Pub/Sub pushes it
-to `workflow` (`POST /v1/rating-jobs`), which asks OpenRouter and stores one `storyRating` row.
+transcript and "Check again" each publish one message on `rating-jobs`, and a test run one for each of
+its test stories; Pub/Sub pushes each to `workflow` (`POST /v1/rating-jobs`), which asks OpenRouter and
+stores one `storyRating` row.
 
 - **The switch** is `ai_check` in `infra/terraform/live/<env>/gcp/main.tf`: `off`, `test-stories` (the
   private test stories only) or `all`. To stop every call to the AI, set it to `off` and apply:

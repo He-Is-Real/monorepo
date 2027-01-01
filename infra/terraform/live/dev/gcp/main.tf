@@ -201,8 +201,9 @@ module "gcp" {
     sound_cdn_hostname   = "heisreal-dev-sound.b-cdn.net"
   }
 
-  # The AI check: off until the owner has decided what the AI may be sent.
-  ai_check = "off"
+  # The AI check: the private test stories only. A submitted story waits for `all`: the new consent
+  # and privacy notice live (AIC-3) and the lawyer's list checked (project#303).
+  ai_check = "test-stories"
 
   # The media worker's own identity (Joel, 2026-11-08): certificates from our KMS-backed
   # authority, a new one every 6 hours, each valid 24 hours. The authority's certificate is
