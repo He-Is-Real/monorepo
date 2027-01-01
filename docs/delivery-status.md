@@ -182,11 +182,19 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>The contact form offers a choice of request type</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>AI moderation</b></td><td nowrap>🟡 Being built</td><td>50%</td><td>AI helps staff check stories before they go public</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 1 done</summary><table>
+<tr><td nowrap><b>AI moderation</b></td><td nowrap>🟡 Being built</td><td>30%</td><td>AI helps staff check stories before they go public</td></tr>
+<tr><td colspan="4"><details><summary>7 to do and 3 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>Decide what AI moderation does</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check: the ratingConfig and storyRating tables, and the dev seed from one secret</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check: admin API routes for configuration versions, ratings, check now and story search</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check: the rating job in workflow, calling TypeSafe's Jev</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check for Moderators: the list column and the review page card</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check for Admins: the configuration page with the tube map, and the Moderator read-only view</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check: consent wording, privacy notice, PRIN-06 exception and register rows</td><td nowrap>⚪ To do</td></tr>
+<tr><td>AI check: the test set and the first configuration, one comparison (plan)</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Decide what AI moderation does</td><td nowrap>✅ Done</td></tr>
 <tr><td>Sharing Principles: a versioned text Admins edit on the consent page</td><td nowrap>✅ Done</td></tr>
+<tr><td>dev-seed: a private dataset for dev, applied from a bucket, with the Action's choice and an upload command</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Phone sign-in</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Sign in on a phone by scanning a QR code on the computer</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>

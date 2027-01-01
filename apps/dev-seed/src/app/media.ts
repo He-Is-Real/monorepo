@@ -54,7 +54,7 @@ export interface ImageSpec {
   pixelArt?: readonly string[];
 }
 
-/** At most 20 seconds per clip. */
+/** At most 20 seconds per clip of this list (the private set's clips have no such limit). */
 export const MAX_CLIP_SECONDS = 20;
 
 export const CLIPS = {
@@ -224,17 +224,18 @@ export type ImageId = keyof typeof IMAGES;
  * Where a developer uploads an image once (upload.ts), found again by name. No story shows it from
  * here: each reset copies it to {@link storyPicturePath}.
  */
-export const imagePath = (id: ImageId) => `dev-seed/${id}.webp`;
+export const imagePath = (id: string) => `dev-seed/${id}.webp`;
 
 /**
  * Where a story's picture is: a path like a real upload's, which the picture check at approval and
  * the database ask for (`stories/<story id>/<32 hex>.webp`). The same on every reset.
  */
-export const storyPicturePath = (storyId: string, id: ImageId) =>
+export const storyPicturePath = (storyId: string, id: string) =>
   `stories/${storyId}/${createHash('sha256').update(id).digest('hex').slice(0, 32)}.webp`;
 
 /** What `upload.ts` recorded for a clip: Bunny's video id and its encode results. */
 export interface UploadedClip {
+  kind: ClipSpec['kind'];
   /** Bunny's video id (GUID), stored as the story's media[*].bunnyVideoId. */
   videoId: string;
   /** `<videoId>/<thumbnail file>` on the Stream CDN. Audio: the site's default audio thumbnail. */
@@ -261,12 +262,15 @@ export interface Speech {
   captions: { language: string; vtt: string };
 }
 
-/** bunny-media.json: written by upload.ts, committed, read by the seed. Never holds a key. */
+/**
+ * bunny-media.json, by clip and image id: written by upload.ts and committed for the repository's
+ * set, written by upload-private.ts for the private one. Read by the seed. Never holds a key.
+ */
 export interface BunnyMedia {
   /** The dev Stream library the clips were uploaded to. */
   libraryId?: string;
-  clips: Partial<Record<ClipId, UploadedClip>>;
-  images: Partial<Record<ImageId, UploadedImage>>;
+  clips: Partial<Record<string, UploadedClip>>;
+  images: Partial<Record<string, UploadedImage>>;
 }
 
 /**

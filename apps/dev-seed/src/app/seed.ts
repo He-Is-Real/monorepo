@@ -211,13 +211,27 @@ export interface SeedSummary {
   fixturePeople: number;
 }
 
-/** Runs a query and throws the root cause of the first failed statement. */
+/**
+ * A database error's message without the values it quotes, from the first quotation mark to the last:
+ * `Found '<a story's title>' for field …` holds the private set's words, and this is logged. An
+ * apostrophe inside a word (`Couldn't`) starts no quotation.
+ */
+const withoutValues = (message: string) =>
+  message.replace(/(?<!\w)['"].*['"]/s, '…');
+
+/** Runs a query and throws the root cause of the first failed statement, without its values. */
 async function runQuery(
   db: SurrealQueryable,
   sql: string,
   vars?: Record<string, unknown>,
 ): Promise<unknown[]> {
-  const responses = await db.query(sql, vars).json().responses();
+  const responses = await db
+    .query(sql, vars)
+    .json()
+    .responses()
+    .catch((err: unknown) => {
+      throw new Error(withoutValues(String((err as Error)?.message ?? err)));
+    });
   const errors = responses.flatMap((r) =>
     r.success ? [] : [String(r.error?.message ?? r.error)],
   );
@@ -226,7 +240,7 @@ async function runQuery(
     const cause = errors.find(
       (e) => !e.includes('not executed due to a failed transaction'),
     );
-    throw new Error(cause ?? errors[0]);
+    throw new Error(withoutValues(cause ?? errors[0]));
   }
   return responses.map((r) => (r.success ? r.result : undefined));
 }

@@ -14,6 +14,7 @@ import { buildVars, fakeUploads, stepsFor } from '../src/app/plan';
 import { reset, RESET_SQL } from '../src/app/seed';
 import type { StaffAccount } from '../src/app/staff';
 import { devDatabase } from '../testing';
+import { nonsense, nonsenseMedia } from '../testing/nonsense';
 
 /**
  * The dev-seed reset against SurrealDB 3.2.4 with the real schema, as the dev-only `dev_seed`
@@ -430,6 +431,41 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
         { id: CAPTIONS_STORY },
       ),
     ).toEqual([{ status: 'pending', language: 'en' }]);
+  });
+
+  it('swaps in a set of the private set’s shape, with clips of minutes, and back (REQ-DEVS-007)', async () => {
+    const slugs = async () =>
+      rows<string>(await t.migrator(), 'SELECT VALUE slug FROM story');
+    await reset(seeder, buildVars(nonsense(), nonsenseMedia()));
+    expect((await slugs()).sort()).toEqual(
+      nonsense()
+        .stories.map((s) => s.slug)
+        .sort(),
+    );
+    await reset(seeder, vars());
+    expect((await slugs()).sort()).toEqual(
+      DATASET.stories.map((s) => s.slug).sort(),
+    );
+  });
+
+  it('fails on words the database refuses without repeating them', async () => {
+    const withTitle = (title: string, slug?: string) => {
+      const seed = vars();
+      const [first] = seed.stories;
+      Object.assign(first.draft, { title, ...(slug && { slug }) });
+      return reset(seeder, seed).then(
+        () => 'no error',
+        (err: Error) => err.message,
+      );
+    };
+    const long = await withTitle(`Zxq plover's "nine" ${'blim '.repeat(40)}`);
+    expect(long).toContain('title');
+    expect(long).not.toMatch(/zxq|plover|nine|blim/i);
+    const [, second] = vars().stories;
+    const slug = String(second.draft['slug']);
+    const repeated = await withTitle('Zxq plover nine', slug);
+    expect(repeated).not.toBe('no error');
+    expect(repeated).not.toContain(slug);
   });
 
   it('remakes dev’s newcomer test accounts, new and agreed to nothing, so housekeeping never erases them (plan 4e, RQ-58)', async () => {
