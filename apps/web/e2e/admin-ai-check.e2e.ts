@@ -464,6 +464,36 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
+  test('once a version is saved nothing counts as unsaved, while the page still reads it (REQ-AIC-001, REQ-AIC-081)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const asked: string[] = [];
+    page.on('dialog', (d) => {
+      asked.push(d.type());
+      return d.dismiss();
+    });
+    await prompt(page).fill('Nine paper boats.');
+    const release = await hold(page, '**/v1/admin/rating-configs/current');
+    const reading = page.waitForRequest('**/v1/admin/rating-configs/current');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await reading;
+    await expect(saveBar(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    await expect(prompt(page)).toBeDisabled();
+    // Nor does leaving ask.
+    await page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'Themes' })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    expect(asked).toEqual([]);
+    release();
+  });
+
   test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-077)', async ({
     page,
   }) => {

@@ -16,14 +16,14 @@ Next id: REQ-CON-064
 - **REQ-CON-005** The terms of use (section 5) say we may permanently block the email and IP addresses of someone who breaks them. [LT-1]
 - **REQ-CON-059** The terms of use end with "Questions:" and an email link to info@heisreal.today. [J-2026-12-28d]
 - **REQ-CON-060** The privacy notice ends with "Questions" and an email link to info@heisreal.today. [ASF4]
-- **REQ-CON-006** The testimony consent says we may use automated tools, including AI, for transcripts, captions and summaries, and to check a story against our sharing principles and submission criteria before our team reviews it, giving numbers to staff. The privacy notice names the check too; neither promises a person decides. (planned) [AIM-2]
+- **REQ-CON-006** The testimony consent says we may use automated tools, including AI, for transcripts, captions and summaries, and to check a story against our sharing principles and submission criteria before it's reviewed, giving it numbers used in its review. The privacy notice names the check too; neither promises a person decides. [AIC-3]
 - **REQ-CON-007** The privacy notice lists the address a story was sent from (30 days) and the block list under what we collect, how long we keep them and our legitimate interest, and AI tools under where it's stored. [LT-1]
 - **REQ-CON-008** The privacy notice lists the email each story is sent with under what we collect, our legitimate interest and how long we keep it (as long as the story). [EM-1]
 - **REQ-CON-009** The privacy notice's block list line under what we collect includes "and a short note on why". [BN-6]
 - **REQ-CON-010** The privacy notice is written to the people who use the site and doesn't cover staff, so staff members' emails on their actions aren't in it. [EM-1]
 - **REQ-CON-057** The privacy notice says: "If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file." [BR12]
 - **REQ-CON-058** The privacy notice says we record when a person submitted stories and uploaded files, and each file's kind, for 7 days even if the story is deleted; and that an AI tool on a computer we look after in the UK makes transcripts and captions. [TC20]
-- **REQ-CON-063** The privacy notice names TypeSafe AI in the United States as the company that gets a story's words for the AI check, and says the transfer is under standard contractual clauses and the UK Addendum. (planned) [AIM-1]
+- **REQ-CON-063** The privacy notice names OpenRouter and TypeSafe AI, both United States companies, as the companies that get a story's words for the AI check, and says the transfer is under standard contractual clauses and the UK Addendum. [AIC-1]
 
 ## The sharing principles
 

@@ -44,6 +44,7 @@ const SECTIONS = {
 const NOT_INCLUDED = [
   'Your video and audio files exactly as you uploaded them. Bunny keeps the original file of each video until the video is deleted, but it isn’t part of this download: use each item’s "mp4Url", under "stories", to download the MP4 file Bunny made from it. Our servers never carry your media. Ask us for help if an item has no MP4 link.',
   'Who moderated your stories. You get every decision and the feedback to you, not the moderator’s name or id.',
+  'The numbers our automated AI check gives your stories. They are working notes used in reviewing a story, and we don’t show them to you on the site or in this file.',
   'Your sign-in sessions and devices, which Clerk keeps. You can see and end them under Manage account.',
   'Anyone else’s data, including the words of the stories you hearted.',
 ] as const;
@@ -112,7 +113,7 @@ export function toExport(
       generatedAt: generatedAt.toISOString(),
       linksExpireAt: urls.linksExpireAt(),
       summary:
-        'Everything He Is Real Today holds about you, as you asked for it. Each part is explained in "sections" below, and "notIncluded" says what this file leaves out and why. Times are in UTC.',
+        'Your data from He Is Real Today, as you asked for it. Each part is explained in "sections" below, and "notIncluded" says what this file leaves out and why. Times are in UTC.',
       sections: SECTIONS,
       notIncluded: NOT_INCLUDED,
     },

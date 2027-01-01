@@ -279,6 +279,7 @@ function Page({
   );
   const isDraft = version === nextVersion;
   const changes = changesBetween(before, form);
+  const unsaved = changed && status.kind !== 'saved';
   const busy = isWaiting(status);
   const { tests, tested, stories, ofDraft } = useShownTests(
     client,
@@ -293,7 +294,7 @@ function Page({
     onTitle(saved || isAdmin ? { version, draft: isDraft } : null);
   }, [onTitle, version, isDraft, saved, isAdmin]);
 
-  useLeaveWarning(changed ? notSavedYet(changes.length) : null);
+  useLeaveWarning(unsaved ? notSavedYet(changes.length) : null);
 
   const change = (patch: Partial<Form>) => {
     const next = { ...form, ...patch };
@@ -367,6 +368,7 @@ function Page({
       );
       return;
     }
+    setStatus({ kind: 'saved' });
     await onSaved(made.version);
   };
 
@@ -442,7 +444,7 @@ function Page({
             <SaveStep
               status={status}
               setStatus={setStatus}
-              changes={changed ? changes : []}
+              changes={unsaved ? changes : []}
               version={nextVersion}
               onSave={() => void save()}
               onUndo={() => {

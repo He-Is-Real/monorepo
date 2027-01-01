@@ -48,7 +48,8 @@ export function NavLinks({ className = '' }: { className?: string }) {
   const pathname = usePathname() ?? '/';
   // Staff see one "Admin" link after the public links, in the same row and style, once their
   // role is known (Joel, 2026-11-14; one link in the bar, Joel 2026-11-20). In the two-row header
-  // its room is kept free for everyone, so nothing moves when it arrives (REQ-LOOK-053).
+  // it is centred with them, so for staff they move over by half its room as it arrives
+  // (REQ-LOOK-053).
   const { links: staff, known } = useStaffNavLinks();
   return (
     <nav
@@ -57,9 +58,9 @@ export function NavLinks({ className = '' }: { className?: string }) {
       data-role-known={known ? '' : undefined}
     >
       <ul
-        // In their own row the public links are the grid's middle column (site-header.tsx). Beside
-        // the logo, the links line up at its end; they wrap rather than run over it.
-        className="relative col-start-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-0 @min-[47rem]:gap-x-9 xl:@min-[78rem]:justify-end xl:@min-[78rem]:gap-x-7"
+        // In their own row the links are centred. Beside the logo, they line up at the row's end;
+        // they wrap rather than run over it.
+        className="flex flex-wrap items-center justify-center gap-x-6 gap-y-0 @min-[47rem]:gap-x-9 xl:@min-[78rem]:justify-end xl:@min-[78rem]:gap-x-7"
       >
         {NAV_LINKS.map((l) => (
           <li key={l.href}>
@@ -73,12 +74,7 @@ export function NavLinks({ className = '' }: { className?: string }) {
           </li>
         ))}
         {staff.map((l) => (
-          // In the two-row header "Admin" sits in the grid's last column, on the public links' last
-          // line; beside the logo it is one more link in the row.
-          <li
-            key={l.href}
-            className="absolute bottom-0 left-full ml-6 whitespace-nowrap @min-[47rem]:ml-9 xl:@min-[78rem]:static xl:@min-[78rem]:ml-0"
-          >
+          <li key={l.href}>
             <SiteLink
               href={l.href}
               data-staff-link=""
@@ -290,7 +286,7 @@ const reachable = (menu: Element, items: string) =>
   );
 
 /**
- * Phones (below 640 px): one menu button and one menu, in a panel under the header: the site's
+ * Phones (below 640 px, or wider with enlarged text: site-header.tsx): one menu button and one menu, in a panel under the header: the site's
  * links, and a signed-in person's account (PH1). In the
  * server's HTML (and so for visitors without JavaScript) it's a disclosure the browser opens
  * by itself; once React runs, the button below takes over, with its focus handling and Escape.
@@ -422,7 +418,11 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
 
   if (!upgraded)
     return (
-      <details ref={details} data-mobile-nav="" className="sm:hidden">
+      <details
+        ref={details}
+        data-mobile-nav=""
+        className="sm:@min-[calc(34.5rem+60px)]:hidden"
+      >
         <summary
           className={`${buttonLook(oneButton, false)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
         >
@@ -442,7 +442,7 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
     <div
       ref={wrapper}
       data-mobile-nav=""
-      className="sm:hidden"
+      className="sm:@min-[calc(34.5rem+60px)]:hidden"
       onKeyDown={keepFocusInside}
     >
       <button

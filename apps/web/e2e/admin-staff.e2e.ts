@@ -14,7 +14,7 @@ import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/staff: an Admin sees the staff list, adds an
 // @heisreal.today email as a Moderator, makes them an Admin and removes them; the last Admin can't
-// be removed. Moderators see only Moderation and AI check; every other staff page is for Admins. The page fits
+// be removed. A Moderator reads the same list and can change nothing. The page fits
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin
 // (stub-api-user.mjs) keeps each test's list apart by its session.
 
@@ -25,11 +25,20 @@ async function useSession(page: Page, session: string) {
   );
 }
 const admin = () => `admin-${randomUUID().slice(0, 8)}`;
+const moderator = () => `moderator-${randomUUID().slice(0, 8)}`;
 const member = (page: Page, email: string) =>
   page.locator(`[data-staff-member="${email}"]`);
 
 test('/admin/staff fits with 44 px targets', async ({ page }) => {
   await useSession(page, admin());
+  await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
+  await expect(member(page, 'joel@heisreal.today')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
+});
+
+test('a Moderator’s /admin/staff fits with 44 px targets', async ({ page }) => {
+  await useSession(page, moderator());
   await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
   await expect(member(page, 'joel@heisreal.today')).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -45,7 +54,7 @@ test.describe('/admin/staff', () => {
     );
   });
 
-  test('an admin adds someone as a Moderator, makes them an Admin, then removes them (REQ-ADM-030, REQ-ACC-020, REQ-ACC-021, REQ-ACC-022, REQ-ACC-057, REQ-ACC-065)', async ({
+  test('an admin adds someone as a Moderator, makes them an Admin, then removes them (REQ-ADM-030, REQ-ACC-020, REQ-ACC-021, REQ-ACC-022, REQ-ACC-057, REQ-ACC-065, REQ-ACC-066)', async ({
     page,
   }) => {
     await useSession(page, admin());
@@ -62,6 +71,13 @@ test.describe('/admin/staff', () => {
     await expect(member(page, 'joel@heisreal.today')).toContainText(
       'Baseline admin. Added by the deploy',
     );
+
+    await expect(page.getByRole('main')).toContainText(
+      'They create an account with that address first, then you add them here.',
+    );
+    await expect(
+      page.getByText('Only an Admin can change the staff list.'),
+    ).toHaveCount(0);
 
     // Only @heisreal.today: refused on the page, nothing added.
     await page.getByLabel('Email').fill('ann@example.com');
@@ -246,16 +262,46 @@ test.describe('/admin/staff', () => {
     expect(await shownReference(error)).toBe(sent);
   });
 
-  test('a Moderator sees only Moderation and AI check; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({
+  test('a Moderator reads the staff list and can change nothing (REQ-ACC-020, REQ-ACC-057, REQ-ACC-065, REQ-ACC-072)', async ({
     page,
   }) => {
-    await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);
+    await useSession(page, moderator());
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin`);
+    await page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'Staff' })
+      .click();
+    await expect(member(page, 'joel@heisreal.today')).toContainText(
+      'Baseline admin. Added by the deploy on 11 November 2026.',
+    );
+    await expect(
+      member(page, 'joel@heisreal.today').getByText('Admin', { exact: true }),
+    ).toBeVisible();
+    const mia = member(page, 'mia@heisreal.today');
+    await expect(mia).toContainText(
+      'Added by joel@heisreal.today on 11 November 2026.',
+    );
+    await expect(mia.getByText('Moderator', { exact: true })).toBeVisible();
+
+    const main = page.getByRole('main');
+    await expect(
+      main.getByText('Only an Admin can change the staff list.'),
+    ).toBeVisible();
+    await expect(main).not.toContainText('create an account');
+    for (const control of ['button', 'combobox', 'textbox', 'form'] as const)
+      await expect(main.getByRole(control), control).toHaveCount(0);
+  });
+
+  test('a Moderator is refused themes, limits, legal texts, Get ready texts and the block list (REQ-MOD-018)', async ({
+    page,
+  }) => {
+    await useSession(page, moderator());
     for (const path of [
       '/admin/themes',
       '/admin/limits',
       '/admin/consent',
       '/admin/get-ready',
-      '/admin/staff',
+      '/admin/block-list',
     ]) {
       await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
       await expect(page.locator('[data-admin-refused]'), path).toHaveText(
@@ -263,7 +309,10 @@ test.describe('/admin/staff', () => {
       );
     }
     const nav = page.getByRole('navigation', { name: 'Admin pages' });
-    await expect(nav.getByRole('link')).toHaveText(['Moderation', 'AI check']);
-    await expect(member(page, 'joel@heisreal.today')).toHaveCount(0);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Moderation',
+      'AI check',
+      'Staff',
+    ]);
   });
 });

@@ -69,5 +69,5 @@ Next id: REQ-PRO-051
   Why: this is the named exception to the one-hour rule for links to files that aren't public (REQ-ACS-018).
 - **REQ-PRO-033** Each story's video or audio has a link to download it as an MP4 file, a copy the video host makes when it encodes the video, not the original upload the video host keeps. [J-2026-11-06-PRO]
 - **REQ-PRO-034** A video encoded before MP4 copies were turned on has no MP4 copy, and the file says so. [J-2026-11-06-PRO]
-- **REQ-PRO-035** The file says what it leaves out: who moderated, the sign-in service's sessions and devices, and anyone else's data. [RQ-53]
+- **REQ-PRO-035** The file says what it leaves out: who moderated, the AI check's numbers, the sign-in service's sessions and devices, and anyone else's data. [AIC-4]
 - **REQ-PRO-036** When the sign-in service, or the video host asked which MP4 copies the person's videos have, can't answer, there is no file rather than a partial one. [RQ-54]

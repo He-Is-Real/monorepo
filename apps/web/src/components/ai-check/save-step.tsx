@@ -9,7 +9,8 @@ export const LOAD_FAILED = 'The AI check’s configuration couldn’t be loaded.
 
 /** Where saving stands. */
 export type Status =
-  | { kind: 'idle' | 'confirm' | 'busy' }
+  /** `saved`: stored, and the version it made is being read. */
+  | { kind: 'idle' | 'confirm' | 'busy' | 'saved' }
   | { kind: 'error'; message: ReactNode }
   /**
    * Another version was saved meanwhile. `failed`: reloading didn't work either. `reloading`: the newer
@@ -17,9 +18,11 @@ export type Status =
    */
   | { kind: 'stale'; failed?: ReactNode; reloading?: boolean };
 
-/** Whether the form waits for an answer: the save's, or the newer version's after a 409. */
+/** Whether the form waits for an answer: the save's, or the newer version's after one or a 409. */
 export const isWaiting = (status: Status): boolean =>
-  status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
+  status.kind === 'busy' ||
+  status.kind === 'saved' ||
+  (status.kind === 'stale' && !!status.reloading);
 
 /** What just happened: a save, and the version it made, or a reload. */
 export type Happened =

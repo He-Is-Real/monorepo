@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess } from '@/components/admin/admin-access';
+import { AdminAccess, useRole } from '@/components/admin/admin-access';
 import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
@@ -59,14 +59,14 @@ type Loaded =
 type Note = { kind: 'done' | 'error'; text: ReactNode } | null;
 
 /**
- * The Staff page, Admins only (api-admin checks it
- * too): the staff list, adding an @heisreal.today email as a Moderator or an Admin, changing a
+ * The Staff page: the staff list, which Moderators read and only Admins change (api-admin checks
+ * both too). For an Admin, adding an @heisreal.today email as a Moderator or an Admin, changing a
  * role and removing someone. api-admin writes each change to Clerk, where roles live, then to the
  * list.
  */
 export function AdminStaff({ apiAdminUrl }: { apiAdminUrl?: string }) {
   return (
-    <AdminAccess apiAdminUrl={apiAdminUrl}>
+    <AdminAccess apiAdminUrl={apiAdminUrl} min="Moderator">
       {(client) => <Staff client={client} />}
     </AdminAccess>
   );
@@ -77,6 +77,7 @@ const LIST_FAILED = 'The staff list couldn’t be loaded.';
 
 function Staff({ client }: { client: ApiUser }) {
   const id = useId();
+  const canChange = useRole() === 'Admin';
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
@@ -187,50 +188,54 @@ function Staff({ client }: { client: ApiUser }) {
     <section className="space-y-8">
       {outcome}
 
-      <Card asChild className="space-y-4 p-4 sm:p-6">
-        <form
-          onSubmit={add}
-          noValidate
+      {canChange ? (
+        <Card asChild className="space-y-4 p-4 sm:p-6">
+          <form
+            onSubmit={add}
+            noValidate
 
-          aria-labelledby={`${id}-add`}
-        >
-          <Heading level={2} size="sub" id={`${id}-add`}>
-            Add someone
-          </Heading>
-          <Field id={`${id}-email`} hint error={emailError}>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
-                <FieldLabel>Email</FieldLabel>
-                <Input
-                  size="standard"
-                  type="email"
-                  autoComplete="off"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+            aria-labelledby={`${id}-add`}
+          >
+            <Heading level={2} size="sub" id={`${id}-add`}>
+              Add someone
+            </Heading>
+            <Field id={`${id}-email`} hint error={emailError}>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                  <FieldLabel>Email</FieldLabel>
+                  <Input
+                    size="standard"
+                    type="email"
+                    autoComplete="off"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor={`${id}-role`}>Role</FieldLabel>
+                  <Select
+                    id={`${id}-role`}
+                    wrapperClassName="w-full sm:w-44"
+                    value={role}
+                    options={ROLE_OPTIONS}
+                    onValueChange={(v) => setRole(v as StaffRole)}
+                  />
+                </div>
+                <Button type="submit" wrap disabled={busy}>
+                  Add
+                </Button>
               </div>
-              <div>
-                <FieldLabel htmlFor={`${id}-role`}>Role</FieldLabel>
-                <Select
-                  id={`${id}-role`}
-                  wrapperClassName="w-full sm:w-44"
-                  value={role}
-                  options={ROLE_OPTIONS}
-                  onValueChange={(v) => setRole(v as StaffRole)}
-                />
-              </div>
-              <Button type="submit" wrap disabled={busy}>
-                Add
-              </Button>
-            </div>
-            <FieldHint>
-              Only @heisreal.today addresses. They create an account with that
-              address first, then you add them here.
-            </FieldHint>
-            <FieldError />
-          </Field>
-        </form>
-      </Card>
+              <FieldHint>
+                Only @heisreal.today addresses. They create an account with that
+                address first, then you add them here.
+              </FieldHint>
+              <FieldError />
+            </Field>
+          </form>
+        </Card>
+      ) : (
+        <Text>Only an Admin can change the staff list.</Text>
+      )}
 
       <section aria-labelledby={`${id}-list`} className="space-y-3">
         <Heading level={2} id={`${id}-list`}>
@@ -259,43 +264,47 @@ function Staff({ client }: { client: ApiUser }) {
                       : 'by the deploy'} on {day(m.addedAt)}.
                   </Text>
                 </div>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <label className="sr-only" htmlFor={`${id}-${m.email}`}>
-                    Role for {m.email}
-                  </label>
-                  <Select
-                    id={`${id}-${m.email}`}
-                    wrapperClassName="w-full sm:w-40"
-                    value={m.role}
-                    options={ROLE_OPTIONS}
-                    disabled={busy}
-                    onValueChange={(v) => {
-                      const next = v as StaffRole;
-                      void change(
-                        () =>
-                          client.command(path(m.email), {
-                            method: 'PUT',
-                            body: { role: next },
-                          }),
-                        `${m.email} is now ${next === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
-                        'The role couldn’t be changed.',
-                      );
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    wrap
-                    disabled={busy}
-                    aria-label={`Remove ${m.email}`}
-                    onClick={(e) => {
-                      removeButton.current = e.currentTarget;
-                      setRemoving(m.email);
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </div>
+                {canChange ? (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <label className="sr-only" htmlFor={`${id}-${m.email}`}>
+                      Role for {m.email}
+                    </label>
+                    <Select
+                      id={`${id}-${m.email}`}
+                      wrapperClassName="w-full sm:w-40"
+                      value={m.role}
+                      options={ROLE_OPTIONS}
+                      disabled={busy}
+                      onValueChange={(v) => {
+                        const next = v as StaffRole;
+                        void change(
+                          () =>
+                            client.command(path(m.email), {
+                              method: 'PUT',
+                              body: { role: next },
+                            }),
+                          `${m.email} is now ${next === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
+                          'The role couldn’t be changed.',
+                        );
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      wrap
+                      disabled={busy}
+                      aria-label={`Remove ${m.email}`}
+                      onClick={(e) => {
+                        removeButton.current = e.currentTarget;
+                        setRemoving(m.email);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ) : (
+                  <Text>{m.role}</Text>
+                )}
               </li>
             ))}
           </ul>

@@ -565,6 +565,16 @@ test('the stub api-admin’s staff list fits the contract', async ({
   expect(
     (await call('DELETE', '/v1/admin/staff/joel%40heisreal.today')).body.code,
   ).toBe('last_admin');
+  const moderator = {
+    authorization: `Bearer ${fixtureToken(`moderator-contract${Date.now()}`)}`,
+  };
+  expect(
+    (await call('GET', '/v1/admin/staff', { headers: moderator })).status,
+  ).toBe(200);
+  expect(
+    (await call('PUT', ann, { data: { role: 'Admin' }, headers: moderator }))
+      .status,
+  ).toBe(403);
   expect(
     (
       await call('GET', '/v1/admin/staff', {
