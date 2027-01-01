@@ -16,10 +16,10 @@ export function errorKind(err: unknown): ErrorKind {
   const { code } = err as { code?: unknown };
   const word =
     typeof code === 'string' || typeof code === 'number' ? String(code) : '';
-  return {
-    type: WORD.test(err.name) ? err.name : 'Error',
-    ...(WORD.test(word) ? { code: word } : {}),
-  };
+  const kind: ErrorKind = { type: WORD.test(err.name) ? err.name : 'Error' };
+  // The thrown error's own code (a database's, Node's), for the log: not one of our APIs' codes.
+  if (WORD.test(word)) kind.code = word;
+  return kind;
 }
 
 /** {@link errorKind} as text: `DatabaseQueryError`, or `SomeError (its_code)`. */
