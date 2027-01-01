@@ -112,7 +112,7 @@ function Scores({
 }
 
 /**
- * The top of the AI check's page: the tube map (REQ-AIC-040), the box that finds a story for it, and the
+ * The top of the AI check's page: the tube map (REQ-AIC-078), the box that finds a story for it, and the
  * button that checks that story (AIM-21, AIM-22).
  */
 export function AiCheckMap({

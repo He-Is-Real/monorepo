@@ -502,7 +502,7 @@ describe('the AI check (api-admin)', () => {
         })
       ).rows;
 
-    it('shows the newest since the story was last sent, never a draft’s, and lists every run (REQ-AIC-022, REQ-AIC-025)', async () => {
+    it('shows the newest since the story was last sent, never a draft’s, and lists every run (REQ-AIC-032, REQ-AIC-035)', async () => {
       const { id } = await save(1);
       const trial = await save(null, config({ systemPrompt: 'Draft' }));
       await rate(ratingId(Date.now(), 1), 'story:ann_s', id, { main: 30 });
@@ -535,7 +535,7 @@ describe('the AI check (api-admin)', () => {
       ]);
     });
 
-    it('says why there is none: queued, lost, off, failed or paused until next month (REQ-AIC-023)', async () => {
+    it('says why there is none: queued, lost, off, failed or paused until next month (REQ-AIC-033)', async () => {
       const { id } = await save(1);
       const later = (ms: number) => new Date(Date.now() + ms);
       expect((await stateOf('ann_s')).state).toBe('queued');
@@ -565,7 +565,7 @@ describe('the AI check (api-admin)', () => {
       ).toBe('failed');
     });
 
-    it('a video waits for its transcript, then is queued from when it was made; without one it can’t be checked (REQ-AIC-023, REQ-AIC-027)', async () => {
+    it('a video waits for its transcript, then is queued from when it was made; without one it can’t be checked (REQ-AIC-033, REQ-AIC-037)', async () => {
       await save(1);
       await draft(ann, 'ann_v', { primaryFormat: 'video', body: undefined });
       await run(
@@ -605,7 +605,7 @@ describe('the AI check (api-admin)', () => {
       expect(await reentered()).toBe(1);
     });
 
-    it('sorts the waiting stories lowest rating first, unrated last, across pages (REQ-AIC-024)', async () => {
+    it('sorts the waiting stories lowest rating first, unrated last, across pages (REQ-AIC-034)', async () => {
       const { id } = await save(1);
       for (const s of ['ann_1', 'ann_2', 'ann_3', 'ann_4']) {
         await draft(ann, s);
@@ -651,7 +651,7 @@ describe('the AI check (api-admin)', () => {
       ]);
     });
 
-    it('a story that isn’t waiting and has no rating shows nothing, and none is asked for (REQ-AIC-023, REQ-AIC-027)', async () => {
+    it('a story that isn’t waiting and has no rating shows nothing, and none is asked for (REQ-AIC-033, REQ-AIC-037)', async () => {
       await draft(ann, 'ann_r');
       await submit(ann, 'ann_r');
       await step(adminDb, 'ann_r', 'rejected');
