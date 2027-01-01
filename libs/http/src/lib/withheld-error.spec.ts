@@ -37,4 +37,21 @@ describe('withheldError', () => {
       expect(withheldError(err).stack).not.toMatch(/wibble/i);
     },
   );
+  it('names the query and the statement that failed, and nothing else the error carries', () => {
+    const failed = Object.assign(new Error('refused the value Wibble'), {
+      name: 'DatabaseQueryError',
+      statement: 2,
+      query: 'UPDATE ratingTestStory',
+    });
+    expect(withheldError(failed).stack?.split('\n')[0]).toBe(
+      'DatabaseQueryError: message withheld (UPDATE ratingTestStory, statement 2)',
+    );
+    const odd = Object.assign(new Error('x'), {
+      statement: 'Wibble',
+      query: 'SELECT a sentence about Wibble',
+    });
+    expect(withheldError(odd).stack?.split('\n')[0]).toBe(
+      'Error: message withheld',
+    );
+  });
 });

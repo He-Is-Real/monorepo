@@ -36,10 +36,28 @@ export function withheldError(err: unknown): Error {
   const safe = new Error('message withheld');
   safe.name = errorKind(err).type;
   safe.stack = [
-    `${errorKindText(err)}: message withheld`,
+    `${errorKindText(err)}: message withheld${queryOf(err)}`,
     ...framesOf(err),
   ].join('\n');
   return safe;
+}
+
+/** A query's name as libs/database makes it: a function, or a statement and its table. */
+const QUERY = /^(fn::[\w:]{1,64}|[A-Z]{1,8}( \w{1,64})?|query)$/;
+
+/**
+ * Which of our queries failed and at which statement, when the error says (a `DatabaseQueryError`).
+ * Both come from our own SurrealQL, never from a value sent.
+ */
+function queryOf(err: unknown): string {
+  const { query, statement } = err as { query?: unknown; statement?: unknown };
+  const parts = [
+    ...(typeof query === 'string' && QUERY.test(query) ? [query] : []),
+    ...(Number.isInteger(statement) && (statement as number) >= 0
+      ? [`statement ${statement as number}`]
+      : []),
+  ];
+  return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
 /**
