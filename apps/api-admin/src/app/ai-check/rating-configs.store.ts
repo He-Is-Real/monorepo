@@ -57,8 +57,8 @@ export type SaveRefusal =
   'changed' | 'unknown_principles' | { unknownKey: number };
 
 /**
- * The AI check's configurations: saved versions, numbered from 1, and the drafts Admins have tested,
- * which have no number. A row never changes, whoever asks (the database refuses it).
+ * The AI check's configurations: saved versions, numbered from 1, and Admins' drafts, which have no
+ * number. A row never changes, whoever asks (the database refuses it).
  */
 @Injectable()
 export class RatingConfigsStore {
@@ -111,28 +111,17 @@ export class RatingConfigsStore {
     return rows[0];
   }
 
-  /** `user`'s newest draft made after `since` that has a rating or a failed one. */
-  async testedDraft(
+  /** `user`'s newest draft, tested or not; with `since`, only one made after it. */
+  async newestDraft(
     user: RecordId,
-    since: string,
+    since?: string,
   ): Promise<ConfigRow | undefined> {
     const [rows] = (await runQuery(
       this.db,
       `SELECT ${FULL} FROM ratingConfig WHERE version = NONE AND savedBy = $user
-         AND at > <datetime> $since
-         AND id INSIDE (SELECT VALUE config FROM storyRating WHERE config.version = NONE)
+         ${since === undefined ? '' : 'AND at > <datetime> $since'}
          ORDER BY at DESC LIMIT 1;`,
       { user, since },
-    )) as [ConfigRow[]];
-    return rows[0];
-  }
-
-  private async newestDraft(user: RecordId): Promise<ConfigRow | undefined> {
-    const [rows] = (await runQuery(
-      this.db,
-      `SELECT ${FULL} FROM ratingConfig WHERE version = NONE AND savedBy = $user
-         ORDER BY at DESC LIMIT 1;`,
-      { user },
     )) as [ConfigRow[]];
     return rows[0];
   }

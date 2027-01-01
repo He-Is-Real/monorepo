@@ -111,6 +111,8 @@
 //   block list holds it. Everyone else's are null. A moderator's status entries name the staff
 //   member (`staffEmail`): the session's own on its decisions.
 //
+// - api-admin's AI check page (`/v1/admin/rating…`): stub-ai-admin.mjs.
+//
 // It accepts only the fixtures' token (account-control.tsx): `e2e.<payload>.fixture`, whose payload
 // is the fixture person (`sub`) and an optional session a test picks (localStorage
 // `e2e-session`); anything else is 401.
@@ -119,6 +121,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { LATEST, LEGAL_VERSIONS } from './legal-fixtures.mjs';
+import {
+  adminAiCheckOf,
+  adminAiSwitchOf,
+  aiAdmin,
+  hasAiAdmin,
+} from './stub-ai-admin.mjs';
 import {
   aiCheckOf,
   aiCheckRow,
@@ -1120,7 +1128,7 @@ function moderated(token, id) {
       playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
     })),
     approvalWait: waitFor(story),
-    aiCheck: aiCheckOf(token, story, true),
+    aiCheck: adminAiCheckOf(token, id) ?? aiCheckOf(token, story, true),
     reviewTag: tagOf(story),
   };
 }
@@ -3089,6 +3097,22 @@ async function handle(req, res) {
       return problem(res, 403, 'Forbidden', 'role_required');
     return changeStaff(req, res, token, staffMember[1]);
   }
+  if (
+    path.startsWith('/v1/admin/rating') ||
+    (path.endsWith('/ai-check') && hasAiAdmin(token))
+  ) {
+    if (!signedIn()) return;
+    const stories = moderationFor(token);
+    const answered = await aiAdmin(req, res, url, token, roleOf(token), {
+      cached,
+      send,
+      problem,
+      invalid,
+      readJson,
+      knows: (id) => (stories.get(id)?.statusLog.length ?? 0) > 0,
+    });
+    if (answered !== false) return;
+  }
   if (path === '/v1/moderation/stories' && req.method === 'GET') {
     if (!signedIn()) return;
     if (roleOf(token) === 'User')
@@ -3139,7 +3163,7 @@ async function handle(req, res) {
     if (!signedIn()) return;
     if (roleOf(token) === 'User')
       return problem(res, 403, 'Forbidden', 'role_required');
-    return cached(req, res, aiSwitchOf(token));
+    return cached(req, res, adminAiSwitchOf(token) ?? aiSwitchOf(token));
   }
   const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
   if (again && req.method === 'POST') {

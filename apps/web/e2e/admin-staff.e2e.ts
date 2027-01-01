@@ -309,6 +309,10 @@ test.describe('/admin/staff', () => {
       );
     }
     const nav = page.getByRole('navigation', { name: 'Admin pages' });
-    await expect(nav.getByRole('link')).toHaveText(['Moderation', 'Staff']);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Moderation',
+      'AI check',
+      'Staff',
+    ]);
   });
 });

@@ -330,6 +330,8 @@ export interface CommandOptions {
   mergePatch?: boolean;
   /** Cancels the call before TIMEOUT_MS: it then counts as no answer, like a timeout. */
   signal?: AbortSignal;
+  /** Sent even if the page is left meanwhile, unless the body is more than browsers take for that. */
+  keepalive?: boolean;
 }
 
 export interface ApiUser {
@@ -345,6 +347,9 @@ export interface ApiUser {
 
 /** A call that doesn’t answer in this time counts as unavailable (Cloud Run cold starts included). */
 const TIMEOUT_MS = 30_000;
+
+/** Browsers refuse a `keepalive` request once the bodies of those on their way pass 64 KiB. */
+const KEEPALIVE_BYTES = 60_000;
 
 /**
  * `fetch` to one of our servers, with the "no answer" rule every browser call follows: when the
@@ -397,6 +402,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
     set: (headers: Headers) => void,
     body?: string,
     signal?: AbortSignal,
+    keepalive = false,
   ): Promise<ApiUserResponse<T>> {
     const token = await getToken();
     if (!token) throw new NotSignedIn('Not signed in');
@@ -418,6 +424,9 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
           credentials: 'omit',
           cache: 'no-store',
           signal,
+          ...(keepalive && new Blob([body ?? '']).size <= KEEPALIVE_BYTES
+            ? { keepalive }
+            : {}),
         },
         reference,
       );
@@ -478,6 +487,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
         },
         o.body === undefined ? undefined : JSON.stringify(o.body),
         o.signal,
+        o.keepalive,
       ),
   };
 }

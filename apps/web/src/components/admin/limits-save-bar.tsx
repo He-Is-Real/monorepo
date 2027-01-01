@@ -2,10 +2,13 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Text, textLinkVariants } from '@heisreal/web-ui';
-import { type Field } from './limits-model';
 
 /** The tallest share of the screen the save bar may take with its list of changes shown. */
 const BAR_SHARE = 0.38;
+
+/** How many changes aren't saved, as the bar says it. */
+const notSavedYet = (changes: number) =>
+  changes === 1 ? '1 change not saved yet' : `${changes} changes not saved yet`;
 
 /**
  * The sticky save bar: what changed, with Undo and Save. When the list of changes
@@ -21,12 +24,18 @@ export function SaveBar({
   stale,
   onUndo,
   saveRef,
+  saveLabel = 'Save',
+  note,
 }: {
-  changes: { field: Field; text: string }[];
+  changes: { field: string; text: string }[];
+  /** Nothing can be pressed: it is being saved or, when `stale` too, loaded again. */
   busy: boolean;
   stale: boolean;
   onUndo: () => void;
   saveRef: React.Ref<HTMLButtonElement>;
+  saveLabel?: string;
+  /** A line under how many changes there are (the AI check's draft). */
+  note?: React.ReactNode;
 }) {
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
@@ -111,31 +120,31 @@ export function SaveBar({
         ref={top}
         className="flex flex-wrap items-center gap-x-[12px] gap-y-[4px]"
       >
-        <Text
-          size="small"
-          tone="normal"
-          weight="bold"
-          className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]"
-        >
-          {changes.length === 1
-            ? '1 change not saved yet'
-            : `${changes.length} changes not saved yet`}
-          {!fits && (
-            <>
-              {' '}
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={`${id}-changes`}
-                onClick={() => setOpen((o) => !o)}
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-[4px] ${textLinkVariants()}`}
-              >
-                {open ? 'Hide' : 'Show'}
-                <span className="sr-only">&nbsp;changes</span>
-              </button>
-            </>
+        <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
+          <Text size="small" tone="normal" weight="bold">
+            {notSavedYet(changes.length)}
+            {!fits && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={`${id}-changes`}
+                  onClick={() => setOpen((o) => !o)}
+                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-[4px] ${textLinkVariants()}`}
+                >
+                  {open ? 'Hide' : 'Show'}
+                  <span className="sr-only">&nbsp;changes</span>
+                </button>
+              </>
+            )}
+          </Text>
+          {note && (
+            <Text as="div" size="small" tone="quiet">
+              {note}
+            </Text>
           )}
-        </Text>
+        </div>
         <div className="ml-auto flex flex-none gap-[8px]">
           <Button
             type="button"
@@ -152,7 +161,7 @@ export function SaveBar({
             className={control}
             disabled={busy || stale}
           >
-            {busy ? 'Saving…' : 'Save'}
+            {busy && !stale ? 'Saving…' : saveLabel}
           </Button>
         </div>
       </div>

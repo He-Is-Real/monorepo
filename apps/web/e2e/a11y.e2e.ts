@@ -465,6 +465,14 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
     'Block list',
     (p) => p.locator('[data-blocked="spammer@example.com"]'),
   ],
+  ...(['admin-ai-', 'moderator-ai-'] as const).map(
+    (who): (typeof STAFF)[number] => [
+      who,
+      '/admin/ai-check',
+      'AI check · v2 Live',
+      (p) => p.locator('[data-map-scores]', { hasText: 'version 2' }),
+    ],
+  ),
 ];
 
 for (const scheme of ['light', 'dark'] as const) {

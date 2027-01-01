@@ -1,0 +1,1127 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page, test } from './policy-watch';
+import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
+import {
+  expectAllTargets,
+  expectFocusedAndUncovered,
+  expectNoHorizontalOverflow,
+} from './helpers';
+import { WEB_SIGNED_IN_URL } from './servers';
+
+// /admin/ai-check: an Admin changes what the AI check is told, tries the changes on a story as a
+// draft and saves them as the next version; a Moderator reads the version in use. The page fits every
+// device; the behaviour runs on one phone and one desktop. The stub api-admin (stub-ai-admin.mjs)
+// keeps each test's configurations apart by its session, and holds only made-up words.
+
+/** Opens the page as `who`, a session name's start; `h1` is its title once loaded. */
+async function open(page: Page, who: string, h1: string | RegExp) {
+  await page.addInitScript(
+    (s) => window.localStorage.setItem('e2e-session', s),
+    `${who}-${randomUUID().slice(0, 8)}`,
+  );
+  await page.goto(`${WEB_SIGNED_IN_URL}/admin/ai-check`);
+  await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+}
+
+const LIVE = 'AI check · v2 Live';
+const DRAFT = 'AI check · v3 Draft';
+const prompt = (page: Page) =>
+  page.getByLabel('System prompt', { exact: true });
+const saveBar = (page: Page) => page.locator('[data-save-bar]');
+const scores = (page: Page) => page.locator('[data-map-scores]');
+const map = (page: Page) => page.getByRole('group', { name: /^Tube map:/ });
+/** What storing the draft is doing. */
+const draftState = (page: Page) => page.locator('[data-draft-state]');
+const menuLink = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Admin pages' })
+    .getByRole('link', { name });
+const CONFIGS = '/v1/admin/rating-configs';
+/** The configurations the page sends from now on: a version's number, or "draft", and its prompt. */
+function savesOf(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() !== 'POST' || new URL(r.url()).pathname !== CONFIGS) return;
+    const { version, systemPrompt } = r.postDataJSON();
+    sent.push(`${version ?? 'draft'}: ${systemPrompt}`);
+  });
+  return sent;
+}
+/** Every box the browser shows from now on, by its kind; each is said yes to. */
+function dialogsOf(page: Page): string[] {
+  const shown: string[] = [];
+  page.on('dialog', (d) => {
+    shown.push(d.type());
+    void d.accept();
+  });
+  return shown;
+}
+const finder = (page: Page) => page.getByLabel('Story on the map');
+/** What the page asks api-admin from now on, as "POST /v1/…", without the looks at another page. */
+function asksOf(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith('/v1/') && r.method() !== 'OPTIONS')
+      asked.push(`${r.method()} ${pathname}`);
+  });
+  return asked;
+}
+/** Holds every answer from `url` until the function it gives is called. */
+async function hold(page: Page, url: string): Promise<() => void> {
+  let release = () => undefined as void;
+  const released = new Promise<void>((done) => (release = done));
+  await page.route(url, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+/** Keeps the next configuration the page sends from api-admin until the function it gives is called. */
+async function holdNextSave(page: Page): Promise<() => void> {
+  let release = () => undefined as void;
+  const released = new Promise<void>((done) => (release = done));
+  let isHeld = false;
+  await page.route(`**${CONFIGS}`, async (route) => {
+    if (route.request().method() === 'POST' && !isHeld) {
+      isHeld = true;
+      await released;
+    }
+    // The page may have called it back meanwhile.
+    await route.continue().catch(() => undefined);
+  });
+  return release;
+}
+/** The areas' titles in the page's order. */
+const areas = (page: Page) =>
+  page
+    .locator('[data-area]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-area')));
+
+for (const who of ['admin-ai-many', 'moderator-ai']) {
+  test(`/admin/ai-check fits with 44 px targets, as ${who}`, async ({
+    page,
+  }, info) => {
+    await open(page, who, LIVE);
+    await expect(scores(page)).toContainText('These scores: version 2');
+    await expectNoHorizontalOverflow(page);
+    await expectAllTargets(page);
+    if (who.startsWith('admin')) {
+      await prompt(page).fill('Nine paper boats.');
+      await expect(saveBar(page)).toBeVisible();
+      await expectFocusedAndUncovered(prompt(page));
+      await expectNoHorizontalOverflow(page);
+      await expectAllTargets(page);
+      await finder(page).fill('kettle');
+      await expect(
+        page.getByRole('option', { name: /A kettle that never was/ }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.keyboard.press('Escape');
+      await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    }
+    if (SCREENSHOT_DEVICES.includes(info.project.name))
+      await page.screenshot({
+        path: `test-output/e2e/screenshots/${info.project.name}/light-${who}.jpg`,
+        fullPage: true,
+        type: 'jpeg',
+        scale: 'css',
+        quality: 50,
+      });
+  });
+}
+
+test.describe('/admin/ai-check', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'one phone and one desktop',
+    );
+  });
+
+  test('it opens on the story most recently checked, and every station on the map is a link (REQ-AIC-009, REQ-AIC-078)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+    await expect(scores(page)).toHaveText(
+      'These scores: version 2, 28 Dec 2026, 03:00.',
+    );
+    const story = '/moderation/mod_written';
+    const rating = `${story}#ai-check-heading`;
+    const stations = [
+      ['Title', story],
+      ['Themes', story],
+      ['Body', story],
+      ['Transcript', story],
+      ['System prompt', '#prompt'],
+      ['3 areas', '#areas'],
+      ['Sharing Principles v1', '#principles'],
+      ['Story', story],
+      ['v2 config, Live', '#version'],
+      ['AI', '#prompt'],
+      ['Area one: 90', rating],
+      ['Area two: 62', rating],
+      ['Area three: 35', rating],
+      ['Main rating: 35%, lowest stop', rating],
+    ];
+    // All of them, and no station that isn't a link.
+    await expect(map(page).getByRole('link')).toHaveCount(stations.length);
+    expect(
+      await map(page).locator('circle[r="8"], circle[r="9"]').count(),
+    ).toBe(await map(page).locator('a circle[r="8"], a circle[r="9"]').count());
+    for (const [name, href] of stations) {
+      await expect(
+        map(page).getByRole('link', { name, exact: true }),
+      ).toHaveAttribute('href', href);
+      if (href.startsWith('#')) await expect(page.locator(href)).toHaveCount(1);
+    }
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Admin pages' })
+        .getByRole('link', { name: 'AI check' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`the map’s lines stand out from it at 3:1 or more, ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await open(page, 'admin-ai', LIVE);
+      await expect(map(page)).toBeVisible();
+      const contrasts = await map(page).evaluate((svg) => {
+        const ink = document.createElement('canvas').getContext('2d');
+        if (!ink) throw new Error('no canvas');
+        /** The colours painted over each other, as the screen shows them. */
+        const painted = (...layers: [string, number][]) => {
+          for (const [colour, alpha] of layers) {
+            ink.globalAlpha = alpha;
+            ink.fillStyle = colour;
+            ink.fillRect(0, 0, 1, 1);
+          }
+          return [...ink.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        };
+        const light = (rgb: number[]) => {
+          const [r, g, b] = rgb.map((c) => {
+            const v = c / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const box = svg.parentElement;
+        if (!box) throw new Error('no box');
+        const behind = getComputedStyle(box).backgroundColor;
+        const back = light(painted([behind, 1]));
+        return [...svg.querySelectorAll('path')].map((path) => {
+          const { stroke, opacity, strokeOpacity } = getComputedStyle(path);
+          const line = light(
+            painted(
+              [behind, 1],
+              [stroke, Number(opacity) * Number(strokeOpacity)],
+            ),
+          );
+          return (Math.max(line, back) + 0.05) / (Math.min(line, back) + 0.05);
+        });
+      });
+      // Seven inputs, the two lines they merge into, and the output line.
+      expect(contrasts).toHaveLength(10);
+      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+    });
+
+  test('a link whose words are typed over before it opens changes nothing on the map (REQ-AIC-079)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+    const linked = '**/v1/moderation/stories/mod_video';
+    const asked = page.waitForRequest(linked);
+    const release = await hold(page, linked);
+    await finder(page).fill('https://example.com/moderation/mod_video');
+    await asked;
+    await finder(page).fill('k');
+    const answered = page.waitForResponse(linked);
+    release();
+    await answered;
+    // The later search is answered after it.
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByRole('option', { name: /A kettle that never was/ }),
+    ).toBeVisible();
+    await expect(page.getByText('Looking…')).toHaveCount(0);
+    await expect(finder(page)).toHaveValue('kettle');
+    await expect(
+      map(page).getByRole('link', { name: 'Title', exact: true }),
+    ).toHaveAttribute('href', '/moderation/mod_written');
+  });
+
+  test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-079)', async ({
+    page,
+  }) => {
+    const all = '**/v1/admin/rating-configs/*/test-results';
+    await page.route(all, (r) => r.abort());
+    await open(page, 'admin-ai', LIVE);
+    const problem = page.locator('[data-finder-problem]');
+    await expect(problem).toContainText(
+      'The test stories can’t be searched. We couldn’t reach He Is Real',
+    );
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByText('No waiting story has this title, link or id.'),
+    ).toBeVisible();
+    await page.unroute(all);
+    await problem.getByRole('button', { name: 'Try again' }).click();
+    await expect(problem).toHaveCount(0);
+    await finder(page).fill('kettle');
+    await expect(
+      page.getByRole('option', { name: /A kettle that never was/ }),
+    ).toBeVisible();
+  });
+
+  test('the search box finds waiting stories and test stories by title, and opens a link or an id at once (REQ-AIC-079)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+    await finder(page).fill('ing');
+    const waiting = page.getByRole('group', { name: 'Waiting for review' });
+    await expect(waiting.getByRole('option').first()).toBeVisible();
+    const found = page
+      .getByRole('group', { name: 'Test stories' })
+      .getByRole('option', { name: 'Waiting for a pretend bus' });
+    await expect(found).toContainText('Expected 75 to 100');
+    // By keyboard: up from the box goes to the last, the test story.
+    await page.keyboard.press('ArrowUp');
+    await expect(found).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(finder(page)).toHaveValue('Waiting for a pretend bus');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+
+    // A link opens as soon as it is pasted; an id with Enter.
+    await finder(page).fill('https://example.com/moderation/mod_video');
+    await expect(finder(page)).toHaveValue('The night I stopped running');
+    await finder(page).fill('mod_written');
+    await page.keyboard.press('Enter');
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+
+    await finder(page).fill('no such words');
+    await expect(
+      page.getByText('No waiting story or test story has this title'),
+    ).toBeVisible();
+    // Escape puts the shown story's title back.
+    await page.keyboard.press('Escape');
+    await expect(finder(page)).toHaveValue('A habit that became a faith');
+  });
+
+  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-035)', async ({
+    page,
+  }) => {
+    await open(page, 'moderator-ai', LIVE);
+    await expect(scores(page)).toContainText('These scores');
+    const asked = asksOf(page);
+    await page.getByRole('button', { name: 'Check again with AI' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Checking…' }),
+    ).toBeDisabled();
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 41%, lowest stop' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Check again with AI' }),
+    ).toBeEnabled();
+    // One check, then looks for its rating until it is there.
+    expect(asked[0]).toBe('POST /v1/moderation/stories/mod_written/ai-check');
+    expect(new Set(asked.slice(1))).toEqual(
+      new Set(['GET /v1/admin/ratings/rating_1']),
+    );
+  });
+
+  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-080)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await expect(scores(page)).toContainText('version 2');
+    await prompt(page).fill('Nine paper boats.');
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    await expect(
+      map(page).getByRole('link', { name: 'v3 config, Draft' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Check with the draft' }).click();
+    await expect(scores(page)).toContainText(
+      'These scores: the version 3 draft',
+    );
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 76%, lowest stop' }),
+    ).toBeVisible();
+
+    // Other words than were checked: said, until they are the same again.
+    const changed = page.locator('[data-draft-changed]');
+    await expect(changed).toHaveCount(0);
+    await prompt(page).fill('Ten paper boats.');
+    await expect(changed).toHaveText(
+      'You have changed the draft since this test.',
+    );
+    await prompt(page).fill('Nine paper boats.');
+    await expect(changed).toHaveCount(0);
+
+    // Changed while the draft is being checked: the scores that come are the earlier words'.
+    const release = await hold(page, '**/v1/admin/ratings/*');
+    await page.getByRole('button', { name: 'Check with the draft' }).click();
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible();
+    await prompt(page).fill('Ten paper boats.');
+    release();
+    await expect(changed).toBeVisible();
+    await expect(scores(page)).toContainText(
+      'These scores: the version 3 draft',
+    );
+
+    // Undo brings the saved version's rating back with its words.
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(scores(page)).toHaveText(
+      'These scores: version 2, 28 Dec 2026, 03:00.',
+    );
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 35%, lowest stop' }),
+    ).toBeVisible();
+
+    // The review page of the story still has only the saved version's.
+    const review = await page.context().newPage();
+    await review.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    const check = review.getByRole('region', { name: 'AI check' });
+    await expect(check).toContainText('35%');
+    await expect(check).not.toContainText('76');
+    await expect(check).not.toContainText(/draft/i);
+    await review.close();
+
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.reload();
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    // The story's own rating is still the saved version's.
+    await expect(scores(page)).toContainText('These scores: version 2');
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+    await expect(saveBar(page)).toHaveCount(0);
+  });
+
+  test('an Admin renames, moves, removes and adds areas, and saves them as the next version (REQ-AIC-001, REQ-AIC-081)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await page.getByRole('button', { name: 'Rename Area one' }).click();
+    await page.getByLabel('Rename Area one').fill('Area first');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Move Area first down' }).click();
+    await page.getByRole('button', { name: 'Remove Area three' }).click();
+    await page.getByRole('button', { name: 'Add an area' }).click();
+    await page.getByLabel('New area’s title').fill('Area two');
+    await page.keyboard.press('Enter');
+    // Focus is in the new area's guidance.
+    await page.keyboard.type('Green clouds.');
+    expect(await areas(page)).toEqual(['Area two', 'Area first', 'Area two']);
+
+    // A repeated title is refused on the page, at the title.
+    const save = saveBar(page).getByRole('button', {
+      name: 'Save as version 3…',
+    });
+    await save.click();
+    await expect(
+      page.getByText('Another area has this title. Rename one of them.'),
+    ).toBeVisible();
+    const repeated = page
+      .getByRole('button', { name: 'Rename Area two' })
+      .last();
+    await expect(repeated).toBeFocused();
+    await repeated.click();
+    await page.getByLabel('Rename Area two').last().fill('Area four');
+    await page.keyboard.press('Enter');
+
+    await save.click();
+    const confirm = page.getByRole('alertdialog', {
+      name: 'Save as version 3?',
+    });
+    await expect(confirm.getByRole('listitem')).toHaveText([
+      'Area 2 “Area first”: renamed from “Area one”',
+      'Area 3 “Area four”: added',
+      'Area “Area three”: removed',
+      'Areas: in a new order',
+    ]);
+    await confirm.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    const done = page.locator('[data-save-status="done"]');
+    await expect(done).toBeFocused();
+    await expect(done).toHaveText(
+      'Saved as version 3. Every check uses it from now on.',
+    );
+    expect(await areas(page)).toEqual(['Area two', 'Area first', 'Area four']);
+    await page.getByText('See all versions').click();
+    await expect(page.locator('#version').getByRole('listitem')).toHaveText([
+      /^Version 3, saved .* \(current\) · principles v1$/,
+      /^Version 2, saved 28 Dec 2026, 02:00 · principles v1$/,
+      /^Version 1, saved 28 Dec 2026, 01:00 · principles v1$/,
+    ]);
+  });
+
+  test('a save names the version it made, when another Admin has saved one since (REQ-AIC-001)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Nine paper boats.');
+    // Read after the save: the next version is in use already.
+    await page.route('**/v1/admin/rating-configs/current', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({
+        response,
+        json: { ...body, version: body.version + 1 },
+      });
+    });
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v4 Live' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-save-status="done"]')).toHaveText(
+      'Saved as version 3.',
+    );
+  });
+
+  test('once a version is saved nothing counts as unsaved, while the page still reads it (REQ-AIC-001, REQ-AIC-081)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const asked: string[] = [];
+    page.on('dialog', (d) => {
+      asked.push(d.type());
+      return d.dismiss();
+    });
+    await prompt(page).fill('Nine paper boats.');
+    const release = await hold(page, '**/v1/admin/rating-configs/current');
+    const reading = page.waitForRequest('**/v1/admin/rating-configs/current');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await reading;
+    await expect(saveBar(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    await expect(prompt(page)).toBeDisabled();
+    // Nor does leaving ask.
+    await page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'Themes' })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    expect(asked).toEqual([]);
+    release();
+  });
+
+  test('the page stores a draft once typing stops, one save at a time, and a reload brings it back (REQ-AIC-077, REQ-AIC-004)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const dialogs = dialogsOf(page);
+    const release = await holdNextSave(page);
+    await prompt(page).fill('');
+    await prompt(page).pressSequentially('Nine boats');
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('Saving…');
+    await expect(draftState(page)).toHaveAttribute('role', 'status');
+    expect(sent).toEqual(['draft: Nine boats']);
+    // Changed meanwhile: sent once the first is answered, not beside it.
+    await prompt(page).fill('Ten boats');
+    await page.clock.fastForward(10_000);
+    expect(sent).toHaveLength(1);
+    release();
+    await expect
+      .poll(() => sent)
+      .toEqual(['draft: Nine boats', 'draft: Ten boats']);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    // The save bar is about a version: it still counts the change.
+    await expect(saveBar(page)).toContainText('1 change not saved yet');
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten boats');
+    // All of it was stored, so the browser had nothing to ask.
+    expect(dialogs).toEqual([]);
+  });
+
+  test('a page hidden during a save sends the newest words at once, and the older ones arriving after them don’t come back (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const release = await holdNextSave(page);
+    await prompt(page).fill('Nine boats');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten boats');
+    const answered = page.waitForResponse(`**${CONFIGS}`);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await answered;
+    expect(sent).toEqual(['draft: Nine boats', 'draft: Ten boats']);
+    await expect(draftState(page)).toHaveText('Saving…');
+    release();
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.reload();
+    await expect(prompt(page)).toHaveValue('Ten boats');
+  });
+
+  test('a page reloaded during a save stores the newest words, and the older ones don’t come back (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const dialogs = dialogsOf(page);
+    const release = await holdNextSave(page);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten paper boats.');
+    await page.reload();
+    expect(dialogs).toEqual(['beforeunload']);
+    release();
+    // The page may have been read again before the draft arrived.
+    await expect(async () => {
+      await page.reload();
+      await expect(prompt(page)).toHaveValue('Ten paper boats.', {
+        timeout: 3_000,
+      });
+    }).toPass();
+  });
+
+  test('a link of the Admin menu stores the draft at once and asks nothing, and the page shows it again (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const dialogs = dialogsOf(page);
+    // Time stands still: only leaving can store it.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await prompt(page).fill('Nine paper boats.');
+    await menuLink(page, 'Themes').click();
+    expect(dialogs).toEqual([]);
+    await expect.poll(() => sent).toEqual(['draft: Nine paper boats.']);
+    await page.clock.resume();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    await menuLink(page, 'AI check').click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: DRAFT }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    expect(dialogs).toEqual([]);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a page reloaded before its changes are stored asks, and stores them as it goes (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const dialogs = dialogsOf(page);
+    await prompt(page).fill('Nine paper boats.');
+    await page.reload();
+    expect(dialogs).toEqual(['beforeunload']);
+    // The page may have been read again before the draft arrived.
+    await expect(async () => {
+      await page.reload();
+      await expect(
+        page.getByRole('heading', { level: 1, name: DRAFT }),
+      ).toBeVisible({ timeout: 3_000 });
+    }).toPass();
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+  });
+
+  test('changes that can’t be saved yet aren’t stored, and no error is added; they are once put right (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    await page.getByRole('button', { name: 'Add an area' }).click();
+    await page.getByLabel('New area’s title').fill('Area one');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-area="Area one"]')).toHaveCount(2);
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('');
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await page.getByRole('button', { name: 'Rename Area one' }).last().click();
+    await page.getByLabel('Rename Area one').last().fill('Area four');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-area="Area four"]')).toHaveCount(1);
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    expect(sent).toHaveLength(1);
+
+    // Nor does an API that refuses the words as not valid add one.
+    await page.route(`**${CONFIGS}`, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/problem+json',
+        headers: { 'access-control-allow-origin': '*' },
+        json: {
+          type: 'about:blank',
+          title: 'Validation failed',
+          status: 400,
+          code: 'validation_failed',
+          errors: [{ pointer: '/areas', message: 'Made-up refusal.' }],
+        },
+      }),
+    );
+    const refused = page.waitForResponse(`**${CONFIGS}`);
+    await prompt(page).fill('Nine paper boats.');
+    await page.clock.fastForward(10_000);
+    await refused;
+    await expect(draftState(page)).toHaveText('');
+    await expect(page.getByText('Made-up refusal.')).toHaveCount(0);
+  });
+
+  test('a draft that couldn’t be stored is said, and "Try again" stores it (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await page.route(`**${CONFIGS}`, (r) => r.abort());
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+    await page.unroute(`**${CONFIGS}`);
+    await saveBar(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(draftState(page)).toHaveText('Draft saved');
+  });
+
+  test('a discarded draft doesn’t come back, and the next change starts from the version in use (REQ-AIC-004, REQ-AIC-091)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const live = await prompt(page).inputValue();
+    const sent = savesOf(page);
+    await page.getByRole('button', { name: 'Remove Area three' }).click();
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    const cleared = page.waitForResponse(`**${CONFIGS}`);
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(saveBar(page)).toHaveCount(0);
+    await cleared;
+    expect(sent).toEqual(['draft: Nine paper boats.', `draft: ${live}`]);
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue(live);
+    await expect(saveBar(page)).toHaveCount(0);
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.reload();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+    expect(await areas(page)).toEqual(['Area one', 'Area two', 'Area three']);
+  });
+
+  test('a discarded draft that couldn’t be cleared is said and the browser warns, until "Try again" clears it (REQ-AIC-091)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const live = await prompt(page).inputValue();
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.route(`**${CONFIGS}`, (r) =>
+      r.request().method() === 'POST' ? r.abort() : r.continue(),
+    );
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(saveBar(page)).toHaveCount(0);
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+    // Closing asks; the Admin stays.
+    const warned = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const warning = await warned;
+    expect(warning.type()).toBe('beforeunload');
+    await warning.dismiss();
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+
+    await page.unroute(`**${CONFIGS}`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    await expect(draftState(page)).toHaveText('');
+    const dialogs = dialogsOf(page);
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue(live);
+    expect(dialogs).toEqual([]);
+  });
+
+  test('Undo on a page whose version is no longer in use shows the one that is, with no draft (REQ-AIC-091)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    const other = await page.context().newPage();
+    await other.goto(`${WEB_SIGNED_IN_URL}/admin/ai-check`);
+    await expect(prompt(other)).toHaveValue('Nine paper boats.');
+    await prompt(other).fill('Eleven paper boats.');
+    await saveBar(other).getByRole('button', { name: /^Save/ }).click();
+    await other.getByRole('button', { name: 'Yes, save' }).click();
+    const newer = { level: 1, name: 'AI check · v3 Live' } as const;
+    await expect(other.getByRole('heading', newer)).toBeVisible();
+    await other.close();
+
+    const sent = savesOf(page);
+    // A draft stored after that version would come back on top of it.
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    // Words typed while Undo finds out are kept: the page asks to reload.
+    const release = await hold(page, `**${CONFIGS}/current`);
+    const undo = saveBar(page).getByRole('button', { name: 'Undo' });
+    await undo.click();
+    await prompt(page).fill('Twelve paper boats.');
+    release();
+    await expect(page.locator('[data-save-status="stale"]')).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Twelve paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+
+    await undo.click();
+    await expect(page.getByRole('heading', newer)).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
+    await expect(saveBar(page)).toHaveCount(0);
+    expect(sent).toEqual([
+      'draft: Ten paper boats.',
+      'draft: Eleven paper boats.',
+      'draft: Twelve paper boats.',
+      'draft: Eleven paper boats.',
+    ]);
+    await page.reload();
+    await expect(page.getByRole('heading', newer)).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
+  });
+
+  test('"Check with the draft" and the page’s own save store the same words once (REQ-AIC-077, REQ-AIC-080)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const check = page.getByRole('button', { name: 'Check with the draft' });
+    await prompt(page).fill('Nine paper boats.');
+    await check.click();
+    await page.clock.fastForward(10_000);
+    await expect(scores(page)).toContainText('the version 3 draft');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await prompt(page).fill('Ten paper boats.');
+    await page.clock.fastForward(10_000);
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await check.click();
+    await page.clock.fastForward(10_000);
+    await expect(page.locator('[data-draft-changed]')).toHaveCount(0);
+    expect(sent).toEqual([
+      'draft: Nine paper boats.',
+      'draft: Ten paper boats.',
+    ]);
+  });
+
+  test('a version is saved after the draft on its way, so that draft doesn’t come back (REQ-AIC-004, REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const release = await hold(page, `**${CONFIGS}`);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten paper boats.');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(prompt(page)).toBeDisabled();
+    expect(sent).toEqual(['draft: Nine paper boats.']);
+    release();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    expect(sent).toEqual(['draft: Nine paper boats.', '3: Ten paper boats.']);
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+  });
+
+  test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-081)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const add = async (title: string) => {
+      await page.getByRole('button', { name: 'Add an area' }).click();
+      await page.getByLabel('New area’s title').fill(title);
+      await page.keyboard.press('Enter');
+    };
+    // Every key a title can give: the page's own id for a new area is none of them.
+    await add('New 1');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-area="New 1"]')).toBeVisible();
+    await add('Area five');
+    await page.keyboard.type('Green clouds.');
+    await expect(
+      page.locator('[data-area="Area five"]').getByLabel('Guidance'),
+    ).toHaveValue('Green clouds.');
+    await expect(
+      page.locator('[data-area="New 1"]').getByLabel('Guidance'),
+    ).toHaveValue('');
+  });
+
+  test('a mouse drags an area card to a new place (REQ-AIC-081)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop-1280', 'a mouse');
+    await open(page, 'admin-ai', LIVE);
+    const card = page.locator('[data-area="Area one"]');
+    const target = page.locator('[data-area="Area two"]');
+    // Both cards on the screen: the mouse can't reach one that isn't.
+    await page.locator('#areas').evaluate((el) => {
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    const from = await card
+      .getByRole('button', { name: /^Rename/ })
+      .boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('no cards');
+    await page.mouse.move(from.x + 10, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 10, from.y + 40, { steps: 4 });
+    await page.mouse.move(from.x + 10, to.y + 20, { steps: 8 });
+    await expect(page.getByText('Area one lands here')).toBeVisible();
+    await page.mouse.up();
+    await expect
+      .poll(() => areas(page))
+      .toEqual(['Area two', 'Area one', 'Area three']);
+    // The drop is not a press on the title.
+    await expect(page.getByLabel('Rename Area one')).toHaveRole('button');
+  });
+
+  test('when another Admin saved first, nothing typed is lost (REQ-AIC-002, REQ-AIC-082)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-raced', LIVE);
+    await prompt(page).fill('Ten paper boats.');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    const stale = page.locator('[data-save-status="stale"]');
+    await expect(stale).toBeFocused();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+
+    // Reloading without a connection loses nothing either.
+    await page.route('**/v1/admin/rating-configs/current', (r) => r.abort());
+    await stale.getByRole('button', { name: 'Reload' }).click();
+    await expect(stale).toContainText('We couldn’t reach He Is Real');
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+    await page.unroute('**/v1/admin/rating-configs/current');
+
+    // While a slow reload is on its way, the keys do nothing: nothing can be typed and then lost.
+    const release = await hold(page, '**/v1/admin/rating-configs/current');
+    await prompt(page).fill('Ten paper boats and a raft.');
+    await stale.getByRole('button', { name: 'Reload' }).click();
+    await expect(stale.getByRole('button', { name: 'Reload' })).toBeDisabled();
+    await expect(
+      saveBar(page).getByRole('button', { name: 'Undo' }),
+    ).toBeDisabled();
+    await prompt(page).click({ force: true });
+    await page.keyboard.type(' More.');
+    const shown = await prompt(page).inputValue();
+    release();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v4 Draft' }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue(shown);
+    expect(shown).toBe('Ten paper boats and a raft.');
+    await expect(page.locator('[data-save-status="reloaded"]')).toBeFocused();
+    // What the other Admin added is listed, as it would go.
+    await expect(saveBar(page)).toContainText(
+      'Area “Area of another Admin”: removed',
+    );
+    await expect(
+      saveBar(page).getByRole('button', { name: 'Save as version 4…' }),
+    ).toBeEnabled();
+  });
+
+  test('a Moderator reads the version in use as text and can change nothing (REQ-AIC-083)', async ({
+    page,
+  }) => {
+    const asked = asksOf(page);
+    await open(page, 'moderator-ai', LIVE);
+    await expect(
+      page.getByText('Only an Admin can change this configuration.'),
+    ).toBeVisible();
+    await expect(page.locator('#prompt')).toContainText('Seven paper boats');
+    await expect(
+      page.locator('#areas').getByRole('heading', { level: 3 }),
+    ).toHaveText(['Area one', 'Area two', 'Area three']);
+    // The one box on the page is the search.
+    await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
+    await expect(
+      page.locator('#areas, #prompt, #principles').getByRole('button'),
+    ).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/draft/i);
+    await page.getByText('Read Sharing Principles version 1').click();
+    await expect(
+      page.locator('[data-legal-document="sharing-principles"]'),
+    ).toBeVisible();
+
+    // A test story can be seen on the map, not checked.
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(page.locator('[data-check-why]')).toHaveText(
+      'Only an Admin can check a test story.',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Check again with AI' }),
+    ).toBeDisabled();
+    // Nothing was sent, and of the configurations only the saved ones were asked for.
+    expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
+    expect(new Set(asked.filter((a) => a.includes('/v1/admin/')))).toEqual(
+      new Set([
+        'GET /v1/admin/ai-check',
+        'GET /v1/admin/rating-configs/current',
+        'GET /v1/admin/rating-configs',
+        'GET /v1/admin/rating-configs/config_2/test-results',
+      ]),
+    );
+  });
+
+  const check = (page: Page) =>
+    page.getByRole('button', { name: /^(Check again with AI|Check with)/ });
+  const why = (page: Page) => page.locator('[data-check-why]');
+
+  test('while the AI check is off, no story can be checked and the page says so (REQ-AIC-033, REQ-AIC-076)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-off', LIVE);
+    // A rated story keeps its scores.
+    await expect(scores(page)).toContainText('These scores');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    // Nor with a draft.
+    await prompt(page).fill('Nine paper boats.');
+    await expect(check(page)).toHaveText('Check with the draft');
+    await expect(check(page)).toBeDisabled();
+    // A waiting story that was never rated says it where its scores would be.
+    await finder(page).fill('/moderation/mod_video');
+    await expect(scores(page)).toHaveText('AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(scores(page)).toHaveText('This story has no rating yet.');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+  });
+
+  test('while only test stories are sent to the AI, an Admin can check those and no submitted story (REQ-AIC-076)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-tests-only', LIVE);
+    await expect(scores(page)).toContainText('These scores');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(why(page)).toHaveCount(0);
+    await check(page).click();
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 41%, lowest stop' }),
+    ).toBeVisible();
+  });
+
+  test('when the page can’t read whether the AI check is on, a press is refused and the page says why (REQ-AIC-076)', async ({
+    page,
+  }) => {
+    await page.route('**/v1/admin/ai-check', (r) => r.abort());
+    await open(page, 'admin-ai-off', LIVE);
+    await check(page).click();
+    const problem = page.locator('[data-map-problem]');
+    await expect(problem).toHaveText('The AI check is off.');
+    // Nor does a story that was never rated, whose own state says it is off, hold the press back.
+    await finder(page).fill('/moderation/mod_video');
+    await expect(scores(page)).toHaveText('AI check is off.');
+    await expect(problem).toHaveCount(0);
+    await check(page).click();
+    await expect(problem).toHaveText('The AI check is off.');
+  });
+
+  test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-084)', async ({
+    page,
+    browser,
+  }) => {
+    await open(page, 'admin-ai-none', 'AI check · v1 Draft');
+    await expect(
+      page.getByText('Nothing has been saved yet, so the AI check has nothing'),
+    ).toBeVisible();
+    await prompt(page).fill('Eleven paper boats.');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await expect(page.getByText('Add at least one area.')).toBeVisible();
+    await page.getByRole('button', { name: 'Add an area' }).click();
+    await page.getByLabel('New area’s title').fill('Area one');
+    await page.keyboard.press('Enter');
+    await saveBar(page)
+      .getByRole('button', { name: 'Save as version 1…' })
+      .click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v1 Live' }),
+    ).toBeVisible();
+
+    const other = await browser.newPage();
+    await open(other, 'moderator-ai-none', 'AI check');
+    await expect(
+      other.getByText('No AI check configuration has been saved yet.'),
+    ).toBeVisible();
+    await other.close();
+  });
+
+  test('with no connection the page says so and tries again when asked', async ({
+    page,
+  }) => {
+    const all = '**/v1/admin/rating-configs/current';
+    await page.route(all, (r) => r.abort());
+    await open(page, 'admin-ai', 'AI check');
+    await expect(page.getByText('We couldn’t reach He Is Real')).toBeVisible();
+    await page.unroute(all);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+  });
+});

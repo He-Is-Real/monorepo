@@ -10,7 +10,7 @@ export interface AiSwitch {
 }
 
 /** Not known: a check is offered, and api-admin refuses it with why if it is off. */
-const NOT_KNOWN: AiSwitch = {
+export const NOT_KNOWN: AiSwitch = {
   ratesSubmittedStories: true,
   ratesTestStories: true,
 };
