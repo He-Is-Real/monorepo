@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ProblemException } from '@heisreal/http';
-import { currentEvent } from '@heisreal/logging/event';
+import { currentEvent, note } from '@heisreal/logging/event';
 import {
   mayRate,
   newRatingId,
@@ -23,7 +23,7 @@ const conflict = (code: string, detail: string) =>
   new ProblemException(HttpStatus.CONFLICT, code, 'Conflict', detail);
 
 /**
- * Asks for ratings: "Check again" on a story, an Admin's check of one story, and a test run.
+ * Asks for ratings: "Check again" on a story, one put back in the queue, an Admin's check of one story, and a test run.
  * Each answers at once; the rating job writes the ratings later.
  */
 @Injectable()
@@ -55,6 +55,30 @@ export class AiChecks {
     }
     requireWords(found.transcript);
     return this.ask(subject, live.id);
+  }
+
+  /**
+   * A story a Moderator put back in "Waiting for review": its rating starts afresh, as when it is
+   * sent. Not before its words are ready: a transcript still to come asks for one itself. Nor when the
+   * same write sent it back to its owner, its file being unusable. Call it after the commit; it never throws, and staff can ask once more with "Check again".
+   */
+  async reenteredReview(id: string): Promise<void> {
+    if (!this.ratesStories) return;
+    const subject = { kind: 'story', id } as const;
+    try {
+      const found = await this.store.subject(subject);
+      if (!found?.waiting || found.transcript) return;
+    } catch {
+      note(
+        { rating: { unsent_count: 1 } },
+        {
+          severity: 'WARNING',
+          message: "Couldn't ask the AI check for a rating",
+        },
+      );
+      return;
+    }
+    await publishRatingJobs(this.queue, [{ ratingId: newRatingId(), subject }]);
   }
 
   /** One story or test story, with the version in use or a draft. */

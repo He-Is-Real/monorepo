@@ -27,6 +27,7 @@ import {
 import { RatingsStore } from '../src/app/ai-check/ratings.store';
 import { StoryRatingsStore } from '../src/app/ai-check/story-ratings.store';
 import { TestStoriesStore } from '../src/app/ai-check/test-stories.store';
+import { decodeCursor, encodeCursor } from '../src/app/moderation/list-query';
 import {
   type ListQuery,
   ModerationStore,
@@ -564,7 +565,7 @@ describe('the AI check (api-admin)', () => {
       ).toBe('failed');
     });
 
-    it('a video waits for its transcript, then is queued from when it was made; without one it can’t be checked (REQ-AIC-011)', async () => {
+    it('a video waits for its transcript, then is queued from when it was made; without one it can’t be checked (REQ-AIC-011, REQ-AIC-015)', async () => {
       await save(1);
       await draft(ann, 'ann_v', { primaryFormat: 'video', body: undefined });
       await run(
@@ -582,18 +583,26 @@ describe('the AI check (api-admin)', () => {
             (err: HttpException) =>
               (err.getResponse() as { code: string }).code,
           );
+      const reentered = async () => {
+        sent = [];
+        await checksIn('all').reenteredReview('ann_v');
+        return sent.length;
+      };
       expect((await stateOf('ann_v')).state).toBe('waitingForTranscript');
+      expect(await reentered()).toBe(0);
       expect(await code()).toBe('transcript_not_ready');
       await processed(workflow, 'ann_v', { transcribed: false });
       await answered(workflow, 'ann_v');
       expect((await stateOf('ann_v')).state).toBe('missingTranscript');
       expect(await code()).toBe('transcript_unavailable');
+      expect(await reentered()).toBe(0);
       await run(
         workflow,
         `UPDATE storyFile:vid SET transcript = [{ startMs: 0, text: 'Xyzzy' }]`,
       );
       expect((await stateOf('ann_v')).state).toBe('queued');
       expect(await code()).toBe('asked');
+      expect(await reentered()).toBe(1);
     });
 
     it('sorts the waiting stories lowest rating first, unrated last, across pages (REQ-AIC-012)', async () => {
@@ -612,27 +621,43 @@ describe('the AI check (api-admin)', () => {
       expect(all.slice(0, 3)).toEqual(['ann_2', 'ann_1', 'ann_3']);
       expect(all.indexOf('ann_s')).toBeLessThan(all.indexOf('ann_4'));
 
-      const paged: string[] = [];
-      let after: ListQuery['after'];
-      do {
-        const [row] = await list({ take: 1, after });
-        if (!row) break;
-        paged.push(row.id);
-        const main = row.rating?.rating?.main;
-        after = [
-          row.since,
-          row.key,
-          ...(main == null ? [] : [main]),
-        ] as ListQuery['after'];
-      } while (paged.length < 20);
-      expect(paged).toEqual(all);
+      /** Every page of one story each, as the route pages them; `between` runs after the first. */
+      const paged = async (between?: () => Promise<unknown>) => {
+        const ids: string[] = [];
+        let after: ListQuery['after'];
+        for (;;) {
+          const [row] = await list({ take: 1, after });
+          if (!row || ids.length > all.length) return ids;
+          ids.push(row.id);
+          if (ids.length === 1) await between?.();
+          after = decodeCursor(encodeCursor('rating', row), 'rating');
+        }
+      };
+      expect(await paged()).toEqual(all);
+      // Ratings that land between two pages wait for the next first page: none repeats or is skipped.
+      expect(
+        await paged(async () => {
+          await rate(ratingId(Date.now(), 5), 'story:ann_2', id, { main: 90 });
+          await rate(ratingId(Date.now(), 6), 'story:ann_4', id, { main: 10 });
+          await rate(ratingId(Date.now(), 7), 'story:ann_3', id, {
+            error: 'unavailable',
+          });
+        }),
+      ).toEqual(all);
+      expect((await list()).map((r) => r.id).slice(0, 3)).toEqual([
+        'ann_4',
+        'ann_1',
+        'ann_2',
+      ]);
     });
 
-    it('a story that isn’t waiting and has no rating shows nothing (REQ-AIC-011)', async () => {
+    it('a story that isn’t waiting and has no rating shows nothing, and none is asked for (REQ-AIC-011, REQ-AIC-015)', async () => {
       await draft(ann, 'ann_r');
       await submit(ann, 'ann_r');
       await step(adminDb, 'ann_r', 'rejected');
       expect((await stateOf('ann_r')).state).toBeNull();
+      await checksIn('all').reenteredReview('ann_r');
+      expect(sent).toEqual([]);
     });
   });
 });

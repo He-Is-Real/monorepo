@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-015
+Next id: REQ-AIC-016
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -28,3 +28,4 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-012** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
 - **REQ-AIC-013** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
 - **REQ-AIC-014** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
+- **REQ-AIC-015** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]

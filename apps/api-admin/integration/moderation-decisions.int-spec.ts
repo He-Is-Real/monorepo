@@ -20,6 +20,7 @@ import {
 } from '@heisreal/database/integration-testing';
 import { API_OPTIONS, wideEvents } from '@heisreal/http';
 import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
+import { RATING_QUEUE, type RatingJob } from '@heisreal/rating-queue';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { MediaUrls } from '@heisreal/story-cards';
 import {
@@ -127,6 +128,9 @@ describe('moderation, the decisions (api-admin)', () => {
   let admin: Surreal;
   let n = 0;
   const bunny = new FakeBunny();
+  /** The ratings asked of the AI check; while `queueDown`, its queue takes none. */
+  const ratings: RatingJob[] = [];
+  let queueDown = false;
 
   // The requests' wide events (as main.ts adds them), kept here instead of stdout.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -239,6 +243,14 @@ describe('moderation, the decisions (api-admin)', () => {
       .useValue(300)
       .overrideProvider(PICTURE_CHECK_MS)
       .useValue(300)
+      .overrideProvider(RATING_QUEUE)
+      .useValue({
+        mode: 'all',
+        publish: async (job: RatingJob) => {
+          if (queueDown) throw new Error('Pub/Sub answered 503');
+          ratings.push(job);
+        },
+      })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
       ...API_OPTIONS,
@@ -1263,6 +1275,50 @@ describe('moderation, the decisions (api-admin)', () => {
     });
     await submit(ann, id);
     expect(await statusOf(migrator, id)).toBe('pending');
+  });
+
+  it('putting a rejected story back in the waiting list asks the AI check for a new rating; no other decision does, nor a refused one (REQ-AIC-015)', async () => {
+    const id = await waiting();
+    ratings.length = 0;
+    await rejectNow(id);
+    expect(ratings).toEqual([]);
+    const { tag } = await open(id);
+    expect((await decide(id, 'return-to-queue', tag)).status).toBe(200);
+    expect((await decide(id, 'return-to-queue', tag)).status).toBe(412);
+    expect(ratings).toMatchObject([
+      { ratingId: expect.any(String), subject: { kind: 'story', id } },
+    ]);
+    expect(ratings[0].configId).toBeUndefined();
+  });
+
+  it('a decision stands when the AI check can’t be asked, and a rating that arrives refuses none (REQ-AIC-014)', async () => {
+    const id = await waiting();
+    await rejectNow(id);
+    queueDown = true;
+    try {
+      const { tag } = await open(id);
+      expect((await decide(id, 'return-to-queue', tag)).status).toBe(200);
+    } finally {
+      queueDown = false;
+    }
+    expect(await statusOf(migrator, id)).toBe('pending');
+
+    const { story, tag } = await open(id);
+    expect(story.aiCheck.runs).toEqual([]);
+    await run(
+      migrator,
+      `CREATE ratingConfig:made_up CONTENT { version: 1, systemPrompt: 'Wibble',
+         areas: [{ key: 'area-one', title: 'Area one', guidance: 'Plugh' }],
+         model: 'jev-1.16.0', principles: sharingPrinciples:0, savedBy: user:boss };
+       CREATE storyRating:made_up CONTENT { story: type::record('story', $id),
+         config: ratingConfig:made_up, main: 20, areaScores: { 'area-one': 20 }, tookMs: 900 };`,
+      { id },
+    );
+    expect((await open(id)).story.aiCheck).toMatchObject({
+      state: 'rated',
+      runs: [{ main: 20 }],
+    });
+    expect((await decide(id, 'approve', tag)).status).toBe(200);
   });
 
   it('a published story can’t be put back in the waiting list', async () => {

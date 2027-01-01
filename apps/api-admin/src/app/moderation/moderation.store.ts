@@ -3,7 +3,7 @@ import { retryOnConflict, runQuery, SURREAL } from '@heisreal/database';
 import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
 import type { RatingFacts } from '../ai-check/ai-check-state';
-import { RATING_FACTS } from '../ai-check/story-ratings.store';
+import { ratingFacts } from '../ai-check/story-ratings.store';
 import type { RecordId, Surreal } from 'surrealdb';
 import {
   type Decision,
@@ -129,12 +129,13 @@ function loggedWhere(state: ListState): string {
 /** Above every rating, so a story without one comes last. */
 const UNRATED = 101;
 
-/** Where a page starts after the cursor (`$after` = [time, id, rating] or NONE), for `paging`. */
+/** Where a page starts after the cursor (`$after`: ListQuery.after, or NONE), for `paging`. */
 const CURSOR_LET = `
   LET $c = IF $after != NONE { <datetime> $after[0] };
   LET $cEntry = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
   LET $cStory = IF $after != NONE { type::record('story', $after[1]) };
-  LET $cRank = $after[2] ?? ${UNRATED};`;
+  LET $cRank = $after[2];
+  LET $asOf = IF $after[3] != NONE { <datetime> $after[3] } ELSE { time::now() };`;
 
 /**
  * The rows after the cursor, and the order, by sort: `t` is the sort's time, `id` the row's own
@@ -167,7 +168,7 @@ const ROW_FIELDS = `record::id(id) AS key, record::id(story) AS id, action, at A
     {
       LET $story = story;
       LET $entry = { status: status };
-      ${RATING_FACTS}
+      ${ratingFacts()}
     } AS rating`;
 
 /**
@@ -198,7 +199,8 @@ function loggedSql(state: ListState, sort: Sort) {
 
 /**
  * As loggedSql, in the `rating` order: each waiting story's rating is read first, to sort by. They
- * number in the tens, so no stored sort key is needed.
+ * number in the tens, so no stored sort key is needed. Every page sorts by the ratings there were
+ * at the first one (`$asOf`), so one that lands between two pages makes no story repeat or go missing.
  */
 function ratedSql(state: ListState) {
   const order = 'ORDER BY rank ASC, since ASC, key ASC';
@@ -207,7 +209,7 @@ function ratedSql(state: ListState) {
   LET $ranked = (SELECT id, record::id(id) AS key, at AS since, {
       LET $story = story;
       LET $entry = { status: status };
-      LET $facts = ${RATING_FACTS};
+      LET $facts = ${ratingFacts('$asOf')};
       $facts.rating.main ?? ${UNRATED}
     } AS rank
     FROM storyStatusLog WITH INDEX storyStatusLog_queue
@@ -220,7 +222,7 @@ function ratedSql(state: ListState) {
     rows: `SELECT ${ROW_FIELDS}, {
       LET $id = id;
       array::first(SELECT VALUE rank FROM $ranks WHERE id = $id)
-    } AS rank
+    } AS rank, $asOf AS asOf
   FROM $page ${order}`,
   };
 }
@@ -347,6 +349,9 @@ export interface ListRow {
   themes: { id: string; name?: Opt<string> }[];
   /** On a row with a status entry: what its AI check's state is worked out from. */
   rating?: Opt<RatingFacts>;
+  /** With the `rating` sort: what the row is sorted by, and when the first page was read. */
+  rank?: number;
+  asOf?: string;
   standing: {
     state: RowState;
     mediaProblem?: Opt<string>;
@@ -488,10 +493,10 @@ export interface ListQuery {
   format: string | undefined;
   q: string | undefined;
   /**
-   * The last row's [sort time, id] on the page before, and with the `rating` sort its rating, if it
-   * has one; undefined for the first page.
+   * The last row's [sort time, id] on the page before, and with the `rating` sort its rank
+   * and when the first page was read; undefined for the first page.
    */
-  after: [string, string, number?] | undefined;
+  after: [string, string] | [string, string, number, string] | undefined;
   take: number;
   /** Count drafts never sent too, and list them in `all` (Admins only). */
   drafts: boolean;

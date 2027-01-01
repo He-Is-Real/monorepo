@@ -7,15 +7,17 @@ import type { RatingRow } from './ratings.store';
 /**
  * What the database knows about a story's rating (RatingFacts), for a query where `$story` is the
  * story and `$entry` its current status entry. Only ratings made with a saved version count, and only
- * since the story last entered "Waiting for review": an older one is of an earlier sending.
+ * since the story last entered "Waiting for review": an older one is of an earlier sending. With
+ * `until`, a SurrealQL time, ratings made after it are left out.
  */
-export const RATING_FACTS = `{
+export const ratingFacts = (until?: string) => `{
   LET $since = array::max(SELECT VALUE at FROM storyStatusLog WITH INDEX storyStatusLog_story
     WHERE story = $story AND action IN ['sent', 'returnedToQueue']);
   LET $file = $story.mediaFile;
   {
     rating: array::last(SELECT main, error, at, id FROM storyRating
-      WHERE story = $story AND at >= $since AND config.version != NONE ORDER BY at ASC, id ASC),
+      WHERE story = $story AND at >= $since ${until ? `AND at <= ${until}` : ''}
+        AND config.version != NONE ORDER BY at ASC, id ASC),
     waiting: $entry.status = 'pending',
     transcript: fn::story::transcript_state($story.*),
     readyAt: array::max([$since, IF $file != NONE {
@@ -38,7 +40,7 @@ export class StoryRatingsStore {
       `BEGIN TRANSACTION;
        LET $story = type::record('story', $id);
        LET $entry = $story.currentStatus;
-       ${RATING_FACTS};
+       ${ratingFacts()};
        SELECT record::id(id) AS id, at, main, error, areaScores,
          { id: record::id(config), version: config.version, areas: config.areas } AS config
        FROM storyRating WHERE story = $story AND config.version != NONE ORDER BY at DESC, id DESC;

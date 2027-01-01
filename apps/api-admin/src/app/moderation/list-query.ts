@@ -31,41 +31,43 @@ export function parseLimit(raw: string | undefined): number {
 /**
  * The cursor: the sort it pages, and the last row's sort time as the database gave it
  * (to the nanosecond) and its own id, so no row repeats or is skipped. With the `rating` sort, its
- * rating too, if it has one.
+ * rank and when the first page was read too.
  */
 export function encodeCursor(sort: Sort, row: ListRow): string {
   const at = sort === 'changed' ? row.updatedAt : row.since;
-  const main = sort === 'rating' ? row.rating?.rating?.main : undefined;
   return Buffer.from(
     JSON.stringify([
       sort,
       at,
       recordKey(row.key),
-      ...(typeof main === 'number' ? [main] : []),
+      ...(sort === 'rating' ? [row.rank, row.asOf] : []),
     ]),
   ).toString('base64url');
 }
 
-/** A cursor this service gave out for this sort, as [time, id, rating]; anything else is a `400`. */
+const isTime = (v: unknown): v is string =>
+  typeof v === 'string' && isCursorTime(v);
+
+/** A cursor this service gave out for this sort, as ListQuery's `after`; anything else is a `400`. */
 export function decodeCursor(
   raw: string | undefined,
   sort: Sort,
 ): ListQuery['after'] {
   if (raw === undefined) return undefined;
   try {
-    const [given, at, entry, main] = JSON.parse(
+    const [given, at, entry, rank, asOf] = JSON.parse(
       Buffer.from(raw, 'base64url').toString('utf8'),
     ) as unknown[];
     if (
       given === sort &&
-      typeof at === 'string' &&
-      isCursorTime(at) &&
+      isTime(at) &&
       typeof entry === 'string' &&
-      isStoryId(entry) &&
-      (main === undefined ||
-        (sort === 'rating' && typeof main === 'number' && main >= 0))
+      isStoryId(entry)
     ) {
-      return main === undefined ? [at, entry] : [at, entry, main];
+      if (sort !== 'rating') return [at, entry];
+      if (typeof rank === 'number' && isTime(asOf)) {
+        return [at, entry, rank, asOf];
+      }
     }
   } catch {
     // fall through

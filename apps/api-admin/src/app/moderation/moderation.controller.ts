@@ -171,6 +171,7 @@ export class ModerationController {
     // TC14 A: its captions at Bunny follow the decision, once it is saved (never failing it).
     // The saved decision checked that the story's video is the reviewed one.
     await this.media.syncCaptions(id, publishes ? null : reviewed.media);
+    if (action === 'returnedToQueue') await this.aiChecks.reenteredReview(id);
     res.setHeader('ETag', `"${done.tag}"`);
     return { id, version: done.version };
   }
