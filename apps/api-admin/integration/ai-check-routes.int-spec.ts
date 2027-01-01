@@ -239,7 +239,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       );
     });
 
-    it('staff read every test story, those kept back marked, and the words one at a time; nobody else does (REQ-AIC-063)', async () => {
+    it('staff read every test story, those kept back marked, and the words one at a time; nobody else does (REQ-AIC-075)', async () => {
       for (const who of ['Moderator', 'Admin'] as const) {
         const res = await ask(DATASET, who);
         expect(await res.json()).toEqual({ data: [good1, spoken] });
@@ -270,7 +270,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       );
     });
 
-    it('a Moderator and an Admin change the range, one end of it, or the note; the story says who and when (REQ-AIC-060)', async () => {
+    it('a Moderator and an Admin change the range, one end of it, or the note; the story says who and when (REQ-AIC-072)', async () => {
       expect(await save({ expected: { min: 40, max: 60 } }, '"1"')).toEqual({
         status: 200,
         body: { id: 'good1', version: 2 },
@@ -295,7 +295,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       ]);
     });
 
-    it('one kept back for the final check is changed like the rest (REQ-AIC-063)', async () => {
+    it('one kept back for the final check is changed like the rest (REQ-AIC-075)', async () => {
       const path = `${DATASET}/spoken`;
       const before = await read(path);
       const version = Number(before['version']);
@@ -322,7 +322,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       ['text', 'text/plain', '{"expectedNote":"Quux"}'],
       ['nothing said', undefined, Buffer.from('{"expectedNote":"Quux"}')],
     ])(
-      'a save sent as %s is refused, changing nothing (REQ-AIC-060)',
+      'a save sent as %s is refused, changing nothing (REQ-AIC-072)',
       async (_, type, body) => {
         const answer = await save(body, '"1"', 'Moderator', GOOD, type ?? null);
         expect(answer).toMatchObject({
@@ -362,7 +362,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       [{ heldBack: true }, '', 'unknown_field'],
       [{}, '', 'required'],
     ])(
-      'refuses %j, changing nothing (REQ-AIC-060)',
+      'refuses %j, changing nothing (REQ-AIC-072)',
       async (body, pointer, code) => {
         const answer = await save(body, '"1"');
         expect(answer.status).toBe(400);
@@ -380,7 +380,7 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       expect((await read(GOOD))['expectedNote']).toBe(expectedNote);
     });
 
-    it('of two people saving at once one is saved and the other refused; a save without a version is refused too (REQ-AIC-061)', async () => {
+    it('of two people saving at once one is saved and the other refused; a save without a version is refused too (REQ-AIC-073)', async () => {
       const answers = await Promise.all([
         save({ expectedNote: 'One' }, '"1"'),
         save({ expectedNote: 'Two' }, '"1"', 'Admin'),

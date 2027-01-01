@@ -235,7 +235,7 @@ describe('the AI check’s tables', () => {
       });
     });
 
-    it('api-admin changes the range, the note or both: one version up, who and when (REQ-AIC-060)', async () => {
+    it('api-admin changes the range, the note or both: one version up, who and when (REQ-AIC-072)', async () => {
       const from = Date.now();
       const by = 'changedBy = user:moderator';
       for (const [i, set] of [
@@ -283,7 +283,7 @@ describe('the AI check’s tables', () => {
       `transcript = [{ startMs: 0, text: 'Quux' }]`,
       'heldBack = true',
     ])(
-      'the database refuses api-admin any other field: %s, alone or beside a range (REQ-AIC-060)',
+      'the database refuses api-admin any other field: %s, alone or beside a range (REQ-AIC-072)',
       async (change) => {
         const before = await kept();
         for (const set of [
@@ -303,7 +303,7 @@ describe('the AI check’s tables', () => {
       ['one that empties the name', ', changedBy = NONE'],
       ['one that names a person who is not there', ', changedBy = user:nobody'],
     ])(
-      '%s is refused, on a row already changed once too (REQ-AIC-060)',
+      '%s is refused, on a row already changed once too (REQ-AIC-072)',
       async (_, by) => {
         const refused = {
           ok: false,
@@ -325,7 +325,7 @@ describe('the AI check’s tables', () => {
       },
     );
 
-    it('each way to write a save names an existing person, the same one again included (REQ-AIC-060)', async () => {
+    it('each way to write a save names an existing person, the same one again included (REQ-AIC-072)', async () => {
       const write = (how: string) =>
         outcome(admin, `UPDATE ratingTestStory:kept ${how} RETURN NONE`);
       const WAYS: [string, (by: string) => string][] = [

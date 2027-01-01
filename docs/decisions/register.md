@@ -5,10 +5,10 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
-| AITD-6 | 2027-01-01 | AI check test results are judged by today's ranges, and say how many changed since the test ran | REQ-AIC-062 | in force | ai-test-dataset.html |
-| AITD-5 | 2027-01-01 | The AI Test Dataset lists all 100 test stories, the 30 kept back marked and changed like the rest | REQ-AIC-008, REQ-AIC-063 | in force | ai-test-dataset.html |
-| AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-061, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
-| AITD-3 | 2027-01-01 | A test story keeps a version, who last changed it and when; staff change only its range and note | REQ-AIC-060, libs/database/schema/schema-07-ai-check.surql | in force | ai-test-dataset.html |
+| AITD-6 | 2027-01-01 | AI check test results are judged by today's ranges, and say how many changed since the test ran | REQ-AIC-074 | in force | ai-test-dataset.html |
+| AITD-5 | 2027-01-01 | The AI Test Dataset lists all 100 test stories, the 30 kept back marked and changed like the rest | REQ-AIC-008, REQ-AIC-075 | in force | ai-test-dataset.html |
+| AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-073, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
+| AITD-3 | 2027-01-01 | A test story keeps a version, who last changed it and when; staff change only its range and note | REQ-AIC-072, libs/database/schema/schema-07-ai-check.surql | in force | ai-test-dataset.html |
 | AITD-2 | 2027-01-01 | A reset of dev keeps no change made to a test story on the site | REQ-DEVS-007 | in force | ai-test-dataset.html |
 | AIC-2 | 2027-01-01 | The testimony consent and privacy notice that name the AI check replace version 0, in the starting data | REQ-CON-006, REQ-CON-063, libs/database/schema/data/0002-legal-texts.surql | in force | ai-check-terms.html |
 | AIC-1 | 2027-01-01 | The AI check sends a story's words through OpenRouter to TypeSafe AI, with zero data retention required | PRIN-06, REQ-CON-063, libs/database/schema/data/0002-legal-texts.surql | approved, not built | ai-check-terms.html |

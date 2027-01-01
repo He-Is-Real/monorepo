@@ -365,7 +365,7 @@ describe('the AI check (api-admin)', () => {
       );
     });
 
-    it('a test is judged by today’s ranges, and says how many working stories changed since it ran (REQ-AIC-062)', async () => {
+    it('a test is judged by today’s ranges, and says how many working stories changed since it ran (REQ-AIC-074)', async () => {
       // One test a minute ago and one dated a minute from now: the changes fall between them.
       const earlier = await save(1);
       const later = await save(2, config({ systemPrompt: 'Wobble' }));

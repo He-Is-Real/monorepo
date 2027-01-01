@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-064
+Next id: REQ-AIC-076
 
 The AI check rates a story before it is reviewed. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -18,15 +18,15 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-005** When a test story is rated, its result is as expected if the main rating is inside the story's range. Good stories marked down, bad stories passed and bad stories out of range are counted apart, and a miss by 5 points or less is also "close". [AITS-7]
 - **REQ-AIC-006** When a test has run for 10 minutes, it is finished, and every story without a rating counts as "couldn't be made". The newest test is the one shown. [AICB-1]
 - **REQ-AIC-007** When a draft is tested and then saved unchanged, the saved version shows the draft's test results. Moderators see the results of saved versions. [AICB-1]
-- **REQ-AIC-008** While a test story is kept back for the final check, the AI check's ratings and test results show nothing about it except the final check's counts. Only the AI Test Dataset lists it (REQ-AIC-063). [AITD-5]
+- **REQ-AIC-008** While a test story is kept back for the final check, the AI check's ratings and test results show nothing about it except the final check's counts. Only the AI Test Dataset lists it (REQ-AIC-075). [AITD-5]
 - **REQ-AIC-009** When a Moderator or Admin opens the AI check, it shows the story most recently rated with a saved version. [AIM-21]
 
 ## The AI Test Dataset
 
-- **REQ-AIC-060** When a Moderator or Admin changes a test story's expected range or its note, nothing else about the story changes. The story then names who last saved it, and when. [AITD-3]
-- **REQ-AIC-061** When two people save the same test story at once, the first save stands and the second is refused, with nothing written. [AITD-4]
-- **REQ-AIC-062** When a test story's range changes, every test is judged by the new range, earlier ones too. A test's results say how many working test stories were saved since it ran. [AITD-6]
-- **REQ-AIC-063** Moderators and Admins can read every test story with its words, range and note, and change any range or note. One kept back for the final check is marked. [AITD-5]
+- **REQ-AIC-072** When a Moderator or Admin changes a test story's expected range or its note, nothing else about the story changes. The story then names who last saved it, and when. [AITD-3]
+- **REQ-AIC-073** When two people save the same test story at once, the first save stands and the second is refused, with nothing written. [AITD-4]
+- **REQ-AIC-074** When a test story's range changes, every test is judged by the new range, earlier ones too. A test's results say how many working test stories were saved since it ran. [AITD-6]
+- **REQ-AIC-075** Moderators and Admins can read every test story with its words, range and note, and change any range or note. One kept back for the final check is marked. [AITD-5]
 
 ## Whether it is on
 
