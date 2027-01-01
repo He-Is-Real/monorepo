@@ -67,11 +67,11 @@ export const LOG_FIELDS: readonly string[] = [
   'external.kms.calls',
   'external.kms.ms',
   'external.kms.status',
-  // Housekeeping's hand-run media resend: its publishes to media-jobs.
   // workflow's AI check: its calls for ratings.
   'external.openrouter.calls',
   'external.openrouter.ms',
   'external.openrouter.status',
+  // Housekeeping's hand-run media resend: its publishes to media-jobs.
   'external.pubsub.calls',
   'external.pubsub.ms',
   'external.pubsub.status',
