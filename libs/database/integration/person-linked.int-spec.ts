@@ -47,7 +47,7 @@ const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   storyRating: 'linked', // story → submitter (the AI check's ratings)
   // The AI check's prompt and areas, with the Admin who saved them, like the legal texts.
   ratingConfig: 'none',
-  ratingTestStory: 'none', // test stories: no owner and no link to one
+  ratingTestStory: 'none', // test stories: no owner; who last changed one, like ratingConfig's savedBy
   submissionSettings: 'none', // the limits an admin sets
   // The Staff page's list: staff work emails and roles, no link to `user`; not story
   // data, so erasure doesn't touch it (removed on the Staff page instead).

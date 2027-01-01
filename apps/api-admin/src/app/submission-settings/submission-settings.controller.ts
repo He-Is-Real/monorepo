@@ -145,7 +145,7 @@ function checkPictureTime(s: SubmissionSettings) {
 }
 
 /** `If-Match: "<version>"`: the version, undefined when missing, or 'invalid'. */
-function parseIfMatch(
+export function parseIfMatch(
   header: string | undefined,
 ): number | undefined | 'invalid' {
   if (header === undefined || header.trim() === '') return undefined;

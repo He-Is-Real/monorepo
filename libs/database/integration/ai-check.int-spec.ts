@@ -191,6 +191,9 @@ describe('the AI check’s tables', () => {
           storyRating: 'main = 99',
           ratingTestStory: `title = 'Quux'`,
         }[table];
+        // api-admin may update a test story, so there the database answers why not (below).
+        const saves = (db: Surreal) =>
+          db === admin && table === 'ratingTestStory';
         for (const db of [
           admin,
           workflow,
@@ -199,12 +202,174 @@ describe('the AI check’s tables', () => {
           publicRead,
           ann,
         ]) {
-          await run(db, `UPDATE ${table} SET ${change}`);
+          if (!saves(db)) await run(db, `UPDATE ${table} SET ${change}`);
           await run(db, `DELETE ${table}`);
         }
         expect(await rows(migrator, `SELECT * FROM ${table}`)).toEqual(before);
       },
     );
+  });
+
+  describe('saving what we expect of a test story', () => {
+    const KEPT = 'SELECT * FROM ONLY ratingTestStory:kept';
+    const kept = async () =>
+      (await rows<Record<string, unknown>>(migrator, KEPT))[0];
+    const save = (db: Surreal, set: string) =>
+      outcome(db, `UPDATE ratingTestStory:kept SET ${set} RETURN NONE`);
+
+    beforeEach(async () => {
+      await run(
+        migrator,
+        'DELETE storyRating WHERE story = ratingTestStory:kept',
+      );
+      await run(migrator, 'DELETE ratingTestStory:kept');
+      await run(migrator, CREATE_TEST_STORY, { id: 'kept', row: TEST_STORY });
+    });
+
+    it('a new one is version 1, and nobody has changed it', async () => {
+      expect(await kept()).toEqual({
+        ...TEST_STORY,
+        id: 'ratingTestStory:kept',
+        themeRefs: [],
+        version: 1,
+      });
+    });
+
+    it('api-admin changes the range, the note or both: one version up, who and when (REQ-AIC-072)', async () => {
+      const from = Date.now();
+      const by = 'changedBy = user:moderator';
+      for (const [i, set] of [
+        'expected = { min: 20, max: 40 }',
+        `expectedNote = 'Xyzzy'`,
+        `expected.max = 50, expectedNote = 'Quux'`,
+      ].entries()) {
+        expect(await save(admin, `${set}, ${by}`)).toMatchObject({ ok: true });
+        expect((await kept())?.['version']).toBe(i + 2);
+      }
+      const { changedAt, ...rest } = (await kept()) ?? {};
+      expect(rest).toEqual({
+        ...TEST_STORY,
+        id: 'ratingTestStory:kept',
+        themeRefs: [],
+        expected: { min: 20, max: 50 },
+        expectedNote: 'Quux',
+        version: 4,
+        changedBy: 'user:moderator',
+      });
+      // The container's clock may differ a little from this machine's.
+      expect(Math.abs(Date.parse(String(changedAt)) - from)).toBeLessThan(
+        60_000,
+      );
+    });
+
+    it('the version and the time are the database’s, whatever is sent', async () => {
+      await save(
+        admin,
+        `version = 40, changedAt = d'2001-01-01T00:00:00Z', changedBy = user:moderator`,
+      );
+      const row = await kept();
+      expect(row?.['version']).toBe(2);
+      expect(Date.parse(String(row?.['changedAt']))).toBeGreaterThan(
+        Date.parse('2020-01-01'),
+      );
+    });
+
+    it.each([
+      `title = 'Quux'`,
+      `body = 'Quux'`,
+      'body = NONE',
+      `primaryFormat = 'audio'`,
+      'themeRefs = [theme:one]',
+      `transcript = [{ startMs: 0, text: 'Quux' }]`,
+      'heldBack = true',
+    ])(
+      'the database refuses api-admin any other field: %s, alone or beside a range (REQ-AIC-072)',
+      async (change) => {
+        const before = await kept();
+        for (const set of [
+          change,
+          `${change}, expected = { min: 20, max: 40 }, changedBy = user:moderator`,
+        ])
+          expect(await save(admin, set)).toEqual({
+            ok: false,
+            error: expect.stringContaining('range and note'),
+          });
+        expect(await kept()).toEqual(before);
+      },
+    );
+
+    it.each([
+      ['a save that names nobody', ''],
+      ['one that empties the name', ', changedBy = NONE'],
+      ['one that names a person who is not there', ', changedBy = user:nobody'],
+    ])(
+      '%s is refused, on a row already changed once too (REQ-AIC-072)',
+      async (_, by) => {
+        const refused = {
+          ok: false,
+          error: expect.stringContaining('changedBy'),
+        };
+        const change = `expectedNote = 'Quux'${by}`;
+        for (const changes of [0, 1]) {
+          if (changes)
+            expect(
+              await save(
+                admin,
+                `expectedNote = 'X', changedBy = user:moderator`,
+              ),
+            ).toMatchObject({ ok: true });
+          const before = await kept();
+          expect(await save(admin, change)).toEqual(refused);
+          expect(await kept()).toEqual(before);
+        }
+      },
+    );
+
+    it('each way to write a save names an existing person, the same one again included (REQ-AIC-072)', async () => {
+      const write = (how: string) =>
+        outcome(admin, `UPDATE ratingTestStory:kept ${how} RETURN NONE`);
+      const WAYS: [string, (by: string) => string][] = [
+        [
+          'SET',
+          (by) => `SET expectedNote = 'Quux'${by && `, changedBy = ${by}`}`,
+        ],
+        [
+          'MERGE',
+          (by) => `MERGE { expectedNote: 'Quux'${by && `, changedBy: ${by}`} }`,
+        ],
+        [
+          'PATCH',
+          (by) =>
+            `PATCH [{ op: 'replace', path: '/expectedNote', value: 'Quux' }${
+              by && `, { op: 'replace', path: '/changedBy', value: ${by} }`
+            }]`,
+        ],
+      ];
+      await save(admin, `expectedNote = 'X', changedBy = user:moderator`);
+      for (const [name, how] of WAYS) {
+        const before = await kept();
+        for (const by of ['', 'user:nobody'])
+          expect(await write(how(by)), `${name} ${by}`).toMatchObject({
+            ok: false,
+          });
+        expect(await kept()).toEqual(before);
+      }
+      for (const [name, how] of WAYS.slice(0, 2))
+        expect(await write(how('user:moderator')), name).toMatchObject({
+          ok: true,
+        });
+      expect(await kept()).toMatchObject({
+        version: 4,
+        changedBy: 'user:moderator',
+      });
+    });
+
+    it('every other service’s save changes nothing', async () => {
+      const before = await kept();
+      for (const db of [workflow, apiUser, housekeeping, publicRead, ann])
+        await save(db, `expectedNote = 'Quux', changedBy = user:moderator`);
+      expect(await kept()).toEqual(before);
+    });
   });
 
   describe('values', () => {

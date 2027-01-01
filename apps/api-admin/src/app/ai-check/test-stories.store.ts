@@ -32,6 +32,8 @@ export interface RunRatingRow {
 export interface TestResults {
   areas: Area[];
   run: Run | null;
+  /** How many working test stories were saved on the site since that run started; 0 with no run. */
+  changedSinceRun: number;
   data: (TestStoryRow & Verdict & { rating?: RunRatingRow })[];
   summary: RunSummary;
   finalCheck: { run: Run; summary: RunSummary } | null;
@@ -58,7 +60,7 @@ export class TestStoriesStore {
       `BEGIN TRANSACTION; ${SAME_CONFIGS}
        LET $stories = (SELECT VALUE id FROM ratingTestStory);
        IF $c != NONE { { version: $c.version, areas: $c.areas } };
-       SELECT record::id(id) AS id, title, primaryFormat, expected, expectedNote
+       SELECT record::id(id) AS id, title, primaryFormat, expected, expectedNote, changedAt
          FROM ratingTestStory WHERE heldBack = false ORDER BY id;
        SELECT record::id(id) AS id, expected FROM ratingTestStory WHERE heldBack = true;
        SELECT record::id(id) AS id, record::id(story) AS story, at, main, error, areaScores
@@ -68,7 +70,7 @@ export class TestStoriesStore {
     );
     const [config, working, heldBack, ratings] = answers.slice(-5, -1) as [
       { version?: number | null; areas: Area[] } | null | undefined,
-      TestStoryRow[],
+      (TestStoryRow & { changedAt?: string | null })[],
       Pick<TestStoryRow, 'id' | 'expected'>[],
       RunRatingRow[],
     ];
@@ -79,7 +81,14 @@ export class TestStoriesStore {
     return {
       areas: config.areas,
       run: test?.run ?? null,
-      data: working.map((s) => {
+      changedSinceRun: test
+        ? working.filter(
+            (s) =>
+              s.changedAt &&
+              new Date(s.changedAt) > new Date(test.run.startedAt),
+          ).length
+        : 0,
+      data: working.map(({ changedAt: _, ...s }) => {
         const rating = test?.ratings.get(s.id);
         return { ...s, rating, ...judge(s.expected, rating?.main) };
       }),

@@ -10,3 +10,4 @@ export * from './lib/rate-limit/rate-limit.module';
 export * from './lib/log-keys';
 export * from './lib/wide-events';
 export * from './lib/security-headers';
+export { errorKindText } from './lib/withheld-error';
