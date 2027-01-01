@@ -444,10 +444,15 @@ test.describe('the AI check', () => {
     }).toPass();
     await page.clock.fastForward(asked + 599_000 - (await now()));
     await expect(again(page)).toBeDisabled();
-    await page.clock.runFor(1_000);
-    await expect(card(page).getByRole('status')).toHaveText(
-      'No rating has come back after 10 minutes. You can check again.',
-    );
+    // The 10 minutes began once the press was answered, by when the clock may have gone on a little.
+    // A read gives up after 30 seconds: the end comes well before one more would.
+    await expect(async () => {
+      await page.clock.runFor(1_000);
+      expect(await card(page).getByRole('status').textContent()).toBe(
+        'No rating has come back after 10 minutes. You can check again.',
+      );
+    }).toPass();
+    expect((await now()) - asked).toBeLessThan(620_000);
     await expect(again(page)).toBeEnabled();
   });
 
