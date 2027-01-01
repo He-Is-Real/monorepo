@@ -295,6 +295,15 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   `/third-party-licences.txt` (written by `web:prune`); a new icon is drawn in the same
   style, Lucide's where it has one. About's values, Next steps, the Dialog's close button, Admin
   themes' pills, the thumbnail crop's zoom buttons, My submissions in the account menu, "Back to the list" on a story under review.
+- `Combobox`: a text box that lists what matches as you type, to choose one: the ARIA combobox
+  pattern (arrow keys, Enter, Escape; focus stays in the box). The page finds the options and passes
+  them as `groups`, each with an optional small `heading`; an option's `detail` (a `StatusBadge`) sits
+  at its end, and `match` is bold in its words. `message` says "Looking…" or that nothing matches;
+  `onEnter` takes what was typed when nothing is highlighted. The story search on the AI check's page.
+- `TubeMap`: how two inputs become scores, as an inline drawing in the theme's colours: each of the two
+  `branches` merges its parts, both meet at the `interchange`, and the line runs through a stop per
+  score (success from 75, warning from 50, danger below) to the `terminus`. Every station is a link of
+  at least 44 px. It scrolls sideways inside its box on a narrow screen. The AI check's page.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.
 - `browserThemeColour`: the page background, light and dark, for `theme-color` meta tags.
 
