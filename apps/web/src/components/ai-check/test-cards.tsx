@@ -43,10 +43,13 @@ const startedAt = (run: TestRun) =>
 
 /** The newest test of one configuration, or why there is nothing of it to show. */
 export function TestCard({
-  results: { run, data, summary },
+  results: { run, changedSinceRun, data, summary },
   tested,
   ...props
-}: Omit<Parameters<typeof Finished>[0], 'run' | 'data' | 'summary'> & {
+}: Omit<
+  Parameters<typeof Finished>[0],
+  'run' | 'changed' | 'data' | 'summary'
+> & {
   results: TestResults;
 }) {
   if (!run)
@@ -61,6 +64,7 @@ export function TestCard({
   return (
     <Finished
       run={run}
+      changed={changedSinceRun}
       data={data}
       summary={summary}
       tested={tested}
@@ -73,6 +77,7 @@ export function TestCard({
 function Finished({
   client,
   run,
+  changed,
   data,
   summary,
   name,
@@ -81,6 +86,8 @@ function Finished({
 }: {
   client: ApiUser;
   run: TestRun;
+  /** How many of its stories were saved since it started. */
+  changed: number;
   data: TestStory[];
   summary: TestSummary;
   name: string;
@@ -102,6 +109,15 @@ function Finished({
             {startedAt(run)}
           </Text>
           {tested.stale && <DraftChanged />}
+          {changed > 0 && (
+            <Text size="small" tone="quiet" data-tests-ranges="">
+              Judged by today’s ranges.{' '}
+              {changed === 1
+                ? '1 test story was'
+                : `${changed} test stories were`}{' '}
+              changed since this test ran.
+            </Text>
+          )}
         </div>
         {others.length > 0 && (
           <div className="w-full sm:w-48">

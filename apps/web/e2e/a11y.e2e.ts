@@ -473,6 +473,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
       (p) => p.locator('[data-map-scores]', { hasText: 'version 2' }),
     ],
   ),
+  ...(['admin-', 'moderator-'] as const).map((who): (typeof STAFF)[number] => [
+    who,
+    '/admin/ai-test-dataset',
+    'AI Test Dataset',
+    (p) => p.locator('[data-dataset-story="ts_kettle"]'),
+  ]),
 ];
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -830,6 +836,34 @@ for (const scheme of ['light', 'dark'] as const) {
         await expectAccessible(page);
       });
     }
+
+    test('an open story of the AI Test Dataset, changed, wrong and behind someone else’s change, meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (s) => window.localStorage.setItem('e2e-session', s),
+        `moderator-ai-raced-${randomUUID().slice(0, 8)}`,
+      );
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/admin/ai-test-dataset`,
+        'AI Test Dataset',
+        (p) => p.locator('[data-dataset-story="ts_kettle"]'),
+      );
+      const row = page.locator('[data-dataset-story="ts_kettle"]');
+      await row.getByRole('button').click();
+      await row.getByLabel('Lowest').fill('90');
+      await expect(row.getByRole('alert')).toBeVisible();
+      await expectAccessible(page);
+      await row.getByLabel('Lowest').fill('10');
+      await row.getByRole('button', { name: 'Save' }).click();
+      await expect(row.getByRole('button', { name: 'Reload' })).toBeVisible();
+      await expectAccessible(page);
+      await row.getByRole('button', { name: 'Reload' }).click();
+      await row.getByRole('button', { name: 'Save' }).click();
+      await expect(page.locator('[data-dataset-saved]')).toBeVisible();
+      await expectAccessible(page);
+    });
 
     test('the AI check’s runs keep their ratings readable while pointed at (REQ-LOOK-051)', async ({
       page,

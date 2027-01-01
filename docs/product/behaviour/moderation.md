@@ -40,7 +40,7 @@ Next id: REQ-MOD-192
 
 ## Who moderates
 
-- **REQ-MOD-018** The staff menu shows "Moderation" and "Staff" to Moderators and Admins; the other staff pages are for Admins only. [J-2027-01-01c]
+- **REQ-MOD-018** The staff menu shows "Moderation", "AI check", "AI Test Dataset" and "Staff" to Moderators and Admins; the other staff pages are for Admins only. [AITD-1]
 - **REQ-MOD-019** Every moderation request from anyone below Moderator is refused. [G24]
 - **REQ-MOD-020** Moderators and Admins may decide on their own stories. [J-2026-11-11-MODb]
 - **REQ-MOD-021** Any Moderator or Admin can decide any story waiting for review: there is no pick-up locking, escalation or assignment. [J-2026-11-11-MOD]

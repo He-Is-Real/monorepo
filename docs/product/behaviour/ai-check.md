@@ -2,7 +2,19 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-098
+Next id: REQ-AIC-105
+
+## Contents
+
+- The configuration
+- The test stories
+- The AI Test Dataset
+- Whether it is on
+- How a rating is made
+- What Moderators see
+- The moderators' pages
+- The AI check page
+- The AI Test Dataset page
 
 The AI check rates a story before it is reviewed. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -83,3 +95,13 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-095** On the AI check page a Moderator sees the test results of the version in use, and no button to start a test. [AITS-13]
 - **REQ-AIC-096** While test stories are not sent to the AI, an Admin cannot start a test or a final check, and the AI check page says the check is off. Earlier results still show. [AICB-1]
 - **REQ-AIC-097** When an Admin changes the draft after its test or final check, the AI check page says beside those results that the draft has changed since. [AITS-13]
+
+## The AI Test Dataset page
+
+- **REQ-AIC-098** The AI Test Dataset page (Moderators and Admins) lists every test story with its title, whether it is written, video or audio, its expected range and its note. The first 20 show, and "Show 20 more" adds the next. [AITD-1]
+- **REQ-AIC-099** On the AI Test Dataset page a search by title and one filter at a time narrow the list: "Should pass" (lowest 75 or more), "Clear fail" (highest 30 or less), "Marginal" (any other range) or "Kept back". Each filter shows how many stories it holds. [AITD-1]
+- **REQ-AIC-100** When a Moderator or Admin opens a story on the AI Test Dataset page, it shows the story's words, who last changed it and when, or that nobody has. One story is open at a time. [AITD-1]
+- **REQ-AIC-101** While a change on the AI Test Dataset page isn't saved, its story is marked "Not saved" and keeps what was typed, also while closed, until it is saved or cancelled. The browser warns before the page is closed or reloaded. [AITD-1]
+- **REQ-AIC-102** On the AI Test Dataset page a range is set with a quick choice or as two whole numbers from 0 to 100, and the note has 1 to 500 characters. While either is wrong, the page says why and saves nothing. [AITD-1]
+- **REQ-AIC-103** The AI Test Dataset page never shows what the AI gave a story, and says why. [AITD-1]
+- **REQ-AIC-104** When someone else saved a test story meanwhile, the AI Test Dataset page asks to reload, then shows their change and keeps what was typed, not saved yet. [AITD-4]

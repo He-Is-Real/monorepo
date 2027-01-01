@@ -105,4 +105,115 @@ function RatingFigure({
   );
 }
 
-export { RatingBar, RatingFigure, RatingScore };
+/** A range of ratings: its lowest and its highest, each from 0 to 100. */
+interface RatingRange {
+  min: number;
+  max: number;
+}
+
+/** Where a group of ratings ends and the next begins, in percent: between 30 and 31, and 74 and 75. */
+const CUTS = [30.5, 74.5] as const;
+const ENDS = [
+  { at: 0, label: '0', move: '' },
+  { at: CUTS[0], label: '30', move: '-translate-x-1/2' },
+  { at: CUTS[1], label: '75', move: '-translate-x-1/2' },
+  { at: 100, label: '100', move: '-translate-x-full' },
+];
+
+/**
+ * A range of ratings on a line from 0 to 100. Put its numbers beside it: on its own it is
+ * `aria-hidden`. With `groups`, the names of the ratings up to 30, 31 to 74 and from 75, it is the
+ * tall one: it marks where they meet, and screen readers hear the range. `range` is null while there
+ * is none to draw. Pass its place only.
+ */
+function RatingRangeBar({
+  range,
+  groups,
+  className,
+}: {
+  range: RatingRange | null;
+  groups?: readonly [string, string, string];
+  className?: string;
+}) {
+  const track = (
+    <span
+      className={cn(
+        'relative block rounded-full bg-surface inset-ring inset-ring-border-hover',
+        groups ? 'h-3' : 'h-1.5',
+      )}
+    >
+      {range && (
+        <span
+          className="absolute inset-y-0 min-w-1 rounded-full bg-primary forced-colors:bg-[CanvasText]"
+          style={{
+            left: `min(${range.min}%, 100% - 0.25rem)`,
+            width: `${range.max - range.min}%`,
+          }}
+        />
+      )}
+      {groups &&
+        CUTS.map((at) => (
+          <span
+            key={at}
+            className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-secondary-text forced-colors:bg-[CanvasText]"
+            style={{ left: `${at}%` }}
+          />
+        ))}
+    </span>
+  );
+  if (!groups)
+    return (
+      <span
+        data-slot="rating-range"
+        aria-hidden="true"
+        className={cn('block', className)}
+      >
+        {track}
+      </span>
+    );
+  const widths = [CUTS[0], CUTS[1] - CUTS[0], 100 - CUTS[1]];
+  return (
+    <div
+      data-slot="rating-range"
+      role="img"
+      aria-label={
+        range
+          ? `The range ${range.min} to ${range.max} on a line from 0 to 100`
+          : 'No range to show'
+      }
+      className={cn('text-xs text-secondary-text', className)}
+    >
+      <div className="mb-1.5 flex items-end text-center">
+        {groups.map((name, i) => (
+          <span
+            key={name}
+            className="min-w-0 px-0.5"
+            style={{ width: `${widths[i]}%` }}
+          >
+            {name}
+          </span>
+        ))}
+      </div>
+      {track}
+      <div className="relative mt-1.5 h-[1lh] tabular-nums">
+        {ENDS.map(({ at, label, move }) => (
+          <span
+            key={label}
+            className={cn('absolute whitespace-nowrap', move)}
+            style={{ left: `${at}%` }}
+          >
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export {
+  RatingBar,
+  RatingFigure,
+  type RatingRange,
+  RatingRangeBar,
+  RatingScore,
+};

@@ -12,8 +12,11 @@
 // - `ai-many` has 20 areas with long titles, and 70 working test stories;
 // - `ai-untested` has tested no version, `ai-empty` has no test stories;
 // - `ai-clash` has another Admin start the same test just before its first one (409 `test_run_in_progress`).
+// The AI Test Dataset is stub-ai-dataset.mjs; what is saved there is what a test is judged by here.
 // A test shows from the second look at its configuration's results, and is finished at the third.
 // A rating asked for is there from the second look at it.
+
+import { aiDataset, rangesOf } from './stub-ai-dataset.mjs';
 
 const AT = (hour) => new Date(Date.UTC(2026, 11, 28, hour)).toISOString();
 const GUIDANCE = 'Blue lamps hum. A made-up line that asks for nothing. ';
@@ -257,6 +260,12 @@ export async function aiAdmin(req, res, url, token, role, io) {
     );
   const rating = /^\/v1\/admin\/ratings\/([^/]+)$/.exec(path);
   const list = path === '/v1/admin/rating-configs';
+  if (path.startsWith('/v1/admin/rating-test-stories'))
+    return aiDataset(req, res, path, token, role, io, testsOf(token), (id) => {
+      // A version's test counts the stories saved since it ran.
+      for (const { runs } of stateOf(token).configs)
+        if (runs.working) (runs.working.changed ??= new Set()).add(id);
+    });
   if (!again && !config && !rating && !list) return false;
 
   const admin = role === 'Admin';
@@ -435,13 +444,15 @@ export async function aiAdmin(req, res, url, token, role, io) {
   }
   if (get && !part) return io.cached(req, res, full(found));
   if (get && part === '/test-results') {
-    const stories = testsOf(token);
+    const stories = rangesOf(token, testsOf(token));
     const lost = MAINS[found.version] ? 0 : 1;
     const run = runNow(found.runs.working, stories.length, lost);
     const held = runNow(found.runs.heldBack, HELD_BACK);
     return io.cached(req, res, {
       run,
-      changedSinceRun: 0,
+      changedSinceRun: run
+        ? stories.filter((t) => found.runs.working.changed?.has(t.id)).length
+        : 0,
       ...resultsOf(found, stories, run),
       finalCheck: held && {
         run: held,

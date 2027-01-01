@@ -101,6 +101,8 @@ export interface TestSummary {
 /** api-admin's `RatingTestResults`: one configuration's newest test and final check. */
 export interface TestResults {
   run: TestRun | null;
+  /** How many of the working stories had their range or note saved since that run started. */
+  changedSinceRun: number;
   data: TestStory[];
   summary: TestSummary;
   /** Counts only, never which stories (AITS-8). */

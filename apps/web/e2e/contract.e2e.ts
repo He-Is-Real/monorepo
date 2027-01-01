@@ -755,6 +755,67 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
   );
 });
 
+// project#393: the stub api-admin's AI Test Dataset (/admin/ai-test-dataset) answers as api-admin.yaml says.
+test('the stub api-admin’s AI Test Dataset fits the contract', async ({
+  request,
+}) => {
+  const list = '/v1/admin/rating-test-stories';
+  const call = async (
+    who: string,
+    method: 'GET' | 'PATCH',
+    path: string,
+    { body, ...headers }: { body?: string } & Record<string, string> = {},
+  ) => {
+    const res = await request.fetch(`${STUB_USER_URL}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${fixtureToken(who)}`,
+        'content-type': 'application/merge-patch+json',
+        ...headers,
+      },
+      data: body,
+    });
+    const answer = JSON.parse(await res.text());
+    expect(
+      adminContract.problems({
+        method,
+        path,
+        status: res.status(),
+        contentType: res.headers()['content-type'] ?? null,
+        body: answer,
+      }),
+      `${who} ${method} ${path} ${res.status()}`,
+    ).toEqual([]);
+    return { status: res.status(), body: answer };
+  };
+  const who = `moderator-ai-many-${Date.now()}`;
+  const { data } = (await call(who, 'GET', list)).body;
+  expect(data).toHaveLength(100);
+  for (const { id } of data.slice(0, 3))
+    await call(who, 'GET', `${list}/${id}`);
+  const path = `${list}/${data[0].id}`;
+  const note = JSON.stringify({ expectedNote: 'Nonsense.' });
+  const save = (body: string, headers: Record<string, string> = {}) =>
+    call(who, 'PATCH', path, { 'if-match': '"1"', body, ...headers });
+  for (const body of [
+    '{}',
+    '{"title":"x"}',
+    '{"expected":{"min":101}}',
+    '{"expected":{"min":80,"max":20}}',
+    '{"expectedNote":" "}',
+    JSON.stringify({ expectedNote: 'x'.repeat(501) }),
+  ])
+    expect((await save(body)).status, body.slice(0, 40)).toBe(400);
+  expect(
+    (await save(note, { 'content-type': 'application/json' })).status,
+  ).toBe(400);
+  expect((await call(who, 'PATCH', path, { body: note })).status).toBe(428);
+  expect((await save(note)).body).toEqual({ id: data[0].id, version: 2 });
+  expect((await save(note)).body.code).toBe('stale_version');
+  expect((await call(who, 'GET', `${list}/no_such`)).status).toBe(404);
+  expect((await call('user', 'GET', list)).status).toBe(403);
+});
+
 test('the stub api-admin’s read of whether the AI check is on fits the contract', async ({
   request,
 }) => {

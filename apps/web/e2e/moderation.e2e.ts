@@ -186,11 +186,12 @@ test.describe('moderation', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Moderation' }),
     ).toBeVisible();
-    // A moderator's menu has Moderation, AI check and Staff: the other staff pages are for admins.
+    // A moderator's menu has these four: the other staff pages are for admins.
     const menu = page.getByRole('navigation', { name: 'Admin pages' });
     await expect(menu.getByRole('link')).toHaveText([
       'Moderation',
       'AI check',
+      'AI Test Dataset',
       'Staff',
     ]);
 
@@ -1988,6 +1989,7 @@ test.describe('moderation', () => {
     ).toHaveText([
       'Moderation',
       'AI check',
+      'AI Test Dataset',
       'Consent & legal',
       'Get ready texts',
       'Submission limits',

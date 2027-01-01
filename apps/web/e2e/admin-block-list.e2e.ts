@@ -935,6 +935,7 @@ test.describe('/admin/block-list', () => {
     await expect(nav.getByRole('link')).toHaveText([
       'Moderation',
       'AI check',
+      'AI Test Dataset',
       'Staff',
     ]);
   });

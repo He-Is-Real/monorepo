@@ -48,6 +48,7 @@ test.describe('/admin', () => {
     await expect(menu(page).getByRole('link')).toHaveText([
       'Moderation',
       'AI check',
+      'AI Test Dataset',
       'Consent & legal',
       'Get ready texts',
       'Submission limits',
@@ -69,7 +70,7 @@ test.describe('/admin', () => {
     ).toBeVisible();
   });
 
-  test('a moderator sees Moderation, AI check and Staff only, neither current (REQ-ADM-013)', async ({
+  test('a moderator sees Moderation, AI check, AI Test Dataset and Staff only, none current (REQ-ADM-013)', async ({
     page,
   }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);
@@ -77,6 +78,7 @@ test.describe('/admin', () => {
     await expect(menu(page).getByRole('link')).toHaveText([
       'Moderation',
       'AI check',
+      'AI Test Dataset',
       'Staff',
     ]);
     await expect(menu(page).locator('[aria-current]')).toHaveCount(0);
