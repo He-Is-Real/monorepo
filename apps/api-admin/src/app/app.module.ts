@@ -38,6 +38,11 @@ import {
   SubmissionSettingsController,
   SubmissionSettingsModule,
 } from './submission-settings/submission-settings.controller';
+import { AiCheckController } from './ai-check/ai-check.controller';
+import { AiCheckModule } from './ai-check/ai-check.module';
+import { RatingConfigsController } from './ai-check/rating-configs.controller';
+import { RatingsController } from './ai-check/ratings.controller';
+import { TestResultsController } from './ai-check/test-results.controller';
 import { BODY_PARSERS } from './body-parser';
 import { signInRefusal } from './sign-in-refusal';
 import { StaffProblemFilter } from './staff-problem.filter';
@@ -59,6 +64,7 @@ import { ThemesController, ThemesModule } from './themes/themes.controller';
     // Moderators' one-hour player and picture links (M3 plan PR 1, concern C6), signed like
     // api-public-read's; without the BUNNY_* variables signing is off and links are null.
     MediaUrlsModule,
+    AiCheckModule,
     AllStoriesModule,
     BlockListModule,
     LegalDocumentsModule,
@@ -91,12 +97,16 @@ export class AppModule implements NestModule {
     consumer
       .apply(limits.refusals('staffRefused', signInRefusal(this.people)))
       .forRoutes(
+        AiCheckController,
         AllStoriesController,
         BlockListController,
         LegalDocumentsController,
         ModerationController,
+        RatingConfigsController,
+        RatingsController,
         StaffController,
         SubmissionSettingsController,
+        TestResultsController,
         ThemesController,
       );
     consumer.apply(limits.for('health')).forRoutes(HealthController);

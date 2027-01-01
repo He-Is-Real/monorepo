@@ -166,6 +166,8 @@ short-lived upload credentials.
     again to the same version changes nothing. No `Idempotency-Key` either.
   - `POST /v1/admin/legal-documents/{document}/versions`: the body names the version it saves as;
     the database refuses anything but the next number (`409 document_changed`).
+  - `POST /v1/admin/rating-configs`: the same (`409 configuration_changed`). A draft has no number: one with
+    the same words as the Admin's newest draft answers that draft.
   - `DELETE /v1/account` (`EraseAccount`): erasure must always succeed, whatever the person's
     data looks like at that moment, and there is no single version across everything it deletes.
   - `PUT`/`DELETE /v1/account/favourites/{storyId}` and `/v1/account/helped/{storyId}`: unversioned
@@ -179,7 +181,8 @@ short-lived upload credentials.
   request hash + the `{ id, version }` response for 24 hours (pruned nightly). A retry with the same
   body replays the stored response; the same key with a different body → `422`; no key → `400`.
 - Not needed on idempotent methods (`PUT`, `DELETE`) or on creates with a natural key (a legal
-  text's next version), where a repeat gets `409`.
+  text's next version, an AI check configuration's), where a repeat gets `409`. Nor where a second
+  press is meant to do it again: asking the AI check for one more rating.
 - **Webhooks** deduplicate on the provider's event ID (`svix-id`, Stripe `event.id`) in the same
   table, and acknowledge duplicates without applying them again.
 

@@ -56,6 +56,8 @@ tags:
     description: 'Blocked emails and IP addresses, at /admin/block-list (Admins only).'
   - name: Themes
     description: 'Theme categories and themes (themes plan v3).'
+  - name: AiCheck
+    description: 'The AI check: its configuration, its ratings and its test stories.'
   - name: LegalDocuments
     description: 'The privacy policy and terms of use: their numbered versions and publishing.'
   - name: SubmissionSettings
@@ -1268,6 +1270,393 @@ paths:
           $ref: './components.yaml#/components/responses/NotFound'
         '409':
           $ref: './components.yaml#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/ai-check:
+    get:
+      tags: [AiCheck]
+      operationId: getAiCheck
+      summary: Whether the AI check is on
+      description: |
+        Whether submitted stories, and test stories, are sent to the AI now. Nothing else about how the
+        check is set up is answered.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: What is sent now.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/AiCheck'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs:
+    get:
+      tags: [AiCheck]
+      operationId: listRatingConfigs
+      summary: The AI check's saved versions
+      description: |
+        Newest first, in pages. Drafts are never listed.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/limit'
+        - $ref: './components.yaml#/components/parameters/cursor'
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: A page of the saved versions.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './components.yaml#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: './components.yaml#/components/schemas/RatingConfigListItem'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags: [AiCheck]
+      operationId: saveRatingConfig
+      summary: Save the next version, or store a draft to test
+      description: |
+        Command `SaveRatingConfig`. With `version` it saves that version, in use at once: it must be one
+        after the newest, or the answer is `409 configuration_changed` (another Admin saved one
+        meanwhile) and nothing is written. With `version: null` it stores a draft, which is never in
+        use. A draft with the same words as the Admin's newest draft isn't stored again: the answer
+        is `200` with that draft's id. A saved row never changes.
+        No `Idempotency-Key`: a version is a natural key and a draft is matched by its words.
+        `400 validation_failed`: an empty prompt, no area or more than 20, an empty or repeated title
+        (ignoring capitals), a `key` no configuration has, or no such version of the Sharing Principles.
+      x-required-role: Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components.yaml#/components/schemas/SaveRatingConfig'
+      responses:
+        '200':
+          description: The Admin's newest draft already has these words.
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/CommandResult'
+        '201':
+          description: Saved.
+          headers:
+            Location:
+              $ref: './components.yaml#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/CommandResult'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './components.yaml#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs/current:
+    get:
+      tags: [AiCheck]
+      operationId: getCurrentRatingConfig
+      summary: The AI check's version in use
+      description: |
+        The newest saved version in full, with the story most recently rated with any saved version. An
+        Admin also gets `latestDraft`. `404 no_configuration` before the first version is saved.
+      x-required-role: Moderator
+      parameters:
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The version in use.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/CurrentRatingConfig'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs/{id}:
+    get:
+      tags: [AiCheck]
+      operationId: getRatingConfig
+      summary: One version or draft of the AI check's configuration
+      description: |
+        A draft opens for Admins only; to a Moderator, like no such configuration, it is `404`.
+      x-required-role: Moderator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The configuration.
+          schema:
+            type: string
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The configuration.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingConfig'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs/{id}/checks:
+    post:
+      tags: [AiCheck]
+      operationId: checkWithRatingConfig
+      summary: Rate one story with the version in use or a draft
+      description: |
+        Command `CheckWithRatingConfig`: answers at once with the id of the rating to come, which
+        `GET /v1/admin/ratings/{id}` gives once it is made. A rating made with a draft never shows on the
+        story's page or in the moderators' list. No `Idempotency-Key`: asking twice is two ratings.
+        `404` too for a test story kept back for the final check, and a story never sent for review. `409`:
+        `ai_check_off` (for this kind of story), `not_current` (an earlier saved version),
+        `transcript_not_ready`, `transcript_unavailable`.
+      x-required-role: Admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The configuration.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components.yaml#/components/schemas/CheckWithRatingConfig'
+      responses:
+        '202':
+          description: Asked for.
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingAsked'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './components.yaml#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs/{id}/test-run:
+    post:
+      tags: [AiCheck]
+      operationId: startRatingTestRun
+      summary: Test a configuration on the test stories
+      description: |
+        Command `StartRatingTestRun`: rates every working test story, or every one kept back for the
+        final check, with any version or draft. Results arrive in
+        `GET /v1/admin/rating-configs/{id}/test-results`: this answer's `startedAt` is the one in its
+        `run`, or in `finalCheck.run` for the final check. Until two of its ratings are made, the test
+        before is still shown. `409`: `ai_check_off`, `test_run_in_progress` (the same test started
+        under 10 minutes ago, has at least two ratings and isn't finished).
+      x-required-role: Admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The configuration.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components.yaml#/components/schemas/StartRatingTestRun'
+      responses:
+        '202':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingTestStarted'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './components.yaml#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/rating-configs/{id}/test-results:
+    get:
+      tags: [AiCheck]
+      operationId: getRatingTestResults
+      summary: How a configuration did on the test stories
+      description: |
+        Every working test story, unpaged, with what the configuration's newest test run gave it. A
+        draft that was tested and then saved keeps its results: a saved version's include those of
+        every draft with the same words. Of the stories kept back for the final check there are only
+        counts (`finalCheck`). A draft's results are for Admins only: to a Moderator, like no such
+        configuration, they are `404`.
+      x-required-role: Moderator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The configuration.
+          schema:
+            type: string
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The test stories and the results.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingTestResults'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
+  /v1/admin/ratings/{id}:
+    get:
+      tags: [AiCheck]
+      operationId: getRating
+      summary: One AI rating
+      description: |
+        For a page waiting for the rating it asked for: `404` until the rating is made. Also `404` for a
+        rating made with a draft, to a Moderator, and always for one of a test story kept back for the
+        final check.
+      x-required-role: Moderator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The rating.
+          schema:
+            type: string
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The rating.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/Rating'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceRestarting'
         '5XX':

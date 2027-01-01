@@ -429,6 +429,7 @@ export class StaffBaseline implements OnApplicationBootstrap {
     Staff,
     StaffBaseline,
   ],
+  exports: [STAFF_CLERK],
 })
 export class StaffModule {}
 

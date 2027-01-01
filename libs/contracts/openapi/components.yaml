@@ -2058,6 +2058,477 @@ components:
         upToDate:
           type: boolean
 
+    AiCheck:
+      type: object
+      description: |
+        What is sent to the AI now. Test stories can be sent while submitted stories are not.
+      required: [ratesSubmittedStories, ratesTestStories]
+      additionalProperties: false
+      properties:
+        ratesSubmittedStories:
+          type: boolean
+          description: Whether the stories people submit are sent to the AI.
+        ratesTestStories:
+          type: boolean
+          description: Whether test stories are sent to the AI.
+
+    RatingArea:
+      type: object
+      description: |
+        One thing the AI scores.
+      required: [key, title, guidance]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          description: Names the area across versions, whatever its title.
+        title:
+          type: string
+        guidance:
+          type: string
+
+    RatingConfigListItem:
+      type: object
+      description: |
+        A saved version of the AI check's configuration.
+      required: [id, version, at, savedByEmail, principlesVersion, hasTestRun]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        savedByEmail:
+          type: [string, 'null']
+          description: "The Admin's email, from Clerk; `null` when Clerk can't say, or their account is gone."
+        principlesVersion:
+          type: integer
+          minimum: 0
+          description: The version of the Sharing Principles it was written against.
+        hasTestRun:
+          type: boolean
+          description: Whether it has results on the test stories.
+
+    RatingConfig:
+      type: object
+      description: |
+        What the AI is told: a saved version, or a draft.
+      required:
+        [
+          id,
+          version,
+          at,
+          savedByEmail,
+          principlesVersion,
+          systemPrompt,
+          areas,
+          model,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        version:
+          type: [integer, 'null']
+          minimum: 1
+          description: '`null` on a draft.'
+        at:
+          type: string
+          format: date-time
+        savedByEmail:
+          type: [string, 'null']
+          description: "The Admin's email, from Clerk; `null` when Clerk can't say, or their account is gone."
+        principlesVersion:
+          type: integer
+          minimum: 0
+          description: The version of the Sharing Principles it was written against.
+        systemPrompt:
+          type: string
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingArea'
+        model:
+          type: string
+          description: The pinned release of the AI.
+
+    CurrentRatingConfig:
+      type: object
+      description: |
+        The version in use.
+      required:
+        [
+          id,
+          version,
+          at,
+          savedByEmail,
+          principlesVersion,
+          systemPrompt,
+          areas,
+          model,
+          lastCheckedStoryId,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        savedByEmail:
+          type: [string, 'null']
+          description: "The Admin's email, from Clerk; `null` when Clerk can't say, or their account is gone."
+        principlesVersion:
+          type: integer
+          minimum: 0
+          description: The version of the Sharing Principles it was written against.
+        systemPrompt:
+          type: string
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingArea'
+        model:
+          type: string
+          description: The pinned release of the AI.
+        lastCheckedStoryId:
+          type: [string, 'null']
+          description: The story most recently rated with a saved version.
+        latestDraft:
+          description: 'For an Admin only: their newest draft made since this version that has a rating, else `null`.'
+          oneOf:
+            - $ref: '#/components/schemas/RatingConfig'
+            - type: 'null'
+
+    SaveRatingConfig:
+      type: object
+      description: |
+        Command `SaveRatingConfig`. The server sets the model.
+      required: [version, systemPrompt, areas, principlesVersion]
+      additionalProperties: false
+      properties:
+        version:
+          type: [integer, 'null']
+          minimum: 1
+          description: The number to save it as, one after the newest; `null` stores a draft.
+        systemPrompt:
+          type: string
+          minLength: 1
+        areas:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [title, guidance]
+            additionalProperties: false
+            properties:
+              key:
+                type: string
+                description: The area's own key; left out for a new area.
+              title:
+                type: string
+                minLength: 1
+              guidance:
+                type: string
+        principlesVersion:
+          type: integer
+          minimum: 0
+
+    CheckWithRatingConfig:
+      type: object
+      description: 'Command `CheckWithRatingConfig`: the story or test story to rate.'
+      required: [subject]
+      additionalProperties: false
+      properties:
+        subject:
+          $ref: '#/components/schemas/RatingSubject'
+
+    RatingSubject:
+      type: object
+      description: What the AI rates.
+      required: [kind, id]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [story, testStory]
+        id:
+          type: string
+
+    RatingAsked:
+      type: object
+      description: The id of a rating that was asked for and is still to be made.
+      required: [ratingId]
+      additionalProperties: false
+      properties:
+        ratingId:
+          type: string
+
+    StartRatingTestRun:
+      type: object
+      description: 'Command `StartRatingTestRun`: `heldBack` is the final check.'
+      required: [set]
+      additionalProperties: false
+      properties:
+        set:
+          type: string
+          enum: [working, heldBack]
+
+    RatingTestStarted:
+      type: object
+      description: A test run that started, and how many stories it takes.
+      required: [startedAt, total]
+      additionalProperties: false
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+
+    AreaScore:
+      type: object
+      description: |
+        An area as the configuration asked about it, with the score the AI gave.
+      required: [key, title, guidance, score]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        guidance:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    Rating:
+      type: object
+      description: |
+        One AI rating, or a failed attempt at one.
+      required: [id, at, subject, configId, configVersion, main, error, areas]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        subject:
+          $ref: '#/components/schemas/RatingSubject'
+        configId:
+          type: string
+        configVersion:
+          type: [integer, 'null']
+          minimum: 1
+          description: '`null` on a draft.'
+        main:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100
+          description: The lowest area's score; `null` when the rating failed.
+        error:
+          type: [string, 'null']
+          enum:
+            [
+              paused,
+              no_credit,
+              unavailable,
+              refused,
+              bad_answer,
+              wrong_model,
+              model_unknown,
+              null,
+            ]
+          description: Why the rating couldn't be made; `null` when it was. `paused`, the month's budget is spent.
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaScore'
+
+    RatingTestRun:
+      type: object
+      description: |
+        One press of "Test" or "Final check", shown once two of its ratings are made. Ten minutes after it started it counts as finished, whatever is missing.
+      required: [startedAt, total, rated, failed, finished]
+      additionalProperties: false
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+        rated:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        finished:
+          type: boolean
+
+    RatingTestSummary:
+      type: object
+      description: |
+        How a test run did. A good story is one expected at 75 or more. `couldntBeMade` holds the failed
+        ratings and, once the run has finished, those that never came.
+      required:
+        [
+          asExpected,
+          total,
+          goodMarkedDown,
+          goodTotal,
+          badPassed,
+          badOutOfRange,
+          badTotal,
+          couldntBeMade,
+        ]
+      additionalProperties: false
+      properties:
+        asExpected:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        goodMarkedDown:
+          type: integer
+          minimum: 0
+        goodTotal:
+          type: integer
+          minimum: 0
+        badPassed:
+          type: integer
+          minimum: 0
+        badOutOfRange:
+          type: integer
+          minimum: 0
+        badTotal:
+          type: integer
+          minimum: 0
+        couldntBeMade:
+          type: integer
+          minimum: 0
+
+    RatingTestStory:
+      type: object
+      description: |
+        A working test story, with the main rating we expect and what the test run gave it.
+      required:
+        [
+          id,
+          title,
+          primaryFormat,
+          expected,
+          expectedNote,
+          rating,
+          outcome,
+          close,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        primaryFormat:
+          type: string
+          enum: [video, audio, written]
+        expected:
+          type: object
+          required: [min, max]
+          additionalProperties: false
+          properties:
+            min:
+              type: integer
+            max:
+              type: integer
+        expectedNote:
+          type: string
+        rating:
+          oneOf:
+            - type: object
+              required: [id, at, main, error, areas]
+              additionalProperties: false
+              properties:
+                id:
+                  type: string
+                at:
+                  type: string
+                  format: date-time
+                main:
+                  type: [integer, 'null']
+                  minimum: 0
+                  maximum: 100
+                error:
+                  type: [string, 'null']
+                  enum:
+                    [
+                      paused,
+                      no_credit,
+                      unavailable,
+                      refused,
+                      bad_answer,
+                      wrong_model,
+                      model_unknown,
+                      null,
+                    ]
+                  description: Why the rating couldn't be made; `null` when it was. `paused`, the month's budget is spent.
+                areas:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AreaScore'
+            - type: 'null'
+        outcome:
+          type: [string, 'null']
+          enum: [asExpected, markedDown, passedByMistake, outOfRange, null]
+          description: '`markedDown`: a good story below its range. `passedByMistake`: a bad one at 75 or more. `null` with no rating.'
+        close:
+          type: boolean
+          description: It missed its range by 5 points or less.
+
+    RatingTestResults:
+      type: object
+      description: |
+        A configuration's newest test run and final check. `run` is `null` until a first test has two ratings.
+      required: [run, data, summary, finalCheck]
+      additionalProperties: false
+      properties:
+        run:
+          oneOf:
+            - $ref: '#/components/schemas/RatingTestRun'
+            - type: 'null'
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingTestStory'
+        summary:
+          $ref: '#/components/schemas/RatingTestSummary'
+        finalCheck:
+          description: Counts only, never which stories; `null` until a first final check has two ratings.
+          oneOf:
+            - type: object
+              required: [run, summary]
+              additionalProperties: false
+              properties:
+                run:
+                  $ref: '#/components/schemas/RatingTestRun'
+                summary:
+                  $ref: '#/components/schemas/RatingTestSummary'
+            - type: 'null'
+
     SubmissionSettingsValues:
       type: object
       description: |
