@@ -557,6 +557,8 @@ test.describe('/admin/ai-check', () => {
         'GET /v1/admin/rating-configs/current',
         'GET /v1/admin/rating-configs',
         'GET /v1/admin/rating-configs/config_2/test-results',
+        // The version its results are compared with.
+        'GET /v1/admin/rating-configs/config_1/test-results',
       ]),
     );
   });
