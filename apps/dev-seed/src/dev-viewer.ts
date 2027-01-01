@@ -1,5 +1,8 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { Surreal } from 'surrealdb';
 import { DEV_PROJECT } from './app/config';
 import { runCommand } from './media/run-command';
@@ -32,23 +35,52 @@ export function within<T>(promise: Promise<T>, what: string): Promise<T> {
 }
 
 /**
+ * A kubeconfig, readable only by you, that signs the dev context in with `token`: kubectl puts it
+ * in front of your own, which still says where the cluster is. An argument (`--token`) would show
+ * the token to every process on the computer.
+ */
+function signedIn(token: string): { kubeconfig: string; remove: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'dev-viewer-'));
+  const file = join(dir, 'config');
+  const user = 'dev-viewer';
+  writeFileSync(
+    file,
+    JSON.stringify({
+      apiVersion: 'v1',
+      kind: 'Config',
+      contexts: [{ name: CONTEXT, context: { cluster: CONTEXT, user } }],
+      users: [{ name: user, user: { token } }],
+    }),
+    { mode: 0o600 },
+  );
+  const own = process.env['KUBECONFIG'] || join(homedir(), '.kube', 'config');
+  return {
+    kubeconfig: [file, own].join(delimiter),
+    remove: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+/**
  * `kubectl port-forward` to dev's SurrealDB on a free local port, signed in with `token`; `port`
  * resolves with that port (the caller bounds the wait with `within`).
  */
 function forward(token: string): { port: Promise<number>; stop: () => void } {
+  const { kubeconfig, remove } = signedIn(token);
   const child = spawn(
     'kubectl',
     [
       '--context',
       CONTEXT,
-      `--token=${token}`,
       '-n',
       'database',
       'port-forward',
       'svc/surrealdb',
       ':8000',
     ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      env: { ...process.env, KUBECONFIG: kubeconfig },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
   );
   let errors = '';
   const port = new Promise<number>((resolve, reject) => {
@@ -66,7 +98,13 @@ function forward(token: string): { port: Promise<number>; stop: () => void } {
       ),
     );
   });
-  return { port, stop: () => child.kill('SIGKILL') };
+  return {
+    port,
+    stop: () => {
+      child.kill('SIGKILL');
+      remove();
+    },
+  };
 }
 
 /** A read-only session on dev's database; `close` ends it and the port-forward. */
