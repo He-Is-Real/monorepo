@@ -406,8 +406,11 @@ test.describe('the AI check', () => {
     expect(await timers()).toBe(0);
 
     // Back in view: it goes on looking, and the 10 minutes were counted meanwhile.
+    const back = page.waitForResponse('**/v1/moderation/stories/mod_video');
     await setVisible(page, 'visible');
-    await expect.poll(() => reads).toBe(2);
+    // Answered before the time goes on: a look made while a read is on its way waits for that one.
+    await (await back).finished();
+    expect(reads).toBe(2);
     await expect.poll(timers).toBeGreaterThan(0);
     await page.clock.runFor(5_000);
     await expect.poll(() => reads).toBe(3);
