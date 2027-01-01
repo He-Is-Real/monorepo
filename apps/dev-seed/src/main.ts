@@ -1,14 +1,15 @@
 /**
- * dev-seed: resets the dev database to one of two sets of stories: the dummy one compiled in from
- * this repository, or the private one in a bucket (DEV_SEED_DATASET). A Cloud Run Job, dev only
+ * dev-seed: resets the dev database to the dummy dataset and the AI check's private test stories and
+ * configuration, read from a private bucket (app/private/files.ts). A Cloud Run Job, dev only
  * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder or by
  * a developer with `gcloud run jobs execute dev-seed --region europe-west2 --wait`.
  *
  * Exit status: 0 reset done; 1 failed (the log says which part: the database reset is one
  * transaction, but Clerk's test accounts and some pictures may already be done);
- * 2 refused, with nothing touched (not dev, or the dataset has a problem or couldn't be read).
+ * 2 refused, with nothing touched (not dev, or the dataset or a private file is missing or has a
+ * problem, one only the database can see included).
  * Prints counts, ids and reasons in the shared JSON log format (libs/logging): never a password, a
- * staff test account's address or a story's words, since the private set must not reach a log.
+ * staff test account's address or anything a private file holds.
  */
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { Storage } from '@google-cloud/storage';
@@ -18,11 +19,14 @@ import { Logger } from '@nestjs/common';
 import { SecretsService, withTimeout } from '@heisreal/secrets';
 import { loadImagesZone } from '@heisreal/story-cards/images-zone';
 import { Surreal } from 'surrealdb';
-import { seedConfig } from './app/config';
-import { loadSet } from './app/dataset/source';
+import { RefusedError, seedConfig } from './app/config';
+import { DATASET } from './app/dataset';
+import type { BunnyMedia } from './app/media';
 import { buildVars } from './app/plan';
-import { resetWithPictures } from './app/reset-dev';
+import { loadPrivateFiles } from './app/private/files';
+import { resetEverything } from './app/reset-dev';
 import { ensureStaffAccounts, STAFF_EMAIL_SECRETS } from './app/staff';
+import bunnyMedia from './app/bunny-media.json';
 
 const CONNECT_TIMEOUT_MS = 15_000;
 
@@ -30,11 +34,13 @@ const CONNECT_TIMEOUT_MS = 15_000;
 Logger.overrideLogger(new JsonLogger());
 
 async function main(): Promise<number> {
-  let config, dataset, media;
+  let config, privateFiles;
+  const media = bunnyMedia as BunnyMedia;
   try {
     config = seedConfig();
-    // Checked here, before anything is touched.
-    ({ dataset, media } = await loadSet(config.source, new Storage()));
+    // Every problem of the dataset and of the two private files, before anything is touched.
+    privateFiles = await loadPrivateFiles(config.privateBucket, new Storage());
+    buildVars(DATASET, media, privateFiles);
   } catch (err) {
     writeLog('ERROR', `dev-seed refused: ${(err as Error).message}`);
     return 2;
@@ -54,12 +60,6 @@ async function main(): Promise<number> {
   );
   const db = new Surreal();
   try {
-    // Clerk first: the reset records the accounts' Clerk ids.
-    const staff = await ensureStaffAccounts(clerkKey.trim(), {
-      Moderator: moderator,
-      Admin: admin,
-    });
-    const vars = buildVars(dataset, media, { staff });
     const zone = await loadImagesZone(secrets);
     if (!zone) throw new Error('BUNNY_STORAGE_PASSWORD_SECRET is not set');
     await withTimeout(
@@ -79,24 +79,38 @@ async function main(): Promise<number> {
     );
     writeLog(
       'INFO',
-      `dev-seed: resetting ${config.namespace}/${config.database} as ${config.username} to the ${config.source.set} dataset ` +
-        `(${vars.stories.length} stories, ${vars.people.length + 1} people, ${vars.themes.length} themes)`,
+      `dev-seed: resetting ${config.namespace}/${config.database} as ${config.username} ` +
+        `(${DATASET.stories.length} stories, ${DATASET.people.length + 1} people, ${DATASET.themes.length} themes)`,
     );
-    const summary = await resetWithPictures(
+    const summary = await resetEverything(
       db,
       zone,
-      dataset.stories,
+      DATASET.stories,
       media,
-      vars,
+      (staff) => buildVars(DATASET, media, privateFiles, { staff }),
+      () =>
+        ensureStaffAccounts(clerkKey.trim(), {
+          Moderator: moderator,
+          Admin: admin,
+        }),
     );
     writeLog('INFO', 'dev-seed: done', { summary });
     return 0;
   } catch (err) {
-    writeLog('ERROR', `dev-seed failed: ${(err as Error).message}`);
-    return 1;
+    return stopped(err);
   } finally {
     await db.close().catch(() => undefined);
   }
+}
+
+/** Logs why the reset stopped and answers its exit status. */
+function stopped(err: unknown): number {
+  const refused = err instanceof RefusedError;
+  writeLog(
+    'ERROR',
+    `dev-seed ${refused ? 'refused' : 'failed'}: ${(err as Error).message}`,
+  );
+  return refused ? 2 : 1;
 }
 
 main().then(

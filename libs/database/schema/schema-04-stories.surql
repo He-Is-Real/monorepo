@@ -782,6 +782,7 @@ DEFINE EVENT OVERWRITE story_erasure_cascade ON story
     DELETE storyStatusLog WHERE story = $before.id;
     DELETE favourite WHERE story = $before.id;                  -- others' hearts on it
     DELETE storyFile WHERE story = $before.id;                  -- its files' records, words too
+    DELETE storyRating WHERE story = $before.id;                -- its AI ratings (schema-07)
   };
 -- Every deleted story's picture folder in the images zone (M2 plan PR 10), whoever
 -- deletes it (its owner, erasure, housekeeping's expired drafts, dev-seed): every picture of a

@@ -114,7 +114,7 @@ module "cluster" {
   # Wipe dev's database once and rebuild it from the schema and data scripts, then dev-seed
   # (WORK-010). The migration runner does it once per name, so every later wipe needs a new name.
   # Dev only (refused anywhere else).
-  dev_database_reset = "sharing-principles-agreement"
+  dev_database_reset = "ai-check-tables"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

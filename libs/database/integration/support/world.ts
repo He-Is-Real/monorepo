@@ -303,3 +303,18 @@ export async function buildWorld(t: TestDatabase) {
 
 /** EraseAccount exactly as api-user runs it (libs/database erasure.ts). Bind $clerkUserId and $reason. */
 export const ERASE = ERASE_ACCOUNT;
+
+/** An AI check configuration (made-up words), saved as version 1: ratingConfig:one. */
+export const seedRatingConfig = (migrator: SurrealQueryable) =>
+  run(
+    migrator,
+    `UPSERT ratingConfig:one CONTENT {
+       version: 1, systemPrompt: 'Wibble', model: 'model-1',
+       areas: [{ key: 'one', title: 'Area one', guidance: 'Frobnicate' }],
+       principles: sharingPrinciples:0, savedBy: user:moderator }`,
+  );
+
+/** What workflow stores when the AI has rated story `$story` with ratingConfig:one. */
+export const RATE = `CREATE storyRating CONTENT {
+  story: type::record('story', $story), config: ratingConfig:one,
+  main: 40, areaScores: { one: 40 }, tookMs: 900 }`;
