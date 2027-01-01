@@ -229,6 +229,12 @@ const isStale = (err: unknown) =>
   err instanceof ApiUserProblem &&
   (err.code === 'configuration_changed' || err.code === 'not_current');
 
+/** A save or a reload is under way: nothing can be changed until its answer is read. */
+const isBusy = (status: Status) =>
+  status.kind === 'busy' ||
+  status.kind === 'saved' ||
+  (status.kind === 'stale' && !!status.reloading);
+
 /** The first field with a fault gets focus. */
 function focusFault(errors: FormErrors) {
   const title = Object.keys(errors.titles)[0];
@@ -278,8 +284,8 @@ function Page({
   );
   const isDraft = version === nextVersion;
   const changes = changesBetween(before, form);
-  const busy =
-    status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
+  const unsaved = changed && status.kind !== 'saved';
+  const busy = isBusy(status);
   const map = useMapStory(client, saved, tests, isDraft, words);
 
   useEffect(() => {
@@ -287,7 +293,7 @@ function Page({
     onTitle(saved || isAdmin ? { version, draft: isDraft } : null);
   }, [onTitle, version, isDraft, saved, isAdmin]);
 
-  useLeaveWarning(changed ? notSavedYet(changes.length) : null);
+  useLeaveWarning(unsaved ? notSavedYet(changes.length) : null);
 
   const change = (patch: Partial<Form>) => {
     const next = { ...form, ...patch };
@@ -354,6 +360,7 @@ function Page({
       );
       return;
     }
+    setStatus({ kind: 'saved' });
     await onSaved(made.version);
   };
 
@@ -419,7 +426,7 @@ function Page({
             <SaveStep
               status={status}
               setStatus={setStatus}
-              changes={changed ? changes : []}
+              changes={unsaved ? changes : []}
               version={nextVersion}
               onSave={() => void save()}
               onUndo={() => {

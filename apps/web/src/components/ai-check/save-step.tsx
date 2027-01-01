@@ -9,7 +9,8 @@ export const LOAD_FAILED = 'The AI check’s configuration couldn’t be loaded.
 
 /** Where saving stands. */
 export type Status =
-  | { kind: 'idle' | 'confirm' | 'busy' }
+  /** `saved`: stored, and the version it made is being read. */
+  | { kind: 'idle' | 'confirm' | 'busy' | 'saved' }
   | { kind: 'error'; message: ReactNode }
   /**
    * Another version was saved meanwhile. `failed`: reloading didn't work either. `reloading`: the newer
