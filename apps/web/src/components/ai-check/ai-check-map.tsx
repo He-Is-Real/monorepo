@@ -82,6 +82,35 @@ const checkLabel = (checking: boolean, draft: boolean) =>
       ? 'Check with the draft'
       : 'Check again with AI';
 
+/** Under the map: whose scores it shows, or that new ones are on their way. */
+function Scores({
+  story,
+  checking,
+  version,
+}: {
+  story: MapStory | null;
+  checking: boolean;
+  /** The next version, which a draft becomes. */
+  version: number;
+}) {
+  return (
+    <>
+      <Text
+        role="status"
+        size="small"
+        tone="normal"
+        className="mt-3"
+        data-map-scores=""
+      >
+        {checking
+          ? 'The AI is reading the story. The scores show here when it finishes.'
+          : scoresLine(story, version)}
+      </Text>
+      {!checking && story?.rating?.stale && <DraftChanged className="mt-1" />}
+    </>
+  );
+}
+
 /**
  * The top of the AI check's page: the tube map (REQ-AIC-040), the box that finds a story for it, and the
  * button that checks that story (AIM-21, AIM-22).
@@ -193,18 +222,7 @@ export function AiCheckMap({
           {why}
         </Text>
       )}
-      <Text
-        role="status"
-        size="small"
-        tone="normal"
-        className="mt-3"
-        data-map-scores=""
-      >
-        {checking
-          ? 'The AI is reading the story. The scores show here when it finishes.'
-          : scoresLine(story, version)}
-      </Text>
-      {!checking && story?.rating?.stale && <DraftChanged className="mt-1" />}
+      <Scores story={story} checking={checking} version={version} />
       {problem && (
         <Notice kind="danger" role="alert" className="mt-3" data-map-problem="">
           {problem}

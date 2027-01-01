@@ -2,20 +2,23 @@
 
 import { useEffect } from 'react';
 
-/** The link a click follows to another page in this tab, if it does. */
-function linkAway(e: MouseEvent): HTMLAnchorElement | null {
-  if (e.defaultPrevented || e.button !== 0) return null;
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+/** A press that opens a link in this tab, not in a new one. */
+const isPlain = (e: MouseEvent) =>
+  e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+
+/** Whether a click follows a link to another page in this tab. */
+function leaves(e: MouseEvent): boolean {
+  if (e.defaultPrevented || !isPlain(e)) return false;
   const a = (e.target as Element | null)?.closest?.('a[href]');
   // A station on the map is an SVG link: it loads a page, so the browser asks.
-  if (!(a instanceof HTMLAnchorElement)) return null;
+  if (!(a instanceof HTMLAnchorElement)) return false;
   const inTab = !a.target || a.target === '_self';
-  return inTab &&
+  return (
+    inTab &&
     !a.hasAttribute('download') &&
     a.protocol.startsWith('http') &&
     (a.origin !== location.origin || a.pathname !== location.pathname)
-    ? a
-    : null;
+  );
 }
 
 /**
@@ -35,7 +38,7 @@ export function useLeaveWarning(question: string | null) {
     // Before the link's own handler, which would start the move.
     const click = (e: MouseEvent) => {
       leaving = false;
-      if (!linkAway(e)) return;
+      if (!leaves(e)) return;
       leaving = window.confirm(question);
       if (leaving) return;
       e.preventDefault();
