@@ -175,8 +175,8 @@ test('gcp defaults to tf-deployer locally', () => {
   assert.match(result.stderr, new RegExp(`tf.sh: gcp as ${deployer}`));
 });
 
-test('images, cluster, stripe and axiom default to tf-deployer locally', () => {
-  for (const root of ['images', 'cluster', 'stripe', 'axiom']) {
+test('images, cluster, stripe, axiom and openrouter default to tf-deployer locally', () => {
+  for (const root of ['images', 'cluster', 'stripe', 'axiom', 'openrouter']) {
     const call = tofuCall(run([root, 'plan']));
     assert.equal(
       call.argv[0],
@@ -324,21 +324,33 @@ test('own credentials skip the impersonation check', () => {
   );
 });
 
-test('bunny refuses state pull and json', () => {
-  for (const args of [
-    ['state', 'pull'],
-    ['show', '-json', 'x'],
-    ['output', '-json'],
-  ]) {
-    const result = run(['bunny', ...args]);
-    assert.equal(result.status, 1, args.join(' '));
-    assert.match(result.stderr, /plan-summary/);
-  }
-  assert.deepEqual(tofuCall(run(['bunny', 'plan', '-out=x'])).argv.slice(1), [
-    'plan',
-    '-out=x',
-  ]);
-});
+for (const root of ['bunny', 'openrouter']) {
+  test(`${root} refuses what would print the keys in its state`, () => {
+    for (const args of [
+      ['state', 'pull'],
+      ['state', 'show', '-show-sensitive', 'x'],
+      ['state', 'show', '-json', 'x'],
+      ['state', 'show', '-json-into=/dev/stdout', 'x'],
+      ['show', '-json-into=/dev/stdout'],
+      ['show', '--json-into', '/dev/stdout'],
+      ['output', '-raw', 'x'],
+      ['show', '-json', 'x'],
+      ['show', '-show-sensitive'],
+      ['output', '-json'],
+      ['plan', '-show-sensitive'],
+      ['apply', '-show-sensitive=true'],
+      ['console'],
+    ]) {
+      const result = run([root, ...args]);
+      assert.equal(result.status, 1, args.join(' '));
+      assert.match(result.stderr, new RegExp(`tf\\.sh ${root} plan-summary`));
+    }
+    assert.deepEqual(tofuCall(run([root, 'plan', '-out=x'])).argv.slice(1), [
+      'plan',
+      '-out=x',
+    ]);
+  });
+}
 
 test('other roots may use show -json', () => {
   assert.deepEqual(tofuCall(run(['gcp', 'show', '-json', 'x'])).argv.slice(1), [
@@ -710,6 +722,7 @@ for (const [target, secret] of [
   ['stripe-mask', 'stripe-api-key'],
   ['axiom-mask', 'axiom-terraform-token'],
   ['cloudflare-mask', 'cloudflare-api-token'],
+  ['openrouter-mask', 'openrouter-management-key'],
 ]) {
   test(`${target} refused outside CI`, () => {
     const result = run([target]);

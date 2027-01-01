@@ -964,10 +964,10 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   `record::id(mediaFile)`:
 
   ```bash
-  tools/scripts/tf.sh bunny-cli api GET '/library/<library id>/videos?itemsPerPage=100' | jq '.items[] | {guid, title, status, dateUploaded}'
+  tools/scripts/tf.sh bunny-cli stream videos list --library <library id> --output json | jq '.[] | {guid, title, status, dateUploaded}'
   ```
 
-  Delete one with `tools/scripts/tf.sh bunny-cli api DELETE /library/<library id>/videos/<guid>`.
+  Delete one with `tools/scripts/tf.sh bunny-cli stream videos delete <guid> --library <library id>`.
   A Stream video has no storage folder to remove (the empty-folder issue is the images zone's).
 
 - **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`

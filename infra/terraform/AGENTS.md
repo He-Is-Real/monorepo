@@ -35,11 +35,14 @@ in `README.md` beside this file.
 
 - State and saved plans are encrypted with Cloud KMS (`tofu-state`; `tofu-bunny` for bunny). Never
   disable or destroy those keys or their versions, and never revert bootstrap wholesale.
-- State never holds secrets: write-only attributes for values, `ephemeral` for tokens. One approved
-  exception: the `bunny` root's state holds the Bunny provider's computed keys. Only developers and
-  `tf-bunny` can read or decrypt it; CI gets `tf-bunny` only on `main` (`tofu-apply.yml`,
-  `tofu-drift.yml`), never in PRs; and the root refuses to plan if anything Bunny is public. Do not extend
-  the exception to other resources or roots.
+- State never holds secrets: write-only attributes for values, `ephemeral` for tokens. Two approved
+  exceptions; do not extend them to other resources or roots:
+  - The `bunny` root's state holds the Bunny provider's computed keys. Only developers and `tf-bunny` can
+    read or decrypt it; CI gets `tf-bunny` only on `main` (`tofu-apply.yml`, `tofu-drift.yml`), never in
+    PRs; and the root refuses to plan if anything Bunny is public.
+  - The `openrouter` root's state and saved plans hold the API keys OpenRouter makes for our services
+    (Joel, 2027-01-01), never the management key. Only developers and `tf-deployer` (CI on `main`) can
+    read them; the planners, which run PR code, can't (`modules/bootstrap/state.tf`).
 
 ## Public CI logs
 

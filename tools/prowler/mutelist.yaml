@@ -20,7 +20,7 @@ Mutelist:
   Accounts:
     'heisreal-dev':
       Checks:
-        # By design. tf-deployer applies the gcp, cluster, images, stripe, axiom and cloudflare roots,
+        # By design. tf-deployer applies the gcp, cluster, images, stripe, axiom, openrouter and cloudflare roots,
         # so it holds admin roles; only tofu-apply.yml and tofu-drift.yml on main may use it.
         # Evidence: infra/terraform/modules/bootstrap/ci_identity.tf ("deployer"), deploy_gate.cel.tftpl;
         # infra/terraform/README.md, "Who can do what".
