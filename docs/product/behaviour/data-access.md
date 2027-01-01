@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-ACS-020
+Next id: REQ-ACS-021
 
 - **REQ-ACS-001** Each person's access rules are enforced by the database itself, not only by the app's code. [BE-5]
 - **REQ-ACS-002** No part of the system can read more personal data than its job needs. For example, the nightly clean-up never reads a story's words. [BE-6]
@@ -13,6 +13,7 @@ Next id: REQ-ACS-020
 - **REQ-ACS-004** Someone who is not signed in can read only published stories, the themes, the legal texts, the sharing principles, the preparation guidelines and the questions to guide you, besides the site's own pages and their videos (REQ-BRW-046). [J-2026-12-31-SP]
 - **REQ-ACS-005** A person can always read their own stories, in every state. [R11]
 - **REQ-ACS-006** Who sent a story, its sharing consent and when it was given, and when the story was started are private: only the owner and the parts of the system that need them can read them, apart from what REQ-ACC-046, REQ-ACC-050 and REQ-MOD-191 let Admins see. [R11]
+- **REQ-ACS-020** The public never sees what an Admin chose for the AI check: its system prompt, its areas' names and their guidance. The public repository never holds them. (planned) [AIM-8]
 
 ## A story's history
 
