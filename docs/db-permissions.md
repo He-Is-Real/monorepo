@@ -531,7 +531,7 @@ do both (dev-seed's reset wipes and loads all three). Spec: `ai-check`.
   save, whatever is sent), `changedBy` (the staff member who last saved it) and `changedAt` (the database's
   time), both NONE until then. api-admin and workflow read; api-admin updates; no service creates or deletes.
   `ratingTestStory_save` refuses a service's update that changes any field but `expected`, `expectedNote` and
-  those three, or that names nobody. Deleting a theme leaves its link on a test story.
+  those three, or that doesn't itself name an existing `user` as `changedBy`. Deleting a theme leaves its link on a test story.
 
 ### System (`schema-01-system.surql`)
 

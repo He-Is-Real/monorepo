@@ -1703,7 +1703,8 @@ paths:
         the page read. What is left out stays, one end of the range included. The body is never logged.
         `400 validation_failed`: a lowest above the highest (`min_over_max`), an end that isn't a whole
         number from 0 to 100 (`out_of_range`), an empty note, range or body (`required`), a note over 500
-        characters (`too_long`), or any other field (`unknown_field`). `412 stale_version` if someone saved
+        characters (`too_long`), any other field (`unknown_field`), or a body not sent as
+        `application/merge-patch+json` (`content_type`). `412 stale_version` if someone saved
         it since, `428` without `If-Match`.
       x-required-role: Moderator
       parameters:
@@ -1894,7 +1895,8 @@ components:
                 Why it failed, in the log's words: plain text, never markup. Passwords, keys and
                 sign-in tokens are taken out first, with anything that looks like one; it is left
                 out when it is too long to clean. An error nobody foresaw may, rarely, name
-                personal data.
+                personal data. On `/v1/admin/rating-configs`, `/v1/admin/rating-test-stories` and
+                below them, an error's own words are left out: only its type and code are said.
               example: Not a story's picture
   securitySchemes:
     clerkBearer:

@@ -196,7 +196,8 @@ short-lived upload credentials.
   The one exception is api-admin's `cause`: why a request failed, in the log's words, sent only when the
   role guard has already let the request through to a route for Moderators or higher
   (`apps/api-admin/src/app/staff-problem.filter.ts`). `clean-cause.ts` takes secrets out of it, and an
-  unforeseen error's may, rarely, name personal data. The shared `ProblemFilter` sends none.
+  unforeseen error's may, rarely, name personal data. On a route whose body is never logged
+  (`bodyNeverLogged` in `wideEvents`), it is the error's type and code only. The shared `ProblemFilter` sends none.
 
   | Status | When                                                                                                                                                     |
   | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

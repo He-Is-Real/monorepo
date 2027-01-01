@@ -7,7 +7,12 @@ import {
 } from '@nestjs/common';
 import { admittedTo } from '@heisreal/auth';
 import { DatabaseAvailability } from '@heisreal/database';
-import { type Problem, ProblemFilter } from '@heisreal/http';
+import {
+  bodyIsNeverLogged,
+  errorKindText,
+  type Problem,
+  ProblemFilter,
+} from '@heisreal/http';
 import { hasRole } from '@heisreal/roles';
 import type { Request } from 'express';
 import { cleanCause } from './clean-cause';
@@ -35,7 +40,10 @@ export class StaffProblemFilter extends ProblemFilter {
     const minimum = admittedTo(request);
     if (!minimum || !hasRole(minimum, 'Moderator')) return undefined;
     try {
-      const why = wordsOf(exception);
+      const why = wordsOf(
+        exception,
+        bodyIsNeverLogged(request) ? errorKindText : undefined,
+      );
       return why ? cleanCause(why, request.headers.authorization) : undefined;
     } catch {
       // Something thrown that can't be put into words: the answer goes without a cause.
@@ -47,13 +55,20 @@ export class StaffProblemFilter extends ProblemFilter {
 /**
  * Why, in the log's words: for a failure we foresaw, the message its exception carries as its
  * `cause` (none on a refusal of what someone sent); for any other error its name and message.
+ * `ofError` replaces an error's own words, which may quote what was sent or stored: on a route
+ * whose body is never logged, its type and code (libs/http `wideEvents`).
  */
-function wordsOf(exception: unknown): string | undefined {
+function wordsOf(
+  exception: unknown,
+  ofError?: (err: unknown) => string,
+): string | undefined {
   if (exception instanceof HttpException) {
     const { cause } = exception;
     if (cause === undefined) return undefined;
+    if (ofError && typeof cause !== 'string') return ofError(cause);
     return cause instanceof Error ? cause.message || cause.name : String(cause);
   }
+  if (ofError) return ofError(exception);
   if (!(exception instanceof Error)) return String(exception);
   return exception.message
     ? `${exception.name}: ${exception.message}`

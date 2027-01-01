@@ -207,15 +207,19 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       ifMatch: string | null,
       who: 'Moderator' | 'Admin' | 'User' = 'Moderator',
       path = GOOD,
+      type: string | null = 'application/merge-patch+json',
     ) => {
       const res = await fetch(`${url}${path}`, {
         method: 'PATCH',
         headers: {
           authorization: `Bearer ${clerk.token(`user_${who.toLowerCase()}`, { role: who })}`,
-          'content-type': 'application/merge-patch+json',
+          ...(type === null ? {} : { 'content-type': type }),
           ...(ifMatch === null ? {} : { 'if-match': ifMatch }),
         },
-        body: JSON.stringify(body),
+        body:
+          typeof body === 'string' || body instanceof Buffer
+            ? body
+            : JSON.stringify(body),
       });
       expect(await contract.check('PATCH', res)).toEqual([]);
       return { status: res.status, body: await res.json() };
@@ -224,10 +228,14 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
     beforeEach(async () => {
       await run(
         await t.migrator(),
-        `LET $s = (SELECT * OMIT version, changedBy, changedAt FROM ONLY ratingTestStory:good1);
-         DELETE ratingTestStory:good1;
-         CREATE ratingTestStory:good1 CONTENT object::extend($s, {
-           expected: { min: 75, max: 100 }, expectedNote: 'Note' });`,
+        `FOR $was IN [
+           { id: ratingTestStory:good1, expected: { min: 75, max: 100 }, expectedNote: 'Note' },
+           { id: ratingTestStory:spoken, expected: { min: 0, max: 24 }, expectedNote: 'Other note' }
+         ] {
+           LET $s = (SELECT * OMIT version, changedBy, changedAt FROM ONLY $was.id);
+           DELETE $was.id;
+           CREATE $was.id CONTENT object::extend($s, $was);
+         };`,
       );
     });
 
@@ -289,17 +297,52 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
 
     it('one kept back for the final check is changed like the rest (REQ-AIC-063)', async () => {
       const path = `${DATASET}/spoken`;
-      const { version } = (await read(path)) as { version: number };
-      expect(
-        (
-          await save(
-            { expectedNote: 'Other note' },
-            `"${version}"`,
-            'Moderator',
-            path,
-          )
-        ).status,
-      ).toBe(200);
+      const before = await read(path);
+      const version = Number(before['version']);
+      const change = {
+        expected: { min: 5, max: 35 },
+        expectedNote: 'Changed note',
+      };
+      expect(await save(change, `"${version}"`, 'Moderator', path)).toEqual({
+        status: 200,
+        body: { id: 'spoken', version: version + 1 },
+      });
+      expect(await read(path)).toEqual({
+        ...before,
+        ...change,
+        version: version + 1,
+        changedByEmail: 'user_moderator@heisreal.today',
+        changedAt: expect.stringMatching(/Z$/),
+      });
+    });
+
+    it.each([
+      ['a form', 'application/x-www-form-urlencoded', 'expectedNote=Quux'],
+      ['plain JSON', 'application/json', '{"expectedNote":"Quux"}'],
+      ['text', 'text/plain', '{"expectedNote":"Quux"}'],
+      ['nothing said', undefined, Buffer.from('{"expectedNote":"Quux"}')],
+    ])(
+      'a save sent as %s is refused, changing nothing (REQ-AIC-060)',
+      async (_, type, body) => {
+        const answer = await save(body, '"1"', 'Moderator', GOOD, type ?? null);
+        expect(answer).toMatchObject({
+          status: 400,
+          body: {
+            code: 'validation_failed',
+            errors: [{ pointer: '', code: 'content_type' }],
+          },
+        });
+        expect(await read(GOOD)).toMatchObject({
+          version: 1,
+          expectedNote: 'Note',
+        });
+      },
+    );
+
+    it('the type may be in capitals and name its characters', async () => {
+      const type = 'Application/Merge-Patch+JSON; charset=utf-8';
+      const body = { expectedNote: 'Quux' };
+      expect((await save(body, '"1"', 'Admin', GOOD, type)).status).toBe(200);
     });
 
     it.each([

@@ -177,6 +177,7 @@ in every case.
 **First exception: anonymous report routes** (api-user's `POST /v1/error-reports`; coordinator decision, 24 Nov 2026): anyone may call them, so their request body is never logged, not hashed and not in full, even on a refusal or a rate limit (`wideEvents(…, { bodyNeverLogged })`); a refusal logs only the failed field names and checks, never a name the sender made up.
 **The AI check's configuration too** (api-admin's `/v1/admin/rating-configs` and every route below it): its prompt and areas are private (AIM-8), so no body sent there is ever logged, in the same way.
 **And its test stories** (`/v1/admin/rating-test-stories` and below): their ranges and notes are private (AITD-4).
+On all `bodyNeverLogged` routes, an unexpected error is logged by its type, code and stack frames, without its message: a database error can quote the value it refused. api-admin's `cause` there says the type and code only.
 
 **Search events (Joel, 23 Nov, 24 Nov):** "for privacy, only for search terms and filters always hash the
 ip, email, user id anything that links search terms to a specific user. The terms themselves in

@@ -3,7 +3,11 @@ import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
 import { newTestClerk, type TestClerk } from '@heisreal/auth/testing';
 import { Contract } from '@heisreal/contracts/testing';
-import { DatabaseUnavailableError, SURREAL } from '@heisreal/database';
+import {
+  DatabaseQueryError,
+  DatabaseUnavailableError,
+  SURREAL,
+} from '@heisreal/database';
 import {
   createPeople,
   run,
@@ -171,7 +175,7 @@ describe('why a request failed, to staff only (api-admin)', () => {
       systemPrompt: 'Wibble prompt',
       areas: [{ title: 'Wibble area', guidance: 'Wibble guidance' }],
     };
-    /** Sends `body` as an Admin; answers the status and every line logged until the request's own. */
+    /** Sends `body` as an Admin; answers what came back and every line logged until the request's own. */
     const logged = async (
       path: string,
       body: object,
@@ -184,19 +188,20 @@ describe('why a request failed, to staff only (api-admin)', () => {
         vi.spyOn(console, level).mockImplementation(keep),
       );
       try {
-        const { status } = await fetch(`${url}${path}`, {
+        const res = await fetch(`${url}${path}`, {
           method,
           headers: {
             authorization: `Bearer ${token('user_boss', 'Admin')}`,
             'content-type': 'application/json',
             ...headers,
           },
-          body: JSON.stringify(body),
+          ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
         });
+        const answer = await res.text();
         await vi.waitFor(() =>
           expect(lines.join('\n')).toContain(`"message":"${method} `),
         );
-        return { status, log: lines.join('\n') };
+        return { status: res.status, answer, log: lines.join('\n') };
       } finally {
         spies.forEach((spy) => spy.mockRestore());
       }
@@ -255,6 +260,63 @@ describe('why a request failed, to staff only (api-admin)', () => {
           /wibble|request\W+body|"(min|max|expected|expectedNote)\\?":/i,
         );
       }
+    });
+
+    const STORIES = '/v1/admin/rating-test-stories';
+    const CONTENT = { 'content-type': 'application/merge-patch+json' };
+    it.each([
+      ['GET', CONFIGS, 'ratingConfig', {}, {}],
+      ['GET', `${CONFIGS}/abc/test-results`, 'ratingConfig', {}, {}],
+      [
+        'POST',
+        CONFIGS,
+        'ratingConfig',
+        { ...words, version: 1, principlesVersion: 0 },
+        {},
+      ],
+      ['GET', STORIES, 'ratingTestStory', {}, {}],
+      ['GET', `${STORIES}/one`, 'FROM $story', {}, {}],
+      [
+        'PATCH',
+        `${STORIES}/one`,
+        'BEGIN TRANSACTION',
+        { expectedNote: 'Wibble note' },
+        { ...CONTENT, 'if-match': '"1"' },
+      ],
+    ])(
+      'a database error that quotes private words leaves them in no line and no answer: %s %s (AIM-8, AITD-4, REQ-ERR-051)',
+      async (method, path, query, body, headers) => {
+        const quoting = Object.assign(
+          new DatabaseQueryError(
+            "Found 'Wibble note\n    at Wibble words' for field `expectedNote`",
+            0,
+          ),
+          { code: 'refused_value', cause: new Error('Wibble cause') },
+        );
+        const { status, answer, log } = await failing(query, quoting, () =>
+          logged(path, body, method, headers),
+        );
+        expect(status).toBe(500);
+        expect(JSON.parse(answer)).toEqual({
+          ...GENERIC,
+          cause: 'DatabaseQueryError (refused_value)',
+        });
+        expect(log).toContain('DatabaseQueryError (refused_value)');
+        expect(log).toMatch(/\\n {4}at .+staff-causes\.int-spec/);
+        expect(log).not.toMatch(/wibble/i);
+      },
+    );
+
+    it('on every other route the log and the answer keep the words (REQ-ERR-051)', async () => {
+      const { answer, log } = await failing(
+        'FROM story',
+        new RangeError('the list went wrong'),
+        () => logged(PATH, {}, 'GET'),
+      );
+      expect(JSON.parse(answer)).toMatchObject({
+        cause: 'RangeError: the list went wrong',
+      });
+      expect(log).toContain('RangeError: the list went wrong');
     });
   });
 

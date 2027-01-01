@@ -26,6 +26,9 @@ import {
   TestDatasetStore,
 } from './test-dataset.store';
 
+/** A save's only content type: the body parsers read plain JSON and forms too. */
+const MERGE_PATCH = 'application/merge-patch+json';
+
 const stale = () =>
   new ProblemException(
     HttpStatus.PRECONDITION_FAILED,
@@ -105,6 +108,9 @@ export class TestDatasetController {
     @Headers('if-match') ifMatch?: string,
   ) {
     if (!isStoryId(id)) throw new NotFoundException();
+    if (!req.is(MERGE_PATCH)) {
+      throw invalid('', 'content_type', `Send the change as ${MERGE_PATCH}.`);
+    }
     const version = parseIfMatch(ifMatch);
     if (version === undefined) {
       throw new ProblemException(

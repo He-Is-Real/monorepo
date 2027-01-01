@@ -55,7 +55,8 @@ export function wideEvents(
      * text that is private (api-admin's `/v1/admin/rating-configs`
      * and `/v1/admin/rating-test-stories`). A path ending in `/*`
      * covers the path before it and everything below that. Their refusals still log the failed
-     * field names and checks (fixed metadata, never the values).
+     * field names and checks (fixed metadata, never the values). An unexpected error there is
+     * logged without its message, which may quote the body or a stored text (ProblemFilter).
      */
     bodyNeverLogged?: readonly string[];
   } = {},
@@ -75,6 +76,8 @@ export function wideEvents(
   };
   const fields = serviceFields(service);
   return (req: Request, res: Response, next: NextFunction) => {
+    const isQuiet = bodyIsQuiet(req);
+    if (isQuiet) quietRequests.add(req);
     let event: WideEvent;
     try {
       // The caller's trace (the browser's, the media worker's) or a new UUID v7.
@@ -100,13 +103,23 @@ export function wideEvents(
           device: client.device,
         },
       });
-      res.once('close', () => finishRequest(event, req, res, bodyIsQuiet(req)));
+      res.once('close', () => finishRequest(event, req, res, isQuiet));
     } catch {
       return next();
     }
     runWithEvent(event, next);
   };
 }
+
+/** The requests {@link wideEvents} found on a `bodyNeverLogged` path. */
+const quietRequests = new WeakSet<object>();
+
+/**
+ * Whether this request is on one of its service's `bodyNeverLogged` paths: an unexpected error's
+ * own words stay out of the log and the answer too. The one switch for both.
+ */
+export const bodyIsNeverLogged = (req: object): boolean =>
+  quietRequests.has(req);
 
 /** What a status means when nothing more specific was recorded (libs/logging, shared with web). */
 export { outcomeForStatus };

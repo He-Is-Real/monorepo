@@ -298,12 +298,74 @@ describe('the AI check’s tables', () => {
       },
     );
 
-    it('a save that names nobody is refused, and so is every other service’s', async () => {
-      const before = await kept();
-      expect(await save(admin, `expectedNote = 'Quux'`)).toEqual({
-        ok: false,
-        error: expect.stringContaining('changedBy'),
+    it.each([
+      ['a save that names nobody', ''],
+      ['one that empties the name', ', changedBy = NONE'],
+      ['one that names a person who is not there', ', changedBy = user:nobody'],
+    ])(
+      '%s is refused, on a row already changed once too (REQ-AIC-060)',
+      async (_, by) => {
+        const refused = {
+          ok: false,
+          error: expect.stringContaining('changedBy'),
+        };
+        const change = `expectedNote = 'Quux'${by}`;
+        for (const changes of [0, 1]) {
+          if (changes)
+            expect(
+              await save(
+                admin,
+                `expectedNote = 'X', changedBy = user:moderator`,
+              ),
+            ).toMatchObject({ ok: true });
+          const before = await kept();
+          expect(await save(admin, change)).toEqual(refused);
+          expect(await kept()).toEqual(before);
+        }
+      },
+    );
+
+    it('each way to write a save names an existing person, the same one again included (REQ-AIC-060)', async () => {
+      const write = (how: string) =>
+        outcome(admin, `UPDATE ratingTestStory:kept ${how} RETURN NONE`);
+      const WAYS: [string, (by: string) => string][] = [
+        [
+          'SET',
+          (by) => `SET expectedNote = 'Quux'${by && `, changedBy = ${by}`}`,
+        ],
+        [
+          'MERGE',
+          (by) => `MERGE { expectedNote: 'Quux'${by && `, changedBy: ${by}`} }`,
+        ],
+        [
+          'PATCH',
+          (by) =>
+            `PATCH [{ op: 'replace', path: '/expectedNote', value: 'Quux' }${
+              by && `, { op: 'replace', path: '/changedBy', value: ${by} }`
+            }]`,
+        ],
+      ];
+      await save(admin, `expectedNote = 'X', changedBy = user:moderator`);
+      for (const [name, how] of WAYS) {
+        const before = await kept();
+        for (const by of ['', 'user:nobody'])
+          expect(await write(how(by)), `${name} ${by}`).toMatchObject({
+            ok: false,
+          });
+        expect(await kept()).toEqual(before);
+      }
+      for (const [name, how] of WAYS.slice(0, 2))
+        expect(await write(how('user:moderator')), name).toMatchObject({
+          ok: true,
+        });
+      expect(await kept()).toMatchObject({
+        version: 4,
+        changedBy: 'user:moderator',
       });
+    });
+
+    it('every other service’s save changes nothing', async () => {
+      const before = await kept();
       for (const db of [workflow, apiUser, housekeeping, publicRead, ann])
         await save(db, `expectedNote = 'Quux', changedBy = user:moderator`);
       expect(await kept()).toEqual(before);

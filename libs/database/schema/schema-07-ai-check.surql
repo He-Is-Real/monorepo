@@ -104,5 +104,9 @@ DEFINE EVENT OVERWRITE ratingTestStory_save ON ratingTestStory
     IF object::remove($before, $saved) != object::remove($after, $saved) {
       THROW 'only a test story’s range and note can be changed';
     };
-    IF $after.changedBy = NONE { THROW 'a test story’s save names who made it (changedBy)' };
+    -- $input is what this save sent: a row saved before keeps its changedBy, which names nobody now.
+    IF $after.changedBy = NONE OR $input.changedBy != $after.changedBy {
+      THROW 'a test story’s save names who made it (changedBy)'
+    };
+    IF !record::exists($after.changedBy) { THROW 'a test story’s changedBy is an existing user' };
   };
