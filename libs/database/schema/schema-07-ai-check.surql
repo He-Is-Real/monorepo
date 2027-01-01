@@ -29,6 +29,9 @@ DEFINE FIELD OVERWRITE principles   ON ratingConfig TYPE record<sharingPrinciple
 DEFINE FIELD OVERWRITE savedBy      ON ratingConfig TYPE record<user>;
 DEFINE FIELD OVERWRITE at           ON ratingConfig TYPE datetime VALUE $before OR time::now() READONLY;
 
+-- Two Admins saving at once can't both take a number. NONE isn't held to one: any number of drafts.
+DEFINE INDEX OVERWRITE ratingConfig_version ON ratingConfig FIELDS version UNIQUE;
+
 -- ---------------------------------------------------------------- storyRating
 -- One row per rating or failed attempt, of a story or of a test story; the newest is the one shown.
 -- workflow can't read a row back, so its create returns nothing even when it is stored.
@@ -46,6 +49,7 @@ DEFINE FIELD OVERWRITE areaScores ON storyRating TYPE option<object> FLEXIBLE   
 DEFINE FIELD OVERWRITE error      ON storyRating TYPE option<string>;             -- set when it failed
 DEFINE FIELD OVERWRITE at         ON storyRating TYPE datetime VALUE $before OR time::now() READONLY;
 DEFINE FIELD OVERWRITE tookMs     ON storyRating TYPE int;
+DEFINE INDEX OVERWRITE storyRating_story ON storyRating FIELDS story, at;   -- its runs; its deletion
 DEFINE FUNCTION OVERWRITE fn::rating::score($v: any) {
   RETURN type::is_int($v) AND $v >= 0 AND $v <= 100;
 };

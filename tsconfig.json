@@ -77,6 +77,9 @@
     },
     {
       "path": "./libs/story-filters"
+    },
+    {
+      "path": "./libs/rating-queue"
     }
   ],
   "compilerOptions": {}
