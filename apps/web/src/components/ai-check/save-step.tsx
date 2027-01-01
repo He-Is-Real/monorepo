@@ -18,6 +18,12 @@ export type Status =
    */
   | { kind: 'stale'; failed?: ReactNode; reloading?: boolean };
 
+/** Whether the form waits for an answer: the save's, or the newer version's after one or a 409. */
+export const isWaiting = (status: Status): boolean =>
+  status.kind === 'busy' ||
+  status.kind === 'saved' ||
+  (status.kind === 'stale' && !!status.reloading);
+
 /** What just happened: a save, and the version it made, or a reload. */
 export type Happened =
   { kind: 'saved'; version: number } | { kind: 'reloaded' };
@@ -138,7 +144,7 @@ export function SaveStep({
       {changes.length > 0 && (
         <SaveBar
           changes={changes}
-          busy={status.kind === 'busy' || reloading}
+          busy={isWaiting(status)}
           stale={status.kind === 'stale'}
           onUndo={onUndo}
           saveRef={saveButton}

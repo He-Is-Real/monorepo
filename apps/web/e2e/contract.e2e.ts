@@ -722,6 +722,23 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
   expect((await call('admin-ai', 'GET', rating)).status).toBe(404);
   expect((await call('admin-ai', 'GET', rating)).status).toBe(200);
   expect((await call('moderator-ai', 'POST', again)).status).toBe(202);
+  const test = `${configs}/${live.id}/test-run`;
+  for (const set of ['working', 'heldBack']) {
+    expect((await call('admin-ai', 'POST', test, { set })).status).toBe(202);
+    expect((await call('admin-ai', 'POST', test, { set })).body.code).toBe(
+      'test_run_in_progress',
+    );
+  }
+  // Nothing of either set yet, half of it, then all of it.
+  for (const finished of [undefined, false, true]) {
+    const { body } = await call(
+      'admin-ai',
+      'GET',
+      `${configs}/${live.id}/test-results`,
+    );
+    expect(body.run?.finished).toBe(finished);
+    expect(body.finalCheck?.run.finished).toBe(finished);
+  }
   for (const version of [2, 3])
     expect(
       (await call('admin-ai', 'POST', configs, { ...words, version })).status,

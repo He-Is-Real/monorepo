@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-092
+Next id: REQ-AIC-098
 
 The AI check rates a story before it is reviewed. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -77,3 +77,9 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-077** While an Admin has unsaved changes to the version in use on the AI check page, the page stores them as a draft a few seconds after typing stops and when the Admin leaves, and shows them again when that Admin returns. [AICB-20]
 - **REQ-AIC-091** When an Admin presses Undo on the AI check page, their stored draft is cleared and the page shows the version in use now. The next change starts from that version. [AICB-20]
 - **REQ-AIC-076** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
+- **REQ-AIC-092** On the AI check page an Admin tests the version in use, or the draft on the page, on the working test stories or as a final check. The page shows how many are checked and how many couldn't be made, and the test carries on if they leave. [AITS-13]
+- **REQ-AIC-093** A finished test shows how many stories are as expected and how many are not, each kind of miss, and each working story's expected range, rating and areas, listed as not as expected, changed since a chosen earlier version, or all. [AITS-13]
+- **REQ-AIC-094** The final check shows only counts on the AI check page, and says why. [AITS-8]
+- **REQ-AIC-095** On the AI check page a Moderator sees the test results of the version in use, and no button to start a test. [AITS-13]
+- **REQ-AIC-096** While test stories are not sent to the AI, an Admin cannot start a test or a final check, and the AI check page says the check is off. Earlier results still show. [AICB-1]
+- **REQ-AIC-097** When an Admin changes the draft after its test or final check, the AI check page says beside those results that the draft has changed since. [AITS-13]

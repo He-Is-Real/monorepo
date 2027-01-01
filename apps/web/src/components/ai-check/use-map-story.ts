@@ -22,6 +22,7 @@ import {
 } from './admin-api';
 import type { AiCheckState } from './ai-check-api';
 import { isNotFound } from './story-finder';
+import type { Tested } from './use-tests';
 import { orNotYet, waitForAnswer } from './wait-for-answer';
 
 /** The story on the map. */
@@ -63,16 +64,16 @@ interface Story {
  */
 export function useMapStory(
   client: ApiUser,
-  /** The version in use: the test stories' ratings were made with it. */
   saved: CurrentConfig | null,
   tests: TestStory[],
+  /** The configuration that rated the test stories. */
+  tested: Tested | null,
   /** The page has changes that aren't saved: a draft's rating is the one to draw. */
   isDraft: boolean,
   /** The configuration on the page, to tell whether a draft's rating is still of it. */
   words: string,
 ) {
   const first = saved?.lastCheckedStoryId;
-  const version = saved?.version ?? 0;
   const [opened, setOpened] = useState<Opened | null>(null);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);
@@ -136,11 +137,13 @@ export function useMapStory(
     void open({ kind: 'story', id: first });
   }, [first, open]);
 
-  const story = opened && drawnOf(opened, tests, version, isDraft, words);
+  const story = opened && drawnOf(opened, tests, tested, isDraft, words);
 
   // A draft's failure goes when its rating does.
   const failure =
-    isDraft && !checking && opened?.draft?.main === null
+    !checking &&
+    opened?.draft?.main === null &&
+    story?.rating?.id === opened.draft.id
       ? failedWords(opened.draft.error)
       : null;
 
@@ -187,27 +190,36 @@ export function useMapStory(
   return { story, checking, problem: problem ?? failure, open, check };
 }
 
-/** The story as the map draws it: with the draft's rating only while the page is a draft. */
+/** The story's rating in the test of the configuration whose results the page has. */
+function testedOf(
+  story: Subject,
+  tests: TestStory[],
+  tested: Tested | null,
+): MapStory['rating'] {
+  const rating =
+    story.kind === 'testStory' && tests.find((t) => t.id === story.id)?.rating;
+  if (!rating || !tested) return null;
+  return { ...rating, configVersion: tested.version, stale: tested.stale };
+}
+
+/** The story as the map draws it: with a draft's rating only while the page is a draft. */
 function drawnOf(
   { saved, draft, ...story }: Opened,
   tests: TestStory[],
-  version: number,
+  tested: Tested | null,
   isDraft: boolean,
   words: string,
 ): MapStory {
-  if (isDraft && draft)
-    return {
-      ...story,
-      state: null,
-      rating: { ...draft, stale: draft.words !== words },
-    };
-  const tested =
-    story.kind === 'testStory'
-      ? tests.find((t) => t.id === story.id)?.rating
-      : null;
-  const rating =
-    saved ?? (tested ? { ...tested, configVersion: version } : null);
-  return { ...story, rating: rating && { ...rating, stale: false } };
+  const inTest = testedOf(story, tests, tested);
+  if (isDraft) {
+    const checked = draft && { ...draft, stale: draft.words !== words };
+    // Of the draft's check and its test, the check, unless only the test was of the words on the page.
+    const ofDraft = [checked, inTest?.configVersion === null ? inTest : null];
+    const rating = ofDraft.find((r) => r && !r.stale) ?? ofDraft.find(Boolean);
+    // The check has answered, whatever the story's own state is.
+    if (rating) return { ...story, state: null, rating };
+  }
+  return { ...story, rating: saved ? { ...saved, stale: false } : inTest };
 }
 
 /** "Check again with AI" on a story, with the version in use: for Moderators and Admins. */

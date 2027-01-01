@@ -38,6 +38,9 @@ export interface ConfigVersions {
   nextCursor: string | null;
 }
 
+export const isVersions = (v: unknown): v is ConfigVersions =>
+  typeof v === 'object' && v !== null && 'nextCursor' in v;
+
 /** api-admin's `RatingError`; null when the rating was made. */
 export type RatingError = string | null;
 
@@ -74,9 +77,34 @@ export interface TestStory {
   close: boolean;
 }
 
-/** api-admin's `RatingTestResults`, as far as this page reads it. */
+/** api-admin's `RatingTestRun`: one press of "Test" or "Final check". */
+export interface TestRun {
+  startedAt: string;
+  total: number;
+  rated: number;
+  failed: number;
+  finished: boolean;
+}
+
+/** api-admin's `RatingTestSummary`. */
+export interface TestSummary {
+  asExpected: number;
+  total: number;
+  goodMarkedDown: number;
+  goodTotal: number;
+  badPassed: number;
+  badOutOfRange: number;
+  badTotal: number;
+  couldntBeMade: number;
+}
+
+/** api-admin's `RatingTestResults`: one configuration's newest test and final check. */
 export interface TestResults {
+  run: TestRun | null;
   data: TestStory[];
+  summary: TestSummary;
+  /** Counts only, never which stories (AITS-8). */
+  finalCheck: { run: TestRun; summary: TestSummary } | null;
 }
 
 /** What the map shows: a story, or a test story. */
@@ -115,6 +143,7 @@ export const paths = {
   versions: (cursor: string | null) =>
     `${CONFIGS}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
   check: (config: string) => `${CONFIGS}/${encodeURIComponent(config)}/checks`,
+  test: (config: string) => `${CONFIGS}/${encodeURIComponent(config)}/test-run`,
   rating: (id: string) => `/v1/admin/ratings/${encodeURIComponent(id)}`,
   results: (config: string) =>
     `${CONFIGS}/${encodeURIComponent(config)}/test-results`,

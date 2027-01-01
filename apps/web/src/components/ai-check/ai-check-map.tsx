@@ -11,10 +11,10 @@ import { StoryFinder } from './story-finder';
 import { type AiSwitch, NOT_KNOWN } from './use-ai-switch';
 import type { MapStory, useMapStory } from './use-map-story';
 
-/** Where a station goes: the story under review, or for a test story (no page of its own) this page. */
+/** Where a station goes: the story under review, or for a test story (no page of its own) their list. */
 function storyLinks(story: MapStory | null): { story: string; rating: string } {
   if (story?.kind !== 'story')
-    return { story: '#ai-check-story', rating: '#ai-check-story' };
+    return { story: '#test-stories', rating: '#test-stories' };
   const page = `/moderation/${encodeURIComponent(story.id)}`;
   return { story: page, rating: `${page}#ai-check-heading` };
 }
@@ -106,7 +106,7 @@ function Scores({
           ? 'The AI is reading the story. The scores show here when it finishes.'
           : scoresLine(story, version)}
       </Text>
-      {!checking && story?.rating?.stale && <DraftChanged className="mt-1" />}
+      {story?.rating?.stale && <DraftChanged className="mt-1" />}
     </>
   );
 }

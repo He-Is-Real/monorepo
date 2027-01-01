@@ -23,12 +23,10 @@ import {
 } from '@heisreal/web-ui';
 import {
   ask,
-  type ConfigVersions,
   type CurrentConfig,
   paths,
   read,
   type Subject,
-  type TestResults,
 } from './admin-api';
 import { AiCheckMap } from './ai-check-map';
 import {
@@ -40,16 +38,20 @@ import {
   toSave,
   wordsOf,
 } from './config-model';
+import { ConfigFields, useVersions, VersionSection } from './config-sections';
 import { usePageDraft } from './draft-state';
-import { ConfigFields, VersionSection } from './config-sections';
 import {
   type Happened,
+  isWaiting,
   LOAD_FAILED,
   SaveStep,
   StartNotice,
   type Status,
 } from './save-step';
+import type { TestSet } from './test-results';
+import { LastTest, TestStories } from './test-stories';
 import { type AiSwitch, useAiSwitch } from './use-ai-switch';
+import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
 import { draftOf, draftsSettled, type StoredDraft } from './draft-keeper';
 
@@ -234,12 +236,6 @@ const isStale = (err: unknown) =>
   err instanceof ApiUserProblem &&
   (err.code === 'configuration_changed' || err.code === 'not_current');
 
-/** A save or a reload is under way: nothing can be changed until its answer is read. */
-const isBusy = (status: Status) =>
-  status.kind === 'busy' ||
-  status.kind === 'saved' ||
-  (status.kind === 'stale' && !!status.reloading);
-
 /** The first field with a fault gets focus. */
 function focusFault(errors: FormErrors) {
   const title = Object.keys(errors.titles)[0];
@@ -281,8 +277,7 @@ function Page({
   const [form, setForm] = useState(start.form);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const { versions, setVersions, tests, testsProblem, readTests } =
-    useSavedData(client, saved?.id);
+  const { versions, setVersions } = useVersions(client, saved?.id);
 
   const { before, live, words, changed, nextVersion, version } = standing(
     saved,
@@ -292,8 +287,14 @@ function Page({
   const isDraft = version === nextVersion;
   const changes = changesBetween(before, form);
   const unsaved = changed && status.kind !== 'saved';
-  const busy = isBusy(status);
-  const map = useMapStory(client, saved, tests, isDraft, words);
+  const busy = isWaiting(status);
+  const { tests, tested, stories, ofDraft, startTest } = useShownTests(
+    client,
+    saved,
+    start.draft,
+    changed ? words : null,
+  );
+  const map = useMapStory(client, saved, stories, tested, isDraft, words);
 
   useEffect(() => {
     // A Moderator never hears of a draft: before the first version there is no number to show.
@@ -303,7 +304,7 @@ function Page({
   const draft = usePageDraft(
     client,
     start.draft,
-    saved?.id,
+    saved,
     { form, words, live },
     unsaved,
     status,
@@ -332,6 +333,12 @@ function Page({
     return draft.idOf();
   };
 
+  const wasStale = (err: unknown) => {
+    if (!isStale(err)) return false;
+    setStatus({ kind: 'stale' });
+    return true;
+  };
+
   const check = () => {
     if (changed && !valid()) return;
     void map.check(
@@ -339,12 +346,13 @@ function Page({
         !changed && subject.kind === 'story'
           ? askAgain(client, subject)
           : askWith(client, await configId(), subject),
-      (err) => {
-        if (!isStale(err)) return false;
-        setStatus({ kind: 'stale' });
-        return true;
-      },
+      wasStale,
     );
+  };
+
+  const test = (set: TestSet) => {
+    if (changed && !valid()) return;
+    void startTest(set, configId, wasStale);
   };
 
   const save = async () => {
@@ -395,9 +403,9 @@ function Page({
       <AiCheckMap
         client={client}
         map={map}
-        tests={tests}
-        testsProblem={testsProblem}
-        onReadTests={readTests}
+        tests={stories}
+        testsProblem={tests.unread}
+        onReadTests={tests.again}
         form={form}
         version={version}
         draft={isDraft}
@@ -412,6 +420,16 @@ function Page({
             use.
           </Quiet>
         )}
+        <TestStories
+          client={client}
+          tests={tests}
+          tested={tested}
+          next={version}
+          draft={isDraft}
+          versions={versions}
+          aiSwitch={aiSwitch}
+          onTest={isAdmin ? test : null}
+        />
         <VersionSection
           client={client}
           saved={saved}
@@ -448,7 +466,12 @@ function Page({
                 if (status.kind !== 'stale') setStatus({ kind: 'idle' });
               }}
               onReload={() => reload(form)}
-              note={draft.line}
+              note={
+                <>
+                  {draft.line}
+                  <LastTest results={ofDraft} />
+                </>
+              }
             />
             {!unsaved && draft.line}
           </form>
@@ -489,47 +512,3 @@ function standing(
     version: changed || !saved ? nextVersion : saved.version,
   };
 }
-
-/** What the page reads beside the version in use: every saved version, and the test stories. */
-function useSavedData(client: ApiUser, savedId: string | undefined) {
-  const [versions, setVersions] = useState<ConfigVersions | ReactNode>(null);
-  const [tests, setTests] = useState(NO_TESTS);
-  const [testsProblem, setTestsProblem] = useState<ReactNode>(null);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!savedId) return;
-    let gone = false;
-    read<ConfigVersions>(client, paths.versions(null)).then(
-      (v) => !gone && setVersions(v),
-      (err: unknown) =>
-        !gone &&
-        setVersions(staffProblem(err, 'The versions couldn’t be loaded.')),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [client, savedId]);
-  useEffect(() => {
-    if (!savedId) return;
-    let gone = false;
-    read<TestResults>(client, paths.results(savedId)).then(
-      (r) => !gone && setTests(r.data),
-      (err: unknown) =>
-        !gone &&
-        setTestsProblem(
-          staffProblem(err, 'The test stories couldn’t be loaded.'),
-        ),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [client, savedId, retry]);
-
-  const readTests = () => {
-    setTestsProblem(null);
-    setRetry((n) => n + 1);
-  };
-  return { versions, setVersions, tests, testsProblem, readTests };
-}
-
-const NO_TESTS: TestResults['data'] = [];

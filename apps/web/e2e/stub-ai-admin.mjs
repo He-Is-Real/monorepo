@@ -9,7 +9,10 @@
 // - `ai-tests-only` has it on for test stories, and off for submitted ones;
 // - `ai-raced` has another Admin save a version just before its first save (409 `configuration_changed`);
 // - `ai-fresh` has checked no story yet;
-// - `ai-many` has 20 areas with long titles.
+// - `ai-many` has 20 areas with long titles, and 70 working test stories;
+// - `ai-untested` has tested no version, `ai-empty` has no test stories;
+// - `ai-clash` has another Admin start the same test just before its first one (409 `test_run_in_progress`).
+// A test shows from the second look at its configuration's results, and is finished at the third.
 // A rating asked for is there from the second look at it.
 
 const AT = (hour) => new Date(Date.UTC(2026, 11, 28, hour)).toISOString();
@@ -28,7 +31,8 @@ const PROMPT =
 
 /** The working test stories, as the contract's `RatingTestStory` but for what a test gives. */
 const TESTS = [
-  ['ts_lantern', 'The lantern in the made-up hall', 75, 100],
+  // Good, and the AI can still give it more than we expect.
+  ['ts_lantern', 'The lantern in the made-up hall', 75, 90],
   ['ts_kettle', 'A kettle that never was', 0, 24],
   ['ts_bridge', 'Bridge of nonsense', 31, 74],
   ['ts_waiting', 'Waiting for a pretend bus', 75, 100],
@@ -39,6 +43,106 @@ const TESTS = [
   expected: { min, max },
   expectedNote: `A made-up note about ${title.toLowerCase()}.`,
 }));
+
+/** The `ai-many` sessions' 70: the same few over and over, with long titles. */
+const MANY_TESTS = Array.from({ length: 70 }, (_, i) => ({
+  ...TESTS[i % 4],
+  id: `ts_many_${i}`,
+  title: `${TESTS[i % 4].title}, the made-up number ${i + 1} with more words than most`,
+}));
+const testsOf = (token) =>
+  token.includes('ai-empty')
+    ? []
+    : token.includes('ai-many')
+      ? MANY_TESTS
+      : TESTS;
+/** The stories kept back: only ever a number here. */
+const HELD_BACK = 30;
+
+/** What each configuration gives the working stories, in turn. Null: it couldn't be made. */
+const MAINS = { 1: [60, 81, 22, 73], 2: [100, 81, 50, 73] };
+const DRAFT_MAINS = [100, 10, 50, null];
+
+/** A configuration's results on `stories`, as `RatingTestResults` has them. */
+function resultsOf(config, stories, run) {
+  const mains = MAINS[config.version] ?? DRAFT_MAINS;
+  const data = stories.map((t, i) => {
+    const main = run?.finished ? mains[i % mains.length] : undefined;
+    const { min, max } = t.expected;
+    if (main === undefined || main === null)
+      return {
+        ...t,
+        rating:
+          main === null
+            ? {
+                id: `${config.id}_${t.id}`,
+                at: run.startedAt,
+                main,
+                error: 'unavailable',
+                areas: [],
+              }
+            : null,
+        outcome: null,
+        close: false,
+      };
+    const { id, at, error, areas } = ratingOf(
+      `${config.id}_${t.id}`,
+      config,
+      [100, main],
+      run.startedAt,
+    );
+    const miss = main < min ? min - main : Math.max(main - max, 0);
+    const outcome = !miss
+      ? 'asExpected'
+      : min >= 75 && main < min
+        ? 'markedDown'
+        : min < 75 && main >= 75
+          ? 'passedByMistake'
+          : 'outOfRange';
+    return {
+      ...t,
+      rating: { id, at, main, error, areas },
+      outcome,
+      close: miss > 0 && miss <= 5,
+    };
+  });
+  const count = (outcome, of = data) =>
+    of.filter((t) => t.outcome === outcome).length;
+  const good = stories.filter((t) => t.expected.min >= 75).length;
+  return {
+    data,
+    summary: {
+      asExpected: count('asExpected'),
+      total: data.length,
+      goodMarkedDown: count('markedDown'),
+      goodTotal: good,
+      badPassed: count('passedByMistake'),
+      badOutOfRange: count(
+        'outOfRange',
+        data.filter((t) => t.expected.min < 75),
+      ),
+      badTotal: data.length - good,
+      couldntBeMade: run?.finished ? count(null) : 0,
+    },
+  };
+}
+
+/**
+ * A configuration's run of one set: `null` until its second look, half done then, finished after.
+ * `failed`: how many of its ratings couldn't be made, the first ones in.
+ */
+function runNow(kept, total, failed = 0) {
+  if (!kept) return null;
+  if (!kept.finished && ++kept.looks >= 3) kept.finished = true;
+  if (!kept.finished && kept.looks < 2) return null;
+  return {
+    startedAt: kept.startedAt,
+    total,
+    rated: (kept.finished ? total : Math.floor(total / 2)) - failed,
+    failed,
+    finished: !!kept.finished,
+  };
+}
 
 /** Session → its configurations (oldest first), the ratings asked for, and each story's runs. */
 const sessions = new Map();
@@ -56,7 +160,9 @@ function stateOf(token) {
           systemPrompt: version === 1 ? 'An older made-up prompt.' : PROMPT,
           areas,
           model: 'made-up-1',
-          tested: false,
+          runs: token.includes('ai-untested')
+            ? {}
+            : { working: { startedAt: AT(version), finished: true } },
         }));
     sessions.set(token, {
       configs,
@@ -134,7 +240,7 @@ const withKeys = (areas) =>
     guidance,
   }));
 
-const full = ({ tested: _tested, ...config }) => config;
+const full = ({ runs: _runs, ...config }) => config;
 
 /**
  * Answers an AI check route; false when the path isn't one. `io` is the stub's own answering:
@@ -146,7 +252,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
   const post = req.method === 'POST';
   const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
   const config =
-    /^\/v1\/admin\/rating-configs\/([^/]+)(\/checks|\/test-results)?$/.exec(
+    /^\/v1\/admin\/rating-configs\/([^/]+)(\/checks|\/test-run|\/test-results)?$/.exec(
       path,
     );
   const rating = /^\/v1\/admin\/ratings\/([^/]+)$/.exec(path);
@@ -216,16 +322,14 @@ export async function aiAdmin(req, res, url, token, role, io) {
       data: s.configs
         .filter((c) => c.version !== null)
         .reverse()
-        .map(
-          ({ id, version, at, savedByEmail, principlesVersion, tested }) => ({
-            id,
-            version,
-            at,
-            savedByEmail,
-            principlesVersion,
-            hasTestRun: tested,
-          }),
-        ),
+        .map(({ id, version, at, savedByEmail, principlesVersion, runs }) => ({
+          id,
+          version,
+          at,
+          savedByEmail,
+          principlesVersion,
+          hasTestRun: !!runs.working?.finished,
+        })),
       nextCursor: null,
     });
   if (list && post) {
@@ -251,7 +355,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
         at: new Date().toISOString(),
         savedByEmail: 'e2e-admin@heisreal.today',
         model: 'made-up-1',
-        tested: false,
+        runs: {},
         ...made,
       };
       s.configs.push(saved);
@@ -279,7 +383,12 @@ export async function aiAdmin(req, res, url, token, role, io) {
         'configuration_changed',
         'Another version was saved meanwhile: reload, then make your changes again.',
       );
-    return io.send(res, 201, { id: add({ ...words, version }).id, version });
+    // A tested draft saved unchanged keeps its results.
+    const draft = s.configs.find(
+      (c) => c.version === null && wordsOf(c) === wordsOf(words),
+    );
+    const made = { ...words, version, ...(draft && { runs: draft.runs }) };
+    return io.send(res, 201, { id: add(made).id, version });
   }
   if (!config) return refuse(404, 'not_found');
   const [, id, part] = config;
@@ -302,34 +411,58 @@ export async function aiAdmin(req, res, url, token, role, io) {
   }
   const found = byId(decodeURIComponent(id));
   if (!found) return refuse(404, 'not_found');
-  if (get && !part) return io.cached(req, res, full(found));
-  if (get && part === '/test-results')
-    return io.cached(req, res, {
-      run: null,
-      data: TESTS.map((t) => ({
-        ...t,
-        rating: null,
-        outcome: null,
-        close: false,
-      })),
-      summary: {
-        asExpected: 0,
-        total: TESTS.length,
-        goodMarkedDown: 0,
-        goodTotal: 2,
-        badPassed: 0,
-        badOutOfRange: 0,
-        badTotal: 2,
-        couldntBeMade: 0,
-      },
-      finalCheck: null,
-      changedSinceRun: 0,
+  if (post && part === '/test-run') {
+    const { set } = (await io.readJson(req)) ?? {};
+    if (!sends(token, 'testStory'))
+      return refuse(409, 'ai_check_off', 'The AI check is off.');
+    const kept = found.runs[set];
+    const going = kept && !kept.finished;
+    const clash = token.includes('ai-clash') && !s.clashed;
+    if (!going)
+      found.runs[set] = { startedAt: new Date().toISOString(), looks: 0 };
+    if (going || clash) {
+      s.clashed = true;
+      return refuse(
+        409,
+        'test_run_in_progress',
+        'This test is already running.',
+      );
+    }
+    return io.send(res, 202, {
+      startedAt: found.runs[set].startedAt,
+      total: set === 'working' ? testsOf(token).length : HELD_BACK,
     });
+  }
+  if (get && !part) return io.cached(req, res, full(found));
+  if (get && part === '/test-results') {
+    const stories = testsOf(token);
+    const lost = MAINS[found.version] ? 0 : 1;
+    const run = runNow(found.runs.working, stories.length, lost);
+    const held = runNow(found.runs.heldBack, HELD_BACK);
+    return io.cached(req, res, {
+      run,
+      changedSinceRun: 0,
+      ...resultsOf(found, stories, run),
+      finalCheck: held && {
+        run: held,
+        summary: {
+          asExpected: 25,
+          total: HELD_BACK,
+          goodMarkedDown: 2,
+          goodTotal: 15,
+          badPassed: 2,
+          badOutOfRange: 1,
+          badTotal: 15,
+          couldntBeMade: 0,
+        },
+      },
+    });
+  }
   if (post && part === '/checks') {
     const { subject } = (await io.readJson(req)) ?? {};
     const known =
       subject?.kind === 'testStory'
-        ? TESTS.some((t) => t.id === subject.id)
+        ? testsOf(token).some((t) => t.id === subject.id)
         : io.knows(subject?.id);
     if (!known) return refuse(404, 'not_found');
     if (found.version !== null && found !== live)
