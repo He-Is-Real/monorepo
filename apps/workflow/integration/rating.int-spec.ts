@@ -34,9 +34,15 @@ const RELEASE = 'typesafe/jev-1.16-20261216';
 const KEY = 'openrouter-key-for-tests';
 const TRACE = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
 
-/** One made-up answer of OpenRouter's, or a call that never got one. */
+/** One made-up answer of OpenRouter's (`raw` for one that isn't JSON), or a call that never got one. */
 type Answer =
-  { status?: number; body?: unknown; headers?: HeadersInit } | Error;
+  | {
+      status?: number;
+      body?: unknown;
+      raw?: () => BodyInit;
+      headers?: HeadersInit;
+    }
+  | Error;
 
 const scores = (one: unknown, two: unknown, extra: object = {}): Answer => ({
   body: {
@@ -47,6 +53,19 @@ const scores = (one: unknown, two: unknown, extra: object = {}): Answer => ({
     },
     usage: { input_tokens: 812, cost: 0.00004 },
     ...extra,
+  },
+});
+/** A 200 whose body starts, then breaks off with `error`. */
+const brokenOff = (error: Error): Answer => ({
+  raw: () => {
+    let started = false;
+    return new ReadableStream({
+      pull: (body) => {
+        if (started) return body.error(error);
+        started = true;
+        body.enqueue(new TextEncoder().encode('{"model":'));
+      },
+    });
   },
 });
 const refused = (status: number, limit_source?: string): Answer => ({
@@ -207,7 +226,7 @@ describe('the rating job', () => {
               await onCall();
               const a = answers.length > 1 ? answers.shift() : answers[0];
               if (!a || a instanceof Error) throw a ?? new Error('no answer');
-              return new Response(JSON.stringify(a.body), {
+              return new Response(a.raw?.() ?? JSON.stringify(a.body), {
                 status: a.status ?? 200,
                 headers: a.headers,
               });
@@ -425,6 +444,8 @@ describe('the rating job', () => {
     it('that may pass is tried three times in all, then stored (REQ-AIC-017)', async () => {
       for (const a of [
         new TypeError('fetch failed'),
+        brokenOff(new TypeError('terminated')),
+        brokenOff(new DOMException('timed out', 'TimeoutError')),
         ...[408, 429, 500, 502, 503, 524, 529].map((s) => refused(s)),
         refused(402, 'openrouter_in_flight_budget'),
       ]) {
@@ -434,7 +455,9 @@ describe('the rating job', () => {
         expect(calls).toHaveLength(3);
         expect(waits).toEqual([2_000, 8_000]);
       }
-      expect(lines.filter((l) => l['event'] === 'retry_limit')).toHaveLength(9);
+      expect(lines.filter((l) => l['event'] === 'retry_limit')).toHaveLength(
+        11,
+      );
     });
 
     it('that passes leaves only the rating, and OpenRouter’s own wait is kept to, up to 15 seconds', async () => {
@@ -471,6 +494,13 @@ describe('the rating job', () => {
         scores(3, 3, { model: 'typesafe/jev-1.17' }),
         'wrong_model',
       ],
+      ...[undefined, null, 7, { name: RELEASE }].map(
+        (model): [string, Answer, string] => [
+          `a model given as ${JSON.stringify(model)}`,
+          scores(3, 3, { model }),
+          'bad_answer',
+        ],
+      ),
       [
         'only part of the story read',
         scores(3, 3, { truncated: true }),
@@ -495,6 +525,11 @@ describe('the rating job', () => {
         'bad_answer',
       ],
       ['an answer with nothing in it', { body: null }, 'bad_answer'],
+      [
+        'an answer that isn’t JSON',
+        { raw: () => '<p>Plugh</p>' },
+        'bad_answer',
+      ],
     ])(
       'on %s is stored after one call, with no scores',
       async (_, a, error) => {
@@ -548,9 +583,23 @@ describe('the rating job', () => {
     expect(unlistedLogFields(lines)).toEqual([]);
   });
 
+  it('the log never holds a model name we didn’t ask for: an answer could put anything there', async () => {
+    const id = await written();
+    answers = [scores(3, 3, { model: `Plugh ${storyText(id)}` })];
+    await push(job(id));
+    await vi.waitFor(() =>
+      expect(lines.filter((l) => l['event'] === 'job')).toHaveLength(1),
+    );
+    expect(lines[0]).toMatchObject({
+      job: { result: 'wrong_model' },
+      rating: { model: 'other', input_tokens: 812 },
+    });
+    expect(JSON.stringify(lines)).not.toMatch(/Plugh|Text of/);
+  });
+
   describe('when a transcript is stored', () => {
-    /** The worker's transcript of `video`, answered to its transcribe job. */
-    const transcribed = async (video: string) => {
+    /** An open transcribe job of `video`. */
+    const transcribeJob = async (video: string) => {
       const [jobId] = await rows<string>(
         migrator,
         `LET $f = type::record('storyFile', $video);
@@ -559,6 +608,10 @@ describe('the rating job', () => {
          RETURN $id;`,
         { video, id: newRatingId() },
       );
+      return jobId;
+    };
+    /** The worker's transcript of `video`, answered to that job. */
+    const transcribed = async (jobId: string, video: string) => {
       const res = await fetch(`${url}/v1/media-jobs/${jobId}/transcript`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -574,8 +627,16 @@ describe('the rating job', () => {
 
     it('a rating of its story is asked for (REQ-AIC-011)', async () => {
       const { id, video } = await recorded();
-      await transcribed(video);
+      await transcribed(await transcribeJob(video), video);
       expect(queued).toMatchObject([{ subject: { kind: 'story', id } }]);
+    });
+
+    it('and the worker sends it again because our reply was lost, no second rating is asked for', async () => {
+      const { video } = await recorded();
+      const jobId = await transcribeJob(video);
+      await transcribed(jobId, video);
+      await transcribed(jobId, video);
+      expect(queued).toHaveLength(1);
     });
   });
 });

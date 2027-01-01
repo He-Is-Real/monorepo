@@ -8,6 +8,7 @@ import { SURREAL } from '@heisreal/database';
 import {
   agree,
   agreeAll,
+  approve,
   createPeople,
   draft,
   grantUpload,
@@ -38,6 +39,7 @@ describe('the submit flow for written stories', () => {
   let url: string;
   let keySeq = 0;
   const ratings: RatingJob[] = [];
+  let askForRating: (job: RatingJob) => Promise<void>;
 
   const TEXT = `My story${STORY_TEXT_PADDING}`;
   const key = () => `test-key-${++keySeq}-${'x'.repeat(16)}`;
@@ -144,7 +146,7 @@ describe('the submit flow for written stories', () => {
       .overrideProvider(RATING_QUEUE)
       .useValue({
         mode: 'all',
-        publish: async (job: RatingJob) => void ratings.push(job),
+        publish: (job: RatingJob) => askForRating(job),
       })
       .compile();
     app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
@@ -156,6 +158,9 @@ describe('the submit flow for written stories', () => {
        CREATE theme:doubt SET name = 'Doubt', category = themeCategory:other;
        CREATE theme:anxiety SET name = 'Anxiety', category = themeCategory:other;`,
     );
+  });
+  beforeEach(() => {
+    askForRating = async (job) => void ratings.push(job);
   });
   afterAll(async () => {
     await app?.close();
@@ -250,6 +255,24 @@ describe('the submit flow for written stories', () => {
     expect((await submit('rated', id, again.body.version)).status).toBe(200);
     expect(ratings).toHaveLength(2);
     expect(ratings[1].ratingId).not.toBe(ratings[0].ratingId);
+  });
+
+  it('is sent, and can be approved, when no rating could be asked for (REQ-AIC-019)', async () => {
+    await person('unrated');
+    await createPeople(t, { moderator: 'user_mod' });
+    const { id } = (await create('unrated', { themeIds: ['healing'] })).body;
+    askForRating = () => Promise.reject(new Error('Pub/Sub is away'));
+    expect((await submit('unrated', id, 1)).status).toBe(200);
+    expect(await storiesOf('unrated')).toEqual(['pending']);
+    await approve(await t.service('api_admin'), id);
+    expect(await storiesOf('unrated')).toEqual(['approved']);
+    expect(
+      await rows(
+        migrator,
+        `SELECT id FROM storyRating WHERE story = type::record('story', $id)`,
+        { id },
+      ),
+    ).toEqual([]);
   });
 
   it('takes one text for a story: a description is refused on create and on save, and never given back (REQ-SHR-002, BWF1)', async () => {

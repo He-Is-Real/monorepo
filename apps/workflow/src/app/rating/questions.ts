@@ -62,11 +62,11 @@ export function scoresIn(
   request: RatingRequest,
 ): Scores | 'wrong_model' | 'bad_answer' {
   const { model, answers, truncated } = fields(answer);
-  if (typeof model === 'string' && model !== request.model) {
-    return 'wrong_model';
+  if (model !== request.model) {
+    return typeof model === 'string' ? 'wrong_model' : 'bad_answer';
   }
   const keys = Object.keys(request.questions);
-  if (model === undefined || truncated === true || keys.length === 0) {
+  if (truncated === true || keys.length === 0) {
     return 'bad_answer';
   }
   const areaScores: Record<string, number> = {};

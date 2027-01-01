@@ -826,6 +826,8 @@ to `workflow` (`POST /v1/rating-jobs`), which asks OpenRouter and stores one `st
 - **The switch** is `ai_check` in `infra/terraform/live/<env>/gcp/main.tf`: `off`, `test-stories` (the
   private test stories only) or `all`. To stop every call to the AI, set it to `off` and apply:
   nothing more is published, a message already waiting is dropped, and `workflow` loses the key.
+  Turning it down lets work already started finish on the old revision, for up to 10 minutes. To stop
+  every call at once, disable the key in OpenRouter.
 - **What happened to one rating:** look for `job.name = "rating"` in `workflow`'s logs; `job.result`
   says how it ended, and `job.id` is the rating's id.
 

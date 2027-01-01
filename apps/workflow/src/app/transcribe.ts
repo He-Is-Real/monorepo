@@ -38,7 +38,8 @@ import {
  *    the story is published; story-cards captions.ts): a story already published (an
  *    Admin approved it anyway) gets them at once; any other gets none. That step never
  *    fails the job: a failure is an ERROR line and the nightly run repairs it (TC15 B);
- * 3. and, the job applied, asks the AI check to rate the story, which waited for these words.
+ * 3. and, when this request stored the transcript, asks the AI check to rate the story, which waited
+ *    for these words. The same answer sent again (our reply was lost) asks for nothing.
  */
 
 /** The worker's transcribe answer (worker.yaml `TranscriptAnswer`), checked. */
@@ -98,7 +99,8 @@ const WRITE_SQL = `BEGIN TRANSACTION;${READ_JOB}
   IF $j.doneAt = NONE {
     UPDATE type::record('mediaJob', $job) SET doneAt = time::now(), outcome = $outcome RETURN NONE;
   };
-  { outcome: $outcome, story: IF $shown { <string> record::id($f.story) } };
+  { outcome: $outcome,
+    rate: IF $j.doneAt = NONE AND $outcome = 'applied' { <string> record::id($f.story) } };
   COMMIT TRANSACTION;`;
 
 /**
@@ -123,18 +125,19 @@ export async function transcriptFor(
       }).catch(transcribeError);
       return results[results.length - 2] as {
         outcome: AnswerOutcome | 'gave_up';
-        story?: string | null;
+        /** The story to rate: only when this request stored its transcript. */
+        rate?: string | null;
       };
     },
     { record: `mediaJob:${job}` },
   );
   if (ended.outcome === 'applied') {
     await syncVideoCaptions(db, bunny, video, 'transcript');
-    if (ended.story) {
+    if (ended.rate) {
       await publishRatingJobs(ratings, [
         {
           ratingId: newRatingId(),
-          subject: { kind: 'story', id: ended.story },
+          subject: { kind: 'story', id: ended.rate },
         },
       ]);
     }

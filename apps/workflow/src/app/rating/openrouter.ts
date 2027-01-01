@@ -100,14 +100,15 @@ export class OpenRouter {
           return {
             status: res.status,
             retryAfter: res.headers.get('retry-after'),
-            body: (await res.json().catch(() => undefined)) as unknown,
+            // A body that stalls or breaks off throws here, so it is tried again.
+            body: parsed(await res.text()),
           };
         },
         'POST',
       );
       const error = fields(body)['error'];
       if (status === 200 && error === undefined) {
-        noteUsage(body);
+        noteUsage(body, request.model);
         return { result: scoresIn(body, request) };
       }
       // An error can also come inside a 200, with its own code.
@@ -117,6 +118,15 @@ export class OpenRouter {
       // No connection, no answer in time, or no key to call with.
       return { again: true };
     }
+  }
+}
+
+/** A whole body's JSON; undefined when it isn't any. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
   }
 }
 
@@ -154,14 +164,17 @@ function again(retryAfter: string | null): Try {
     : { again: true };
 }
 
-/** What the call read and cost, and who answered, on the job's event. */
-function noteUsage(body: unknown): void {
+/**
+ * What the call read and cost, and whether the model asked for answered, on the job's event. Any
+ * other name is only `other`: an answer could hold anything there, the story's words included.
+ */
+function noteUsage(body: unknown, asked: string): void {
   const { model, usage } = fields(body);
   const { input_tokens, cost } = fields(usage);
   note(
     {
       rating: {
-        model: typeof model === 'string' ? model.slice(0, 100) : undefined,
+        model: model === asked ? asked : 'other',
         input_tokens:
           typeof input_tokens === 'number' ? input_tokens : undefined,
         cost_usd: typeof cost === 'number' ? cost : undefined,
