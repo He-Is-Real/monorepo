@@ -298,7 +298,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042, REQ-AIC-053)', async ({
+  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -457,7 +457,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-052)', async ({
+  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-039)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
