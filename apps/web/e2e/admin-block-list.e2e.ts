@@ -932,7 +932,7 @@ test.describe('/admin/block-list', () => {
     );
     await expect(entry(page, 'spammer@example.com')).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: 'Admin pages' });
-    await expect(nav.getByRole('link')).toHaveText(['Moderation']);
+    await expect(nav.getByRole('link')).toHaveText(['Moderation', 'Staff']);
   });
 });
 

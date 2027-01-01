@@ -435,6 +435,12 @@ const STAFF: [string, string, string, (page: Page) => Locator][] = [
     (p) => p.locator('[data-staff-member="joel@heisreal.today"]'),
   ],
   [
+    'moderator-',
+    '/admin/staff',
+    'Staff',
+    (p) => p.locator('[data-staff-member="joel@heisreal.today"]'),
+  ],
+  [
     'admin-',
     '/admin/block-list',
     'Block list',

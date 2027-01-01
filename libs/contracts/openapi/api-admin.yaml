@@ -9,7 +9,7 @@ info:
     everyone else).
 
     - Clerk JWT on every route, with a minimum role (`x-required-role`) checked on each one
-      (Moderator for moderation; Admin for everything else). Called directly by the browser.
+      (Moderator for moderation and reading the staff list; Admin for everything else). Called directly by the browser.
       The role is the session token's `role` claim (Clerk `publicMetadata.role`); below the minimum
       is `403` with code `role_required`. api-admin never creates `user` records: a person
       without one (no api-user call yet) gets `403` with code `unknown_person`.
@@ -51,7 +51,7 @@ tags:
   - name: Admin
     description: 'Users (M5).'
   - name: Staff
-    description: 'The staff list and staff roles, at /admin/staff (Admins only).'
+    description: 'The staff list and staff roles, at /admin/staff (Moderators read the list; only Admins change it).'
   - name: BlockList
     description: 'Blocked emails and IP addresses, at /admin/block-list (Admins only).'
   - name: Themes
@@ -700,8 +700,9 @@ paths:
         Every staff member on the list (`staffMember`), A–Z by email: their email, role, who added them
         (the Admin's email; `null` when the deploy's baseline step added them) and when. `baseline` marks
         the baseline admins (`apps/api-admin/src/app/staff/baseline-admins.json`): each deploy makes
-        sure they are Admin again. Roles live in Clerk; this is the list Admins keep.
-      x-required-role: Admin
+        sure they are Admin again. Roles live in Clerk; this is the list Admins keep. Moderators read it
+        too, with the same answer; only Admins change it.
+      x-required-role: Moderator
       responses:
         '200':
           description: The staff list.
