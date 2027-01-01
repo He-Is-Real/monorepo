@@ -686,6 +686,10 @@ test.describe('behaviour', () => {
     await expect(page.locator('[data-not-shared-on-social]')).toHaveCount(0);
     await page.goto(PROFILE);
     const card = page.locator('[data-download-data]');
+    await expect(card).toContainText(
+      'Get a copy of your data in one file (JSON) that explains each part',
+    );
+    await expect(card).not.toContainText('everything we hold');
     const saving = page.waitForEvent('download');
     await card.getByRole('button', { name: 'Download my data' }).click();
     const download = await saving;

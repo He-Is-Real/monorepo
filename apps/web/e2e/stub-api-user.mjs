@@ -1822,8 +1822,7 @@ function myDataOf(s, token, mine, clerkUserId) {
       formatVersion: 3,
       generatedAt,
       linksExpireAt,
-      summary:
-        'Everything He Is Real Today holds about you (the e2e stand-in).',
+      summary: 'Your data from He Is Real Today (the e2e stand-in).',
       sections: { account: 'Your account.', stories: 'Your stories.' },
       notIncluded: ['Anyone else’s data.'],
     },
