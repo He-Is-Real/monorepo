@@ -687,11 +687,10 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
   await call('moderator-ai', 'GET', `${configs}/current`);
   await call('admin-ai', 'GET', configs);
   await call('admin-ai', 'GET', `${configs}/${live.id}`);
-  await call(
-    'admin-ai',
-    'GET',
-    `/v1/admin/rating-test-stories?config=${live.id}`,
-  );
+  await call('admin-ai', 'GET', `${configs}/${live.id}/test-results`);
+  expect(
+    (await call('admin-ai', 'GET', `${configs}/no_such/test-results`)).status,
+  ).toBe(404);
   const words = {
     systemPrompt: 'Nine paper boats.',
     areas: [{ title: 'Area one', guidance: '' }],
@@ -725,7 +724,7 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
     const { body } = await call(
       'admin-ai',
       'GET',
-      `/v1/admin/rating-test-stories?config=${live.id}`,
+      `${configs}/${live.id}/test-results`,
     );
     expect(body.run?.finished).toBe(finished);
     expect(body.finalCheck?.run.finished).toBe(finished);
@@ -744,4 +743,54 @@ test('the stub api-admin’s AI check fits the contract', async ({ request }) =>
   expect((await call('admin-ai-off', 'POST', again)).body.code).toBe(
     'ai_check_off',
   );
+});
+
+test('the stub api-admin’s read of whether the AI check is on fits the contract', async ({
+  request,
+}) => {
+  const path = '/v1/admin/ai-check';
+  const read = async (session: string, headers: object = {}) => {
+    const res = await request.get(`${STUB_USER_URL}${path}`, {
+      headers: {
+        authorization: `Bearer ${fixtureToken(`${session}-contract${Date.now()}`)}`,
+        ...headers,
+      },
+    });
+    const text = await res.text();
+    const body = text === '' ? undefined : JSON.parse(text);
+    expect(
+      adminContract.problems({
+        method: 'GET',
+        path,
+        status: res.status(),
+        contentType: res.headers()['content-type'] ?? null,
+        body,
+      }),
+      session,
+    ).toEqual([]);
+    return { status: res.status(), body, etag: res.headers()['etag'] };
+  };
+  for (const [session, sent] of [
+    ['moderator-ai-check', true],
+    ['admin-ai-check', true],
+    ['moderator-ai-check-off', false],
+    ['admin', false],
+    ['admin-ai', true],
+    ['admin-ai-off', false],
+  ] as const) {
+    const { status, body, etag } = await read(session);
+    expect(status).toBe(200);
+    expect(body, session).toEqual({
+      ratesSubmittedStories: sent,
+      ratesTestStories: sent,
+    });
+    expect((await read(session, { 'if-none-match': etag })).status).toBe(304);
+  }
+  expect((await read('admin-ai-tests-only')).body).toEqual({
+    ratesSubmittedStories: false,
+    ratesTestStories: true,
+  });
+  expect((await read('user')).status).toBe(403);
+  const signedOut = await request.get(`${STUB_USER_URL}${path}`);
+  expect(signedOut.status()).toBe(401);
 });

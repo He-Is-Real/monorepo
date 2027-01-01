@@ -11,6 +11,7 @@ import {
 import { AdminAccess } from '@/components/admin/admin-access';
 import { emptyAnswer } from '@/components/admin/staff-problem';
 import { AiCheckCard } from '@/components/ai-check/ai-check-card';
+import { useAiSwitch } from '@/components/ai-check/use-ai-switch';
 import { StoryArticle } from '@/components/stories/story-view';
 import { Button, Card, Heading, Notice, Text } from '@heisreal/web-ui';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -135,6 +136,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   const [processed, setProcessed] = useState(false);
   // Its AI check, as the last check said: a rating can land while the page is open.
   const [aiCheck, setAiCheck] = useState<ModerationStory['aiCheck']>();
+  const aiSwitch = useAiSwitch(client);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const load = useRef(0);
 
@@ -188,20 +190,17 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   useEffect(() => {
     if (!shown) return;
     let stopped = false;
-    // The checks overlap (the timer, the tab coming back): an older answer never undoes a newer one.
-    let asked = 0;
-    let answered = 0;
-    const recheck = async () => {
-      if (document.visibilityState !== 'visible') return;
-      const mine = ++asked;
-      await client
+    // One read at a time, whoever asks (the timer, the tab coming back, the AI check's card): the
+    // others wait for the same answer.
+    let reading: Promise<void> | null = null;
+    const read = () =>
+      client
         .get<ModerationStory>(
           `/v1/moderation/stories/${encodeURIComponent(id)}`,
         )
         .then(
           ({ data }) => {
-            if (stopped || !data || mine < answered) return;
-            answered = mine;
+            if (stopped || !data) return;
             setWait(data.approvalWait ?? null);
             setAiCheck(data.aiCheck);
             setProcessed(data.media[0]?.processing === 'ready');
@@ -213,6 +212,12 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
               reload();
           },
         );
+    const recheck = async () => {
+      if (document.visibilityState !== 'visible') return;
+      reading ??= read().finally(() => {
+        reading = null;
+      });
+      await reading;
     };
     recheckNow.current = recheck;
     const timer = setInterval(recheck, RECHECK_MS);
@@ -355,6 +360,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
               key={story.id}
               story={story}
               check={aiCheck}
+              offered={!!aiSwitch?.ratesSubmittedStories}
               client={client}
               look={look}
             />

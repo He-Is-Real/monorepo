@@ -38,10 +38,11 @@ import {
   SubmissionSettingsController,
   SubmissionSettingsModule,
 } from './submission-settings/submission-settings.controller';
+import { AiCheckController } from './ai-check/ai-check.controller';
 import { AiCheckModule } from './ai-check/ai-check.module';
 import { RatingConfigsController } from './ai-check/rating-configs.controller';
 import { RatingsController } from './ai-check/ratings.controller';
-import { TestStoriesController } from './ai-check/test-stories.controller';
+import { TestResultsController } from './ai-check/test-results.controller';
 import { BODY_PARSERS } from './body-parser';
 import { signInRefusal } from './sign-in-refusal';
 import { StaffProblemFilter } from './staff-problem.filter';
@@ -96,6 +97,7 @@ export class AppModule implements NestModule {
     consumer
       .apply(limits.refusals('staffRefused', signInRefusal(this.people)))
       .forRoutes(
+        AiCheckController,
         AllStoriesController,
         BlockListController,
         LegalDocumentsController,
@@ -104,7 +106,7 @@ export class AppModule implements NestModule {
         RatingsController,
         StaffController,
         SubmissionSettingsController,
-        TestStoriesController,
+        TestResultsController,
         ThemesController,
       );
     consumer.apply(limits.for('health')).forRoutes(HealthController);

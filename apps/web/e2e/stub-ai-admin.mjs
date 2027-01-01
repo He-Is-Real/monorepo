@@ -1,11 +1,12 @@
 // The stub api-admin's AI check (stub-api-user.mjs hands it the routes): `/v1/admin/rating-configs…`,
-// `/v1/admin/ratings/{id}`, `/v1/admin/rating-test-stories` and "Check again" on a story, per
-// session, with the real one's checks and refusals. Every title, prompt and guidance here is made
-// up: nothing of a real configuration is ever in this repository.
+// `/v1/admin/ratings/{id}`, whether the check is on and "Check again" on a story, per session, with
+// the real one's checks and refusals. Every title, prompt and guidance here is made up: nothing of a
+// real configuration is ever in this repository.
 //
 // A session whose name contains:
 // - `ai-none` has no configuration yet (404 `no_configuration`);
 // - `ai-off` has the check switched off (409 `ai_check_off`);
+// - `ai-tests-only` has it on for test stories, and off for submitted ones;
 // - `ai-raced` has another Admin save a version just before its first save (409 `configuration_changed`);
 // - `ai-fresh` has checked no story yet;
 // - `ai-many` has 20 areas with long titles, and 70 working test stories;
@@ -205,7 +206,19 @@ function ratingOf(id, config, scores, at = AT(3)) {
 /** Whether the session has opened the AI check page: its stories are checked here from then on. */
 export const hasAiAdmin = (token) => sessions.has(token);
 
-const isOn = (token) => !token.includes('ai-off');
+/** `GET /v1/admin/ai-check`, for a session named as above; undefined to leave the stub's own. */
+export function adminAiSwitchOf(token) {
+  if (!/-ai-(?!check)/.test(token)) return undefined;
+  const ratesTestStories = !token.includes('ai-off');
+  return {
+    ratesSubmittedStories: ratesTestStories && !token.includes('ai-tests-only'),
+    ratesTestStories,
+  };
+}
+const sends = (token, kind) =>
+  adminAiSwitchOf(token)?.[
+    kind === 'story' ? 'ratesSubmittedStories' : 'ratesTestStories'
+  ] ?? true;
 
 /** A story's `aiCheck` for this session's review page and list, or undefined to leave the stub's own. */
 export function adminAiCheckOf(token, id) {
@@ -239,11 +252,12 @@ export async function aiAdmin(req, res, url, token, role, io) {
   const post = req.method === 'POST';
   const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
   const config =
-    /^\/v1\/admin\/rating-configs\/([^/]+)(\/checks|\/test-run)?$/.exec(path);
+    /^\/v1\/admin\/rating-configs\/([^/]+)(\/checks|\/test-run|\/test-results)?$/.exec(
+      path,
+    );
   const rating = /^\/v1\/admin\/ratings\/([^/]+)$/.exec(path);
   const list = path === '/v1/admin/rating-configs';
-  const tests = path === '/v1/admin/rating-test-stories';
-  if (!again && !config && !rating && !list && !tests) return false;
+  if (!again && !config && !rating && !list) return false;
 
   const admin = role === 'Admin';
   const refuse = (status, code, detail) =>
@@ -262,7 +276,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
     s.configs.find((c) => c.id === id && (c.version !== null || admin));
   /** Asks for a rating: what it will say, and whether the story's own page gets it. */
   const ask = (subject, from, counts) => {
-    if (!isOn(token))
+    if (!sends(token, subject.kind))
       return refuse(409, 'ai_check_off', 'The AI check is off.');
     const ratingId = `rating_${++s.next}`;
     s.ratings.set(ratingId, {
@@ -284,7 +298,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
   if (again && post) {
     const id = decodeURIComponent(again[1]);
     if (!io.knows(id)) return refuse(404, 'not_found');
-    if (isOn(token) && !live)
+    if (sends(token, 'story') && !live)
       return refuse(
         409,
         'no_configuration',
@@ -302,31 +316,6 @@ export async function aiAdmin(req, res, url, token, role, io) {
       s.runs.set(subject.id, [run, ...(s.runs.get(subject.id) ?? [])]);
     }
     return io.cached(req, res, asked.rating);
-  }
-  if (tests && get) {
-    const of = byId(url.searchParams.get('config'));
-    if (!of) return refuse(404, 'not_found');
-    const stories = testsOf(token);
-    const lost = MAINS[of.version] ? 0 : 1;
-    const run = runNow(of.runs.working, stories.length, lost);
-    const held = runNow(of.runs.heldBack, HELD_BACK);
-    return io.cached(req, res, {
-      run,
-      ...resultsOf(of, stories, run),
-      finalCheck: held && {
-        run: held,
-        summary: {
-          asExpected: 25,
-          total: HELD_BACK,
-          goodMarkedDown: 2,
-          goodTotal: 15,
-          badPassed: 2,
-          badOutOfRange: 1,
-          badTotal: 15,
-          couldntBeMade: 0,
-        },
-      },
-    });
   }
   if (list && get)
     return io.cached(req, res, {
@@ -402,8 +391,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
     return io.send(res, 201, { id: add(made).id, version });
   }
   if (!config) return refuse(404, 'not_found');
-  const [, id, action] = config;
-  const checks = action === '/checks';
+  const [, id, part] = config;
   if (get && id === 'current') {
     if (!live)
       return refuse(
@@ -424,9 +412,9 @@ export async function aiAdmin(req, res, url, token, role, io) {
   }
   const found = byId(decodeURIComponent(id));
   if (!found) return refuse(404, 'not_found');
-  if (post && action === '/test-run') {
+  if (post && part === '/test-run') {
     const { set } = (await io.readJson(req)) ?? {};
-    if (!isOn(token))
+    if (!sends(token, 'testStory'))
       return refuse(409, 'ai_check_off', 'The AI check is off.');
     const kept = found.runs[set];
     const going = kept && !kept.finished;
@@ -446,8 +434,31 @@ export async function aiAdmin(req, res, url, token, role, io) {
       total: set === 'working' ? testsOf(token).length : HELD_BACK,
     });
   }
-  if (get && !action) return io.cached(req, res, full(found));
-  if (post && checks) {
+  if (get && !part) return io.cached(req, res, full(found));
+  if (get && part === '/test-results') {
+    const stories = testsOf(token);
+    const lost = MAINS[found.version] ? 0 : 1;
+    const run = runNow(found.runs.working, stories.length, lost);
+    const held = runNow(found.runs.heldBack, HELD_BACK);
+    return io.cached(req, res, {
+      run,
+      ...resultsOf(found, stories, run),
+      finalCheck: held && {
+        run: held,
+        summary: {
+          asExpected: 25,
+          total: HELD_BACK,
+          goodMarkedDown: 2,
+          goodTotal: 15,
+          badPassed: 2,
+          badOutOfRange: 1,
+          badTotal: 15,
+          couldntBeMade: 0,
+        },
+      },
+    });
+  }
+  if (post && part === '/checks') {
     const { subject } = (await io.readJson(req)) ?? {};
     const known =
       subject?.kind === 'testStory'

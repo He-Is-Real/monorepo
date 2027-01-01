@@ -54,6 +54,23 @@ describe('changesBetween', () => {
   });
 });
 
+describe('the save bar’s list', () => {
+  it('has a field of its own for each line, whatever the areas are called', () => {
+    const named = ['principles', 'prompt', 'order', 'removed-two', 'two'];
+    const before = form({ areas: named.map((id) => area(id)) });
+    const after = form({
+      principlesVersion: 2,
+      systemPrompt: 'Eight.',
+      areas: ['order', 'removed-two', 'principles', 'prompt'].map((id) =>
+        area(id, id, 'Blue lamps.'),
+      ),
+    });
+    const fields = changesBetween(before, after).map((c) => c.field);
+    expect(fields).toHaveLength(8);
+    expect(new Set(fields).size).toBe(8);
+  });
+});
+
 describe('checkForm', () => {
   it('takes a form api-admin would take', () => {
     expect(checkForm(form())).toBeNull();

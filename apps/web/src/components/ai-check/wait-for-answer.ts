@@ -2,7 +2,7 @@ import { ApiUserProblem } from '@/lib/api-user';
 
 /** How often to look again. */
 export const LOOK_AGAIN_MS = 3_000;
-/** How long to look: after 10 minutes a rating that hasn't come won't (REQ-AIC-006, REQ-AIC-011). */
+/** How long to look: after 10 minutes a rating that hasn't come won't (REQ-AIC-006, REQ-AIC-023). */
 export const GIVE_UP_MS = 10 * 60_000;
 /** This many looks failing one after another is a fault, not a blip. */
 const FAULTS = 3;

@@ -48,6 +48,7 @@ import {
 } from './save-step';
 import type { TestSet } from './test-results';
 import { LastTest, TestStories } from './test-stories';
+import { type AiSwitch, useAiSwitch } from './use-ai-switch';
 import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
 
@@ -154,6 +155,7 @@ function Loader({
 }) {
   const [start, setStart] = useState<Start | null>(null);
   const [problem, setProblem] = useState<ReactNode>(null);
+  const aiSwitch = useAiSwitch(client);
   const load = useRef(0);
   const empty = principles?.[0]?.version ?? 0;
 
@@ -200,6 +202,7 @@ function Loader({
       client={client}
       isAdmin={isAdmin}
       start={start}
+      aiSwitch={aiSwitch}
       principles={principles}
       onTitle={onTitle}
       reload={(typed) => begin('reloaded', typed)}
@@ -242,6 +245,7 @@ function Page({
   client,
   isAdmin,
   start,
+  aiSwitch,
   principles,
   onTitle,
   reload,
@@ -250,6 +254,8 @@ function Page({
   client: ApiUser;
   isAdmin: boolean;
   start: Start;
+  /** What is sent to the AI now; undefined until it is known. */
+  aiSwitch: AiSwitch | undefined;
   principles: LegalVersion[] | null;
   onTitle: (title: Title) => void;
   reload: (typed: Form) => Promise<void>;
@@ -398,6 +404,7 @@ function Page({
         version={version}
         draft={isDraft}
         canTest={isAdmin}
+        aiSwitch={aiSwitch}
         onCheck={check}
       />
       <div className={`mx-auto mt-10 space-y-8 ${NARROW}`}>

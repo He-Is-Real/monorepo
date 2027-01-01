@@ -144,7 +144,7 @@ export const paths = {
   test: (config: string) => `${CONFIGS}/${encodeURIComponent(config)}/test-run`,
   rating: (id: string) => `/v1/admin/ratings/${encodeURIComponent(id)}`,
   results: (config: string) =>
-    `/v1/admin/rating-test-stories?config=${encodeURIComponent(config)}`,
+    `${CONFIGS}/${encodeURIComponent(config)}/test-results`,
   story: (id: string) => `/v1/moderation/stories/${encodeURIComponent(id)}`,
 };
 

@@ -227,7 +227,7 @@ test.describe('/admin/ai-check', () => {
   test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-041)', async ({
     page,
   }) => {
-    const all = '**/v1/admin/rating-test-stories*';
+    const all = '**/v1/admin/rating-configs/*/test-results';
     await page.route(all, (r) => r.abort());
     await open(page, 'admin-ai', LIVE);
     const problem = page.locator('[data-finder-problem]');
@@ -282,7 +282,7 @@ test.describe('/admin/ai-check', () => {
     await expect(finder(page)).toHaveValue('A habit that became a faith');
   });
 
-  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-013)', async ({
+  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-025)', async ({
     page,
   }) => {
     await open(page, 'moderator-ai', LIVE);
@@ -553,28 +553,66 @@ test.describe('/admin/ai-check', () => {
     expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
     expect(new Set(asked.filter((a) => a.includes('/v1/admin/')))).toEqual(
       new Set([
+        'GET /v1/admin/ai-check',
         'GET /v1/admin/rating-configs/current',
         'GET /v1/admin/rating-configs',
-        'GET /v1/admin/rating-test-stories',
+        'GET /v1/admin/rating-configs/config_2/test-results',
       ]),
     );
   });
 
-  test('while the AI check is off, the page says so (REQ-AIC-011)', async ({
+  const check = (page: Page) =>
+    page.getByRole('button', { name: /^(Check again with AI|Check with)/ });
+  const why = (page: Page) => page.locator('[data-check-why]');
+
+  test('while the AI check is off, no story can be checked and the page says so (REQ-AIC-023, REQ-AIC-038)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-off', LIVE);
+    // A rated story keeps its scores.
     await expect(scores(page)).toContainText('These scores');
-    await page.getByRole('button', { name: 'Check again with AI' }).click();
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    // Nor with a draft.
+    await prompt(page).fill('Nine paper boats.');
+    await expect(check(page)).toHaveText('Check with the draft');
+    await expect(check(page)).toBeDisabled();
+    // A waiting story that was never rated says it where its scores would be.
+    await finder(page).fill('/moderation/mod_video');
+    await expect(scores(page)).toHaveText('AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(scores(page)).toHaveText('This story has no rating yet.');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+  });
+
+  test('while only test stories are sent to the AI, an Admin can check those and no submitted story (REQ-AIC-038)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-tests-only', LIVE);
+    await expect(scores(page)).toContainText('These scores');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(why(page)).toHaveCount(0);
+    await check(page).click();
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 41%, lowest stop' }),
+    ).toBeVisible();
+  });
+
+  test('when the page can’t read whether the AI check is on, a press is refused and the page says why (REQ-AIC-038)', async ({
+    page,
+  }) => {
+    await page.route('**/v1/admin/ai-check', (r) => r.abort());
+    await open(page, 'admin-ai-off', LIVE);
+    await check(page).click();
     await expect(page.locator('[data-map-problem]')).toHaveText(
       'The AI check is off.',
     );
-    // A waiting story that was never rated says it before the press.
-    await finder(page).fill('/moderation/mod_video');
-    await expect(scores(page)).toHaveText('AI check is off.');
-    await expect(
-      page.getByRole('button', { name: 'Check again with AI' }),
-    ).toBeDisabled();
   });
 
   test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-046)', async ({
@@ -716,23 +754,26 @@ test.describe('/admin/ai-check', () => {
     // Version 2's test and final check are half done, for as long as this page looks.
     const going = { startedAt: '2026-12-28T04:00:00.000Z', finished: false };
     let of = 'config_2';
-    await page.route('**/v1/admin/rating-test-stories*', async (route) => {
-      const res = await route.fetch();
-      const body = await res.json();
-      if (!route.request().url().endsWith(of))
-        return route.fulfill({ response: res });
-      return route.fulfill({
-        response: res,
-        json: {
-          ...body,
-          run: { ...going, total: 4, rated: 2, failed: 0 },
-          finalCheck: {
-            run: { ...going, total: 30, rated: 12, failed: 0 },
-            summary: { ...body.summary, total: 30 },
+    await page.route(
+      '**/v1/admin/rating-configs/*/test-results',
+      async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        if (!route.request().url().endsWith(`/${of}/test-results`))
+          return route.fulfill({ response: res });
+        return route.fulfill({
+          response: res,
+          json: {
+            ...body,
+            run: { ...going, total: 4, rated: 2, failed: 0 },
+            finalCheck: {
+              run: { ...going, total: 30, rated: 12, failed: 0 },
+              summary: { ...body.summary, total: 30 },
+            },
           },
-        },
-      });
-    });
+        });
+      },
+    );
     await open(page, 'admin-ai', LIVE);
     await expect(page.locator('[data-tests-progress]')).toContainText(
       'The test is running: 2 of 4',
@@ -814,7 +855,7 @@ test.describe('/admin/ai-check', () => {
     await (await started).finished();
     // Each step is longer than the page waits before it looks; the answer is dealt with by the first's end.
     for (let i = 0; i < 5; i++) await page.clock.runFor(4_000);
-    expect(asked.filter((a) => a.includes('rating-test-stories'))).toEqual([]);
+    expect(asked.filter((a) => a.endsWith('/test-results'))).toEqual([]);
   });
 
   test('the final check gives counts alone, and a reload finds a test still running (REQ-AIC-008, REQ-AIC-047, REQ-AIC-049)', async ({
@@ -843,11 +884,11 @@ test.describe('/admin/ai-check', () => {
     // One press, then looks at the counts: no story or rating of its own is asked for.
     expect(asked[0]).toBe('POST /v1/admin/rating-configs/config_2/test-run');
     expect(new Set(asked.slice(1))).toEqual(
-      new Set(['GET /v1/admin/rating-test-stories']),
+      new Set(['GET /v1/admin/rating-configs/config_2/test-results']),
     );
 
     const looked = page.waitForResponse((r) =>
-      r.url().endsWith('/rating-test-stories?config=config_2'),
+      r.url().endsWith('/config_2/test-results'),
     );
     await page
       .getByRole('button', { name: 'Test version 2 on 4 test stories' })
@@ -886,11 +927,10 @@ test.describe('/admin/ai-check', () => {
   test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-050)', async ({
     page,
   }) => {
-    const tested: (string | null)[] = [];
+    const tested: string[] = [];
     page.on('request', (r) => {
-      const url = new URL(r.url());
-      if (r.method() === 'GET' && url.pathname.endsWith('/rating-test-stories'))
-        tested.push(url.searchParams.get('config'));
+      const of = /([^/]+)\/test-results$/.exec(r.url());
+      if (r.method() === 'GET' && of) tested.push(of[1]);
     });
     const asked = asksOf(page);
     await open(page, 'moderator-ai', LIVE);
@@ -905,7 +945,7 @@ test.describe('/admin/ai-check', () => {
     expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
   });
 
-  test('with the check off, or no test stories, a test can’t start and the page says why (REQ-AIC-011)', async ({
+  test('with the check off, or no test stories, a test can’t start and the page says why (REQ-AIC-023)', async ({
     page,
     browser,
   }) => {
@@ -930,7 +970,7 @@ test.describe('/admin/ai-check', () => {
   test('results that can’t be loaded are said, and asked for again', async ({
     page,
   }) => {
-    const all = '**/v1/admin/rating-test-stories*';
+    const all = '**/v1/admin/rating-configs/*/test-results';
     await page.route(all, (r) => r.abort());
     await open(page, 'admin-ai', LIVE);
     const problem = page.locator('[data-tests-problem]');

@@ -7,6 +7,7 @@ import { savedAt, type TestStory } from './admin-api';
 import { aiCheckBadge } from './ai-check-api';
 import type { Form } from './config-model';
 import { StoryFinder } from './story-finder';
+import type { AiSwitch } from './use-ai-switch';
 import type { MapStory, useMapStory } from './use-map-story';
 
 /** Where a station goes: the story under review, or for a test story (no page of its own) their list. */
@@ -55,10 +56,19 @@ function output(
 }
 
 /** Why the story shown can't be checked; null when it can. */
-function cannotCheck(story: MapStory | null, canTest: boolean): string | null {
-  if (story?.state === 'off') return 'The AI check is off.';
-  return story?.kind === 'testStory' && !canTest
-    ? 'Only an Admin can check a test story.'
+function cannotCheck(
+  story: MapStory | null,
+  canTest: boolean,
+  aiSwitch: AiSwitch | undefined,
+): string | null {
+  if (!story) return null;
+  const isTest = story.kind === 'testStory';
+  if (isTest && !canTest) return 'Only an Admin can check a test story.';
+  const sent = isTest
+    ? aiSwitch?.ratesTestStories
+    : aiSwitch?.ratesSubmittedStories;
+  return sent === false || story.state === 'off'
+    ? 'The AI check is off.'
     : null;
 }
 
@@ -83,6 +93,7 @@ export function AiCheckMap({
   version,
   draft,
   canTest,
+  aiSwitch,
   onCheck,
 }: {
   client: ApiUser;
@@ -98,6 +109,8 @@ export function AiCheckMap({
   draft: boolean;
   /** An Admin: may check test stories too. */
   canTest: boolean;
+  /** What is sent to the AI now; until it is known, nothing can be checked. */
+  aiSwitch: AiSwitch | undefined;
   onCheck: () => void;
 }) {
   const { story, checking, problem } = map;
@@ -105,7 +118,7 @@ export function AiCheckMap({
   const { main, stops } = output(story, form, links.rating);
   const state = draft ? 'Draft' : 'Live';
   const areas = `${form.areas.length} area${form.areas.length === 1 ? '' : 's'}`;
-  const why = cannotCheck(story, canTest);
+  const why = cannotCheck(story, canTest, aiSwitch);
   return (
     <>
       <TubeMap
@@ -153,7 +166,7 @@ export function AiCheckMap({
           type="button"
           variant="outline"
           wrap
-          disabled={!story || checking || why !== null}
+          disabled={!story || !aiSwitch || checking || why !== null}
           onClick={onCheck}
         >
           {checkLabel(checking, draft)}
