@@ -809,7 +809,7 @@ describe('download my data', () => {
     const { notIncluded } = res.body.about;
     for (const leftOut of [
       /^Who moderated your stories\./,
-      /^The numbers our automated AI check gives your stories\. They are working notes/,
+      /^The numbers our automated AI check gives your stories\. They are working notes used in reviewing a story, and we don’t show them to you on the site or in this file\.$/,
       /^Your sign-in sessions and devices/,
       /^Anyone else’s data/,
     ]) {
