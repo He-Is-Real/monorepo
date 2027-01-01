@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { SURREAL } from '@heisreal/database';
 import { currentEvent, note } from '@heisreal/logging/event';
+import { RATING_QUEUE, type RatingQueue } from '@heisreal/rating-queue';
 import type { Surreal } from 'surrealdb';
 import {
   BUNNY_CAPTIONS,
@@ -67,6 +68,7 @@ export class MediaJobsController {
     @Inject(WRITER_BUNNY) private readonly bunny: WriterBunny | null,
     @Inject(MEDIA_QUEUE) private readonly queue: MediaQueue | null,
     @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
+    @Inject(RATING_QUEUE) private readonly ratings: RatingQueue,
   ) {}
 
   /**
@@ -251,6 +253,7 @@ export class MediaJobsController {
     const { outcome } = await transcriptFor(
       this.db,
       this.captions,
+      this.ratings,
       job,
       video,
       answer,

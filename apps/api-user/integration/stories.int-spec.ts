@@ -17,6 +17,7 @@ import {
   STORY_TEXT_PADDING,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
+import { RATING_QUEUE, type RatingJob } from '@heisreal/rating-queue';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { randomUUID } from 'node:crypto';
 import type { Surreal } from 'surrealdb';
@@ -36,6 +37,7 @@ describe('the submit flow for written stories', () => {
   let app: INestApplication;
   let url: string;
   let keySeq = 0;
+  const ratings: RatingJob[] = [];
 
   const TEXT = `My story${STORY_TEXT_PADDING}`;
   const key = () => `test-key-${++keySeq}-${'x'.repeat(16)}`;
@@ -139,6 +141,11 @@ describe('the submit flow for written stories', () => {
       .useValue({})
       .overrideProvider(SECRETS_PROJECT)
       .useValue('test-project')
+      .overrideProvider(RATING_QUEUE)
+      .useValue({
+        mode: 'all',
+        publish: async (job: RatingJob) => void ratings.push(job),
+      })
       .compile();
     app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
@@ -224,6 +231,25 @@ describe('the submit flow for written stories', () => {
     const locked = await patch('ann', id, 3, { title: 'Changed' });
     expect(locked.status).toBe(409);
     expect(locked.body.code).toBe('story_locked');
+  });
+
+  it('asks the AI check for one rating each time a story is sent, and none for a repeat of the same request (REQ-AIC-010)', async () => {
+    await person('rated');
+    const { id } = (await create('rated', { themeIds: ['healing'] })).body;
+    ratings.length = 0;
+    const k = key();
+    expect((await submit('rated', id, 1, k)).status).toBe(200);
+    expect((await submit('rated', id, 1, k)).status).toBe(200);
+    expect(ratings).toMatchObject([{ subject: { kind: 'story', id } }]);
+    // Ids only: no words, and not who sent it.
+    expect(Object.keys(ratings[0]).sort()).toEqual(['ratingId', 'subject']);
+
+    const again = await call('POST', `/v1/stories/${id}/edit`, 'rated', {
+      headers: { 'if-match': '"2"' },
+    });
+    expect((await submit('rated', id, again.body.version)).status).toBe(200);
+    expect(ratings).toHaveLength(2);
+    expect(ratings[1].ratingId).not.toBe(ratings[0].ratingId);
   });
 
   it('takes one text for a story: a description is refused on create and on save, and never given back (REQ-SHR-002, BWF1)', async () => {

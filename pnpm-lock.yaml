@@ -503,6 +503,9 @@ importers:
       '@heisreal/logging':
         specifier: workspace:*
         version: link:../../libs/logging
+      '@heisreal/rating-queue':
+        specifier: workspace:*
+        version: link:../../libs/rating-queue
       '@heisreal/roles':
         specifier: workspace:*
         version: link:../../libs/roles
@@ -863,6 +866,9 @@ importers:
       '@heisreal/logging':
         specifier: workspace:*
         version: link:../../libs/logging
+      '@heisreal/rating-queue':
+        specifier: workspace:*
+        version: link:../../libs/rating-queue
       '@heisreal/secrets':
         specifier: workspace:*
         version: link:../../libs/secrets

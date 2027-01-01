@@ -8,6 +8,7 @@ import {
   type SearchEventInput,
   serviceFields,
   startEvent,
+  type Trace,
   traceFromHeader,
   type WideEvent,
   withoutSecrets,
@@ -47,6 +48,7 @@ export function wideEvents(
   kind: EventKind = 'request',
   {
     bodyNeverLogged = [],
+    traceOf,
   }: {
     /**
      * Paths whose request body is never logged, not hashed and not in full, whatever the
@@ -55,6 +57,11 @@ export function wideEvents(
      * refusals still log the failed field names and checks (fixed metadata, never the values).
      */
     bodyNeverLogged?: readonly string[];
+    /**
+     * The trace of work whose sender can't set a header (a queue's message, read from the body the
+     * parser before this left): used instead of the `traceparent` header when it gives one.
+     */
+    traceOf?: (req: Request) => Trace | undefined;
   } = {},
 ): RequestHandler {
   const quiet = new Set(bodyNeverLogged.map((p) => p.toLowerCase()));
@@ -71,7 +78,7 @@ export function wideEvents(
       event = startEvent(
         kind,
         fields,
-        traceFromHeader(req.headers['traceparent']),
+        traceOf?.(req) ?? traceFromHeader(req.headers['traceparent']),
       );
       const userAgent = req.headers['user-agent'];
       const client = clientKind(userAgent);

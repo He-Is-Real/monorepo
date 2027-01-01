@@ -12,6 +12,7 @@ loading again; we don't approve the story again.
   - Transcripts and captions
     - Captions at Bunny: only while the story is published
   - Send every open job again (media jobs stranded after a month or more without workers)
+- The AI check's ratings
 - Where uploads land
 - Replaced and orphaned videos
 - Replaced and orphaned images
@@ -815,6 +816,46 @@ One case drops a copy unworked: a job whose three tries ran out on the worker is
 until a few minutes before the next 18:00, and any copy of it before then is taken unworked
 (`send-backs.json`, "Running the media worker" above). To have such a job worked now, stop the
 worker, delete that file, start it, and run step 3 again.
+
+## The AI check's ratings
+
+What the AI check does is in `docs/product/behaviour/ai-check.md`. A story sent for review, a stored
+transcript, "Check again" and a test run each publish one message on `rating-jobs`; Pub/Sub pushes it
+to `workflow` (`POST /v1/rating-jobs`), which asks OpenRouter and stores one `storyRating` row.
+
+- **The switch** is `ai_check` in `infra/terraform/live/<env>/gcp/main.tf`: `off`, `test-stories` (the
+  private test stories only) or `all`. To stop every call to the AI, set it to `off` and apply:
+  nothing more is published, a message already waiting is dropped, and `workflow` loses the key.
+- **What happened to one rating:** look for `job.name = "rating"` in `workflow`'s logs; `job.result`
+  says how it ended, and `job.id` is the rating's id.
+
+| `job.result`                                     | Meaning                                                               | What to do                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `rated`                                          | Stored                                                                | Nothing                                                               |
+| `off`, `gone`, `no_words`, `repeat`              | Nothing to rate now, or already being made                            | Nothing: a recording is asked for again when its transcript is stored |
+| `paused`                                         | The month's limit at OpenRouter is spent                              | Wait for next month, or ask the owner to raise it                     |
+| `unavailable`                                    | OpenRouter or TypeSafe failed 3 times                                 | Ask again later                                                       |
+| `wrong_model`, `bad_answer`                      | Another release answered, or an answer without a number for each area | Nothing was stored but the reason; look at what OpenRouter changed    |
+| `model_unknown`, `no_configuration`, `malformed` | Our own mistake                                                       | File a bug                                                            |
+
+- **A message waits at most an hour** in the queue. A rating lost that way, or while `workflow` was
+  down, is not made again on its own: ask for it again.
+
+### Check at the first real call
+
+No test calls OpenRouter, so these come from its published schema alone. Before `ai_check` leaves
+`off` for good, set it to `test-stories`, rate one test story and check:
+
+- the request is taken as sent: `state` and each question's `instructions` as objects, `provider`
+  naming only the zero-retention endpoint;
+- each answer is `type: "score"`, and its `score`'s range is the one `rating/questions.ts` turns into
+  0 to 100;
+- `model` in the answer is the dated release we asked for;
+- `usage.cost` and `usage.input_tokens` are there (`rating.cost_usd` in the log);
+- a long story isn't marked `truncated`, which is stored as `bad_answer`;
+- at the spending limit, the status and the error's `limit_source` are ones `rating/openrouter.ts`
+  stores as `paused`;
+- a `429` carries `Retry-After`.
 
 ## Where uploads land
 
