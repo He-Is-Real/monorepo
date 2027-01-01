@@ -100,6 +100,32 @@ resource "openrouter_guardrail_policy_model_availability" "jev_only" {
   }
 }
 
+# OpenRouter's built-in workspace, which every organisation has and nobody can delete. Nothing of ours
+# uses it, and it holds no key. It is managed here so that a key made in it by hand gets the same
+# limits as dev's: no logging, and only Jev 1.16 through a zero data retention endpoint.
+import {
+  to = openrouter_workspace.default
+  id = "2b4bb9e6-cbc4-5fef-b733-2372bc63e372"
+}
+
+resource "openrouter_workspace" "default" {
+  name = "Default Workspace"
+  slug = "default"
+
+  is_observability_broadcast_enabled  = false
+  is_observability_io_logging_enabled = false
+  is_data_discount_logging_enabled    = false
+}
+
+resource "openrouter_guardrail_policy_model_availability" "default_jev_only" {
+  name                 = "Jev 1.16 with zero data retention"
+  policy_type          = "model_availability"
+  workspace_id         = openrouter_workspace.default.id
+  is_workspace_default = true
+
+  config = openrouter_guardrail_policy_model_availability.jev_only.config
+}
+
 # The key the AI check calls Jev with. Made only once the policy and the budget are in place.
 resource "openrouter_api_key" "ai_check" {
   name         = "ai-check-dev"
