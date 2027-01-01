@@ -138,6 +138,29 @@ describe('the AI check’s tables', () => {
       await run(migrator, 'DELETE ratingConfig:draft, ratingConfig:two');
     });
 
+    it('a configuration’s version number is used once, and any number of drafts have none', async () => {
+      const save = (id: string, version?: number) =>
+        outcome(
+          admin,
+          `CREATE type::record('ratingConfig', $id) CONTENT object::extend(${CONFIG}, $version) RETURN NONE`,
+          { id, version: version === undefined ? {} : { version } },
+        );
+      expect(await save('repeat', 1)).toEqual({
+        ok: false,
+        error: expect.stringContaining('ratingConfig_version'),
+      });
+      for (const id of ['draft_a', 'draft_b'])
+        expect(await save(id)).toMatchObject({ ok: true });
+      expect(
+        await rows(migrator, 'SELECT VALUE id FROM ratingConfig ORDER BY id'),
+      ).toEqual([
+        'ratingConfig:draft_a',
+        'ratingConfig:draft_b',
+        'ratingConfig:one',
+      ]);
+      await run(migrator, 'DELETE ratingConfig:draft_a, ratingConfig:draft_b');
+    });
+
     it('a rating: only workflow adds one', async () => {
       for (const db of [admin, apiUser, housekeeping, publicRead, ann])
         expect(await rows(db, RATE, { story: 'ann_s' })).toEqual([]);

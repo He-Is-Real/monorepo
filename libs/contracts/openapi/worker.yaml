@@ -562,6 +562,39 @@ components:
             trace travels here: the worker's job event and spans carry it, and its calls to the
             result writer pass it on. Optional: without it (the 18:00 resend, an older sender), or
             with anything that isn't a trace id, the worker starts a new trace.
+    RatingJob:
+      type: object
+      description: |
+        A message on `rating-jobs`: have the AI check rate this story or test story. JSON in the
+        message data. Ids only, never any words. Sent when a story is sent for review and when its
+        transcript is stored, and by api-admin for "Check again", a check of a draft and a test run.
+      required: [ratingId, subject]
+      properties:
+        ratingId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: |
+            The id of the rating this makes (storyRating:<ulid>), chosen by the sender, so a message
+            delivered twice can't add a second one. The ratings of one test run share their time part.
+        subject:
+          type: object
+          required: [kind, id]
+          properties:
+            kind:
+              type: string
+              enum: [story, testStory]
+            id:
+              type: string
+              description: The story's id, or the test story's (ratingTestStory:<id>).
+        configId:
+          type: string
+          description: |
+            The configuration to rate with (ratingConfig:<id>): a saved version or a draft. Without
+            it, the newest saved version when the job runs.
+        traceId:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: The W3C trace id of the request that asked for the rating, for the logs.
     MediaAnswer:
       type: object
       description: |
