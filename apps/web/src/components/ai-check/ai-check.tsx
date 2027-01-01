@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { AdminAccess, useRole } from '@/components/admin/admin-access';
+import { notSavedYet } from '@/components/admin/limits-save-bar';
 import { NARROW } from '@/components/admin/admin-page';
 import { staffProblem } from '@/components/admin/staff-problem';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -40,6 +41,7 @@ import {
 } from './config-model';
 import { ConfigFields, useVersions, VersionSection } from './config-sections';
 import {
+  type Happened,
   isWaiting,
   LOAD_FAILED,
   SaveStep,
@@ -49,6 +51,7 @@ import {
 import type { TestSet } from './test-results';
 import { LastTest, TestStories } from './test-stories';
 import { type AiSwitch, useAiSwitch } from './use-ai-switch';
+import { useLeaveWarning } from './use-leave-warning';
 import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
 
@@ -128,7 +131,7 @@ interface Start {
   saved: CurrentConfig | null;
   form: Form;
   draft: StoredDraft | null;
-  notice: 'saved' | 'reloaded' | null;
+  notice: Happened | null;
 }
 
 /** The version in use, or null before the first is saved (`404 no_configuration`). */
@@ -205,9 +208,9 @@ function Loader({
       aiSwitch={aiSwitch}
       principles={principles}
       onTitle={onTitle}
-      reload={(typed) => begin('reloaded', typed)}
-      onSaved={() =>
-        begin('saved').catch((err: unknown) =>
+      reload={(typed) => begin({ kind: 'reloaded' }, typed)}
+      onSaved={(version) =>
+        begin({ kind: 'saved', version }).catch((err: unknown) =>
           setProblem(
             staffProblem(err, 'It was saved, but couldn’t be loaded again.'),
           ),
@@ -259,7 +262,8 @@ function Page({
   principles: LegalVersion[] | null;
   onTitle: (title: Title) => void;
   reload: (typed: Form) => Promise<void>;
-  onSaved: () => Promise<void>;
+  /** `version`: the one the save made. */
+  onSaved: (version: number) => Promise<void>;
 }) {
   const { saved } = start;
   const [form, setForm] = useState(start.form);
@@ -274,6 +278,7 @@ function Page({
     principles,
   );
   const isDraft = version === nextVersion;
+  const changes = changesBetween(before, form);
   const busy = isWaiting(status);
   const { tests, tested, stories, ofDraft } = useShownTests(
     client,
@@ -281,26 +286,14 @@ function Page({
     draft,
     changed ? words : null,
   );
-  const map = useMapStory(
-    client,
-    saved,
-    stories,
-    tested?.version ?? null,
-    isDraft,
-  );
+  const map = useMapStory(client, saved, stories, tested, isDraft, words);
 
   useEffect(() => {
     // A Moderator never hears of a draft: before the first version there is no number to show.
     onTitle(saved || isAdmin ? { version, draft: isDraft } : null);
   }, [onTitle, version, isDraft, saved, isAdmin]);
 
-  // Only the browser's own "Leave site?" (closing the tab, reloading, a station on the map).
-  useEffect(() => {
-    if (!changed) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [changed]);
+  useLeaveWarning(changed ? notSavedYet(changes.length) : null);
 
   const change = (patch: Partial<Form>) => {
     const next = { ...form, ...patch };
@@ -354,8 +347,9 @@ function Page({
 
   const save = async () => {
     setStatus({ kind: 'busy' });
+    let made: { version: number };
     try {
-      await ask(client, paths.configs, {
+      made = await ask(client, paths.configs, {
         version: nextVersion,
         ...toSave(form),
       });
@@ -373,7 +367,7 @@ function Page({
       );
       return;
     }
-    await onSaved();
+    await onSaved(made.version);
   };
 
   const askConfirm = (event: FormEvent) => {
@@ -381,7 +375,6 @@ function Page({
     if (valid()) setStatus({ kind: 'confirm' });
   };
 
-  const changes = changesBetween(before, form);
   if (!saved && !isAdmin)
     return (
       <Quiet>
@@ -392,7 +385,7 @@ function Page({
   return (
     <>
       {start.notice && (
-        <StartNotice kind={start.notice} version={saved?.version ?? 0} />
+        <StartNotice happened={start.notice} inUse={saved?.version ?? 0} />
       )}
       <AiCheckMap
         client={client}

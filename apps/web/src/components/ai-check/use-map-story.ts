@@ -22,6 +22,7 @@ import {
 } from './admin-api';
 import type { AiCheckState } from './ai-check-api';
 import { isNotFound } from './story-finder';
+import type { Tested } from './use-tests';
 import { orNotYet, waitForAnswer } from './wait-for-answer';
 
 /** The story on the map. */
@@ -30,17 +31,22 @@ export interface MapStory extends Subject {
   /** Why it has no rating; null for a test story. */
   state: AiCheckState;
   /** The rating drawn, and the configuration that made it (null: a draft). */
-  rating: (Scores & { configVersion: number | null }) | null;
+  rating:
+    | (Drawn & {
+        /** A draft's, and the page has other words than that draft. */
+        stale: boolean;
+      })
+    | null;
 }
 
-type Drawn = NonNullable<MapStory['rating']>;
+type Drawn = Scores & { configVersion: number | null };
 
 /** The story that was opened, with what this page has checked it with. */
 interface Opened extends Omit<MapStory, 'rating'> {
   /** The newest rating by a saved version; for a test story, only one made on this page. */
   saved: Drawn | null;
   /** The rating of the draft checked last, kept apart: Undo brings the saved one back. */
-  draft: Drawn | null;
+  draft: (Drawn & { words: string }) | null;
 }
 
 /** api-admin's `StoryModeration`, as far as the map reads it. */
@@ -60,10 +66,12 @@ export function useMapStory(
   client: ApiUser,
   saved: CurrentConfig | null,
   tests: TestStory[],
-  /** The configuration that rated the test stories; null: a draft. */
-  version: number | null,
+  /** The configuration that rated the test stories. */
+  tested: Tested | null,
   /** The page has changes that aren't saved: a draft's rating is the one to draw. */
   isDraft: boolean,
+  /** The configuration on the page, to tell whether a draft's rating is still of it. */
+  words: string,
 ) {
   const first = saved?.lastCheckedStoryId;
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -129,11 +137,13 @@ export function useMapStory(
     void open({ kind: 'story', id: first });
   }, [first, open]);
 
-  const story = opened && drawnOf(opened, tests, version, isDraft);
+  const story = opened && drawnOf(opened, tests, tested, isDraft, words);
 
   // A draft's failure goes when its rating does.
   const failure =
-    isDraft && !checking && opened?.draft?.main === null
+    !checking &&
+    opened?.draft?.main === null &&
+    story?.rating?.id === opened.draft.id
       ? failedWords(opened.draft.error)
       : null;
 
@@ -163,7 +173,7 @@ export function useMapStory(
           (s) =>
             s &&
             (rating.configVersion === null
-              ? { ...s, draft: rating }
+              ? { ...s, draft: { ...rating, words } }
               : { ...s, state: null, saved: rating }),
         );
         if (rating.configVersion !== null && rating.main === null)
@@ -184,18 +194,30 @@ export function useMapStory(
 function drawnOf(
   { saved, draft, ...story }: Opened,
   tests: TestStory[],
-  version: number | null,
+  tested: Tested | null,
   isDraft: boolean,
+  words: string,
 ): MapStory {
-  if (isDraft && draft) return { ...story, state: null, rating: draft };
-  const tested =
+  const now = (rating: Drawn) => ({ ...rating, stale: false });
+  const inTest =
     story.kind === 'testStory'
       ? tests.find((t) => t.id === story.id)?.rating
       : null;
-  const inTest = tested ? { ...tested, configVersion: version } : null;
-  // A draft's test comes before what the version in use gave; after Undo, only the latter is left.
-  const ofDraft = isDraft && version === null ? inTest : null;
-  return { ...story, rating: ofDraft ?? saved ?? inTest };
+  const fromTest = inTest && {
+    ...inTest,
+    configVersion: tested?.version ?? null,
+    stale: !!tested?.stale,
+  };
+  if (isDraft) {
+    // A draft's ratings come before what the version in use gave: its check's, then its test's, unless
+    // only the test was of the words on the page. After Undo neither is left.
+    const checked = draft && { ...draft, stale: draft.words !== words };
+    const tried = fromTest?.configVersion === null ? fromTest : null;
+    const rating = checked?.stale && tried?.stale === false ? tried : checked;
+    if (rating) return { ...story, state: null, rating };
+    if (tried) return { ...story, rating: tried };
+  }
+  return { ...story, rating: saved ? now(saved) : fromTest };
 }
 
 /** "Check again with AI" on a story, with the version in use: for Moderators and Admins. */

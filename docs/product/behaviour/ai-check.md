@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-052
+Next id: REQ-AIC-054
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -54,6 +54,8 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-044** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
 - **REQ-AIC-045** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
 - **REQ-AIC-046** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
+- **REQ-AIC-052** While an Admin has unsaved changes on the AI check page, following a link to another page asks first, and staying keeps what was typed. [AIM-10]
+- **REQ-AIC-053** When an Admin changes the draft after checking a story with it, or after its test or final check, the AI check page says beside those results that the draft has changed since. [AIM-22]
 - **REQ-AIC-038** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
 - **REQ-AIC-047** On the AI check page an Admin tests the version in use, or the draft on the page, on the working test stories or as a final check. The page shows how many are checked and how many couldn't be made, and the test carries on if they leave. [AITS-13]
 - **REQ-AIC-048** A finished test shows how many stories are as expected and how many are not, each kind of miss, and each working story's expected range, rating and areas, listed as not as expected, changed since a chosen earlier version, or all. [AITS-13]

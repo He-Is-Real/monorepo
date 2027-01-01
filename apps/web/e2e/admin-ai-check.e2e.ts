@@ -305,7 +305,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042)', async ({
+  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042, REQ-AIC-053)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -324,6 +324,27 @@ test.describe('/admin/ai-check', () => {
     await expect(
       map(page).getByRole('link', { name: 'Main rating: 76%, lowest stop' }),
     ).toBeVisible();
+
+    // Other words than were checked: said, until they are the same again.
+    const changed = page.locator('[data-draft-changed]');
+    await expect(changed).toHaveCount(0);
+    await prompt(page).fill('Ten paper boats.');
+    await expect(changed).toHaveText(
+      'You have changed the draft since this test.',
+    );
+    await prompt(page).fill('Nine paper boats.');
+    await expect(changed).toHaveCount(0);
+
+    // Changed while the draft is being checked: the scores that come are the earlier words'.
+    const release = await hold(page, '**/v1/admin/ratings/*');
+    await page.getByRole('button', { name: 'Check with the draft' }).click();
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible();
+    await prompt(page).fill('Ten paper boats.');
+    release();
+    await expect(changed).toBeVisible();
+    await expect(scores(page)).toContainText(
+      'These scores: the version 3 draft',
+    );
 
     // Undo brings the saved version's rating back with its words.
     await saveBar(page).getByRole('button', { name: 'Undo' }).click();
@@ -405,7 +426,11 @@ test.describe('/admin/ai-check', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
     ).toBeVisible();
-    await expect(page.locator('[data-save-status="done"]')).toBeFocused();
+    const done = page.locator('[data-save-status="done"]');
+    await expect(done).toBeFocused();
+    await expect(done).toHaveText(
+      'Saved as version 3. Every check uses it from now on.',
+    );
     expect(await areas(page)).toEqual(['Area two', 'Area first', 'Area four']);
     await page.getByText('See all versions').click();
     await expect(page.locator('#version').getByRole('listitem')).toHaveText([
@@ -413,6 +438,72 @@ test.describe('/admin/ai-check', () => {
       /^Version 2, saved 28 Dec 2026, 02:00 · principles v1$/,
       /^Version 1, saved 28 Dec 2026, 01:00 · principles v1$/,
     ]);
+  });
+
+  test('a save names the version it made, when another Admin has saved one since (REQ-AIC-001)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Nine paper boats.');
+    // Read after the save: the next version is in use already.
+    await page.route('**/v1/admin/rating-configs/current', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({
+        response,
+        json: { ...body, version: body.version + 1 },
+      });
+    });
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v4 Live' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-save-status="done"]')).toHaveText(
+      'Saved as version 3.',
+    );
+  });
+
+  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-052)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const asked: string[] = [];
+    let leave = false;
+    page.on('dialog', (d) => {
+      asked.push(`${d.type()}: ${d.message()}`);
+      return leave ? d.accept() : d.dismiss();
+    });
+    const themes = page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'Themes' });
+    await prompt(page).fill('Nine paper boats.');
+    await expect(saveBar(page)).toBeVisible();
+    await themes.click();
+    await expect.poll(() => asked).toEqual(['confirm: 1 change not saved yet']);
+    await expect(page).toHaveURL(/\/admin\/ai-check$/);
+    await expect(prompt(page)).toHaveValue('Nine paper boats.');
+
+    leave = true;
+    await themes.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    expect(asked).toHaveLength(2);
+
+    // With nothing changed, it just goes.
+    await page
+      .getByRole('navigation', { name: 'Admin pages' })
+      .getByRole('link', { name: 'AI check' })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+    await themes.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Themes' }),
+    ).toBeVisible();
+    expect(asked).toHaveLength(2);
   });
 
   test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-043)', async ({
@@ -612,9 +703,14 @@ test.describe('/admin/ai-check', () => {
     await page.route('**/v1/admin/ai-check', (r) => r.abort());
     await open(page, 'admin-ai-off', LIVE);
     await check(page).click();
-    await expect(page.locator('[data-map-problem]')).toHaveText(
-      'The AI check is off.',
-    );
+    const problem = page.locator('[data-map-problem]');
+    await expect(problem).toHaveText('The AI check is off.');
+    // Nor does a story that was never rated, whose own state says it is off, hold the press back.
+    await finder(page).fill('/moderation/mod_video');
+    await expect(scores(page)).toHaveText('AI check is off.');
+    await expect(problem).toHaveCount(0);
+    await check(page).click();
+    await expect(problem).toHaveText('The AI check is off.');
   });
 
   test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-046)', async ({

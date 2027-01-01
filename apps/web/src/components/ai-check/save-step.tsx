@@ -21,14 +21,20 @@ export type Status =
 export const isWaiting = (status: Status): boolean =>
   status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
 
+/** What just happened: a save, and the version it made, or a reload. */
+export type Happened =
+  { kind: 'saved'; version: number } | { kind: 'reloaded' };
+
 /** What just happened, focused as the page starts again. */
 export function StartNotice({
-  kind,
-  version,
+  happened,
+  inUse,
 }: {
-  kind: 'saved' | 'reloaded';
-  version: number;
+  happened: Happened;
+  /** The version in use: another Admin may have saved one since. */
+  inUse: number;
 }) {
+  const { kind } = happened;
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => notice.current?.focus(), []);
   return (
@@ -40,9 +46,9 @@ export function StartNotice({
       className="mb-6 outline-none"
       data-save-status={kind === 'saved' ? 'done' : 'reloaded'}
     >
-      {kind === 'saved'
-        ? `Saved as version ${version}. Every check uses it from now on.`
-        : `Version ${version} is in use now, and what you typed is still here on top of it. Look through the changes at the bottom before you save.`}
+      {happened.kind === 'saved'
+        ? `Saved as version ${happened.version}.${happened.version === inUse ? ' Every check uses it from now on.' : ''}`
+        : `Version ${inUse} is in use now, and what you typed is still here on top of it. Look through the changes at the bottom before you save.`}
     </Notice>
   );
 }
