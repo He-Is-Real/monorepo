@@ -19,11 +19,15 @@ import {
 import type { ApiUser } from '@/lib/api-user';
 import {
   aiCheckBadge,
+  type AiCheckState,
   type RatingRun,
   type StoryAiCheck,
 } from './ai-check-api';
 import { AreaRatings } from './area-ratings';
 import { useCheckAgain } from './use-check-again';
+
+/** The states a check can be asked for in; in the others one is coming, or can't be made. */
+const CHECKABLE: AiCheckState[] = ['rated', 'failed', null];
 
 /**
  * The AI check of a story, between the story and the decision on its review page: its main rating
@@ -33,12 +37,15 @@ import { useCheckAgain } from './use-check-again';
 export function AiCheckCard({
   story,
   check: read,
+  offered,
   client,
   look,
 }: {
   story: ModerationStory;
   /** As the page last read it. Missing from an api-admin older than this page (during a deploy). */
   check: StoryAiCheck | undefined;
+  /** Whether submitted stories are sent to the AI now: while not, no check is offered. */
+  offered: boolean;
   client: ApiUser;
   /** Reads the story again, unless the page is hidden; the answer comes back as `check`. */
   look: () => Promise<void>;
@@ -73,7 +80,7 @@ export function AiCheckCard({
         </div>
         {state !== 'rated' && <WithoutRating story={story} check={check} />}
         {shown && <Run run={shown} number={number(shown)} />}
-        {(state === 'rated' || state === 'failed' || state === null) && (
+        {offered && CHECKABLE.includes(state) && (
           <div className="mt-5">
             <Button
               variant="outline"

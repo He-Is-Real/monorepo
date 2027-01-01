@@ -71,6 +71,13 @@ const STATES = {
 const asked = new Map();
 const key = (token, id) => `${token} ${id}`;
 const on = (token) => token.includes('ai-check');
+const sends = (token) => on(token) && !token.includes('ai-check-off');
+
+/** `GET /v1/admin/ai-check`. A session whose name has `ai-check-off` has ratings from before. */
+export const aiSwitchOf = (token) => ({
+  ratesSubmittedStories: sends(token),
+  ratesTestStories: sends(token),
+});
 
 /** A story's `StoryAiCheck`. `read`: the story is being opened, which brings a rating closer. */
 export function aiCheckOf(token, story, read = false) {
@@ -99,7 +106,7 @@ export function aiCheckRow(token, story) {
 
 /** `POST /v1/moderation/stories/{id}/ai-check`: the id of the rating to come, or why there is none. */
 export function checkAgain(token, story) {
-  if (!on(token) || token.includes('ai-check-off'))
+  if (!sends(token))
     return { code: 'ai_check_off', detail: 'The AI check is off.' };
   const id = `run-${randomUUID()}`;
   const k = key(token, story.id);

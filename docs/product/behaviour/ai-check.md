@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-037
+Next id: REQ-AIC-038
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -43,3 +43,4 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-034** After "Check again with AI" is pressed, the button waits until that run arrives, 10 minutes pass or the request fails. What failed is said in the AI check, and the rest of the page is not affected. [AIM-6]
 - **REQ-AIC-035** While a rating is on its way and the review page is in view, the page shows it once it is made, without a reload, for up to 10 minutes. [AIM-7]
 - **REQ-AIC-036** "Check again with AI" is not offered while the story is queued, waits for or misses its transcript, the month is paused, or the AI check is off. [AICB-1]
+- **REQ-AIC-037** While submitted stories are not sent to the AI, a story that has a rating still shows it. If the page can't learn whether they are sent, it offers "Check again with AI", and a press that is refused says why. [AICB-1]

@@ -97,7 +97,6 @@ test.describe('the AI check', () => {
       await expect(badge).toHaveAttribute('data-tone', tone);
     }
 
-    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
     const toggle = page.locator('[data-filters-toggle]');
     if (await toggle.isVisible()) await toggle.click();
     await page.getByText('Lowest rating first').click();
@@ -505,41 +504,57 @@ test.describe('the AI check', () => {
       await expect(card(page)).not.toContainText('Couldn’t be made');
     });
 
-  test('a card whose read has no answer yet when the page is shown again waits for it before its next (REQ-AIC-035)', async ({
-    page,
-  }) => {
-    await page.clock.install();
-    await useSession(page, fresh());
-    await open(page, 'mod_written');
-    await expect(card(page)).toContainText('Queued for AI check');
-    await freeze(page);
-    let reads = 0;
-    let answer: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/v1/moderation/stories/mod_written', async (route) => {
-      if (++reads === 1) await held;
-      return route.continue();
-    });
-    await expect(async () => {
-      await page.clock.runFor(1_000);
+  for (const first of ['the card', 'the page'] as const)
+    test(`one read at a time: the page shown again while ${first}’s read has no answer yet asks for no other (REQ-AIC-035)`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await useSession(page, fresh());
+      await open(page, 'mod_written');
+      await expect(card(page)).toContainText('Queued for AI check');
+      await freeze(page);
+      // Each read waits until the test lets it go.
+      const held: (() => void)[] = [];
+      let reads = 0;
+      await page.route(
+        '**/v1/moderation/stories/mod_written',
+        async (route) => {
+          reads++;
+          await new Promise<void>((go) => held.push(go));
+          return route.continue();
+        },
+      );
+      /** Lets time pass, until every read it starts is counted: a later request has been answered. */
+      const pass = async (ms: number) => {
+        await page.clock.runFor(ms);
+        await page.evaluate(() => fetch('/health').then((r) => r.text()));
+      };
+      const release = async () => {
+        const answer = page.waitForResponse('**/stories/mod_written');
+        held.shift()?.();
+        await (await answer).finished();
+      };
+      if (first === 'the card')
+        await expect(async () => {
+          await pass(1_000);
+          expect(reads).toBe(1);
+        }).toPass();
+      await setVisible(page, 'hidden');
+      await setVisible(page, 'visible');
+      await expect.poll(() => reads).toBe(1);
+      // Longer than the card waits between two looks.
+      await pass(12_000);
       expect(reads).toBe(1);
-    }).toPass();
-    await setVisible(page, 'hidden');
-    const refreshed = page.waitForResponse('**/stories/mod_written');
-    await setVisible(page, 'visible');
-    // The page's own refresh is answered; the card's read still isn't.
-    await (await refreshed).finished();
-    expect(reads).toBe(2);
-    await page.clock.runFor(12_000);
-    const late = page.waitForResponse('**/stories/mod_written');
-    answer();
-    await (await late).finished();
-    expect(reads).toBe(2);
-    await expect(async () => {
-      await page.clock.runFor(1_000);
-      expect(reads).toBe(3);
-    }).toPass();
-  });
+      await release();
+      // The next is the card's, and again the only one: nothing else was waiting to be answered.
+      await expect(async () => {
+        await page.clock.runFor(1_000);
+        expect(reads).toBe(2);
+      }).toPass();
+      await pass(12_000);
+      expect(reads).toBe(2);
+      expect(held).toHaveLength(1);
+    });
 
   test('a queued story’s rating shows by itself once it is made (REQ-AIC-035)', async ({
     page,
@@ -643,6 +658,26 @@ test.describe('the AI check', () => {
     await expect(card(page)).toHaveCount(0);
   });
 
+  test('while submitted stories aren’t sent to the AI, a rated story keeps its rating and no check is offered (REQ-AIC-023, REQ-AIC-037)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-ai-check-off'));
+    let read = page.waitForResponse('**/v1/admin/ai-check');
+    await open(page, 'mod_video');
+    await (await read).finished();
+    await expect(card(page).getByText('Main rating: 35%')).toBeVisible();
+    await expect(card(page).getByText('See all 3 runs')).toBeVisible();
+    await expect(again(page)).toHaveCount(0);
+
+    read = page.waitForResponse('**/v1/admin/ai-check');
+    await open(page, 'mod_wait_09');
+    await (await read).finished();
+    const badge = card(page).locator('[data-slot=status-badge]');
+    await expect(badge).toHaveText('AI check is off');
+    await expect(badge).toHaveAttribute('data-tone', 'neutral');
+    await expect(again(page)).toHaveCount(0);
+  });
+
   for (const { name, session, story, press, shows } of [
     { name: 'queued', story: 'mod_written', shows: 'Queued for AI check' },
     { name: 'failed', story: 'mod_long_title', shows: 'Couldn’t be made' },
@@ -665,6 +700,8 @@ test.describe('the AI check', () => {
     }) => {
       await page.clock.install();
       await useSession(page, fresh(session));
+      // Only a page that couldn't read that the check is off offers what is then refused.
+      if (session) await page.route('**/v1/admin/ai-check', (r) => r.abort());
       await open(page, story);
       await expect(card(page)).toBeVisible();
       // The card stays as it is: its time doesn't pass.
@@ -683,10 +720,12 @@ test.describe('the AI check', () => {
       );
     });
 
-  test('what goes wrong in the card stays in it: refused, no connection, an api-admin older than the page (REQ-AIC-026, REQ-AIC-034)', async ({
+  test('what goes wrong in the card stays in it: refused, no connection, an api-admin older than the page (REQ-AIC-026, REQ-AIC-034, REQ-AIC-037)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-ai-check-off'));
+    // The page couldn't read that the check is off.
+    await page.route('**/v1/admin/ai-check', (route) => route.abort());
     await open(page, 'mod_video');
     const problem = card(page).getByRole('alert');
     await again(page).click();

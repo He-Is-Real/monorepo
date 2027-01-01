@@ -652,3 +652,47 @@ test('the stub api-admin’s block list fits the contract', async ({
     ).status,
   ).toBe(403);
 });
+
+test('the stub api-admin’s read of whether the AI check is on fits the contract', async ({
+  request,
+}) => {
+  const path = '/v1/admin/ai-check';
+  const read = async (session: string, headers: object = {}) => {
+    const res = await request.get(`${STUB_USER_URL}${path}`, {
+      headers: {
+        authorization: `Bearer ${fixtureToken(`${session}-contract${Date.now()}`)}`,
+        ...headers,
+      },
+    });
+    const text = await res.text();
+    const body = text === '' ? undefined : JSON.parse(text);
+    expect(
+      adminContract.problems({
+        method: 'GET',
+        path,
+        status: res.status(),
+        contentType: res.headers()['content-type'] ?? null,
+        body,
+      }),
+      session,
+    ).toEqual([]);
+    return { status: res.status(), body, etag: res.headers()['etag'] };
+  };
+  for (const [session, sent] of [
+    ['moderator-ai-check', true],
+    ['admin-ai-check', true],
+    ['moderator-ai-check-off', false],
+    ['admin', false],
+  ] as const) {
+    const { status, body, etag } = await read(session);
+    expect(status).toBe(200);
+    expect(body, session).toEqual({
+      ratesSubmittedStories: sent,
+      ratesTestStories: sent,
+    });
+    expect((await read(session, { 'if-none-match': etag })).status).toBe(304);
+  }
+  expect((await read('user')).status).toBe(403);
+  const signedOut = await request.get(`${STUB_USER_URL}${path}`);
+  expect(signedOut.status()).toBe(401);
+});

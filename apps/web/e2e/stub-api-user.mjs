@@ -75,8 +75,8 @@
 //   Moderators and up only (sessions starting `moderator` are Moderators, `admin` Admins;
 //   everyone else 403 `role_required`). Its player and picture
 //   links point at the stub api-public-read's stand-in player and pictures.
-// - api-admin's AI check of a story, with `POST /v1/moderation/stories/{id}/ai-check`: see
-//   stub-ai-check.mjs.
+// - api-admin's AI check of a story, with `POST /v1/moderation/stories/{id}/ai-check`, and whether it
+//   is on, `GET /v1/admin/ai-check`: see stub-ai-check.mjs.
 // - api-admin's decisions (M3 plan PR 6): `POST /v1/moderation/stories/{id}/{approve,
 //   request-changes,reject,hide,show,return-to-queue}`, per session, with the real one's checks:
 //   `If-Match` the story's `reviewTag` (428 / 412), a note of 1–2000 characters, the step allowed
@@ -119,7 +119,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { LATEST, LEGAL_VERSIONS } from './legal-fixtures.mjs';
-import { aiCheckOf, aiCheckRow, checkAgain } from './stub-ai-check.mjs';
+import {
+  aiCheckOf,
+  aiCheckRow,
+  aiSwitchOf,
+  checkAgain,
+} from './stub-ai-check.mjs';
 
 const port = Number(process.env.STUB_USER_PORT ?? 4313);
 const publicUrl = process.env.STUB_PUBLIC_URL ?? 'http://127.0.0.1:4310';
@@ -3127,6 +3132,12 @@ async function handle(req, res) {
             : null,
       })),
     });
+  }
+  if (path === '/v1/admin/ai-check' && req.method === 'GET') {
+    if (!signedIn()) return;
+    if (roleOf(token) === 'User')
+      return problem(res, 403, 'Forbidden', 'role_required');
+    return cached(req, res, aiSwitchOf(token));
   }
   const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
   if (again && req.method === 'POST') {
