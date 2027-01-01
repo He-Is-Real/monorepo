@@ -24,6 +24,7 @@ export function SaveBar({
   note,
 }: {
   changes: { field: string; text: string }[];
+  /** Nothing can be pressed: it is being saved or, when `stale` too, loaded again. */
   busy: boolean;
   stale: boolean;
   onUndo: () => void;
@@ -158,7 +159,7 @@ export function SaveBar({
             className={control}
             disabled={busy || stale}
           >
-            {busy ? 'Saving…' : saveLabel}
+            {busy && !stale ? 'Saving…' : saveLabel}
           </Button>
         </div>
       </div>

@@ -253,7 +253,8 @@ function Page({
   const [draft, setDraft] = useState(start.draft);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const { versions, setVersions, tests } = useSavedData(client, saved?.id);
+  const { versions, setVersions, tests, testsProblem, readTests } =
+    useSavedData(client, saved?.id);
 
   const { before, words, changed, nextVersion, version } = standing(
     saved,
@@ -261,8 +262,9 @@ function Page({
     principles,
   );
   const isDraft = version === nextVersion;
-  const busy = status.kind === 'busy';
-  const map = useMapStory(client, saved, tests);
+  const busy =
+    status.kind === 'busy' || (status.kind === 'stale' && !!status.reloading);
+  const map = useMapStory(client, saved, tests, isDraft);
 
   useEffect(() => {
     // A Moderator never hears of a draft: before the first version there is no number to show.
@@ -366,6 +368,8 @@ function Page({
         client={client}
         map={map}
         tests={tests}
+        testsProblem={testsProblem}
+        onReadTests={readTests}
         form={form}
         version={version}
         draft={isDraft}
@@ -456,6 +460,8 @@ function standing(
 function useSavedData(client: ApiUser, savedId: string | undefined) {
   const [versions, setVersions] = useState<ConfigVersions | ReactNode>(null);
   const [tests, setTests] = useState(NO_TESTS);
+  const [testsProblem, setTestsProblem] = useState<ReactNode>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!savedId) return;
     let gone = false;
@@ -465,17 +471,31 @@ function useSavedData(client: ApiUser, savedId: string | undefined) {
         !gone &&
         setVersions(staffProblem(err, 'The versions couldn’t be loaded.')),
     );
-    // Without them the search finds waiting stories only.
-    read<TestResults>(client, paths.results(savedId)).then(
-      (r) => !gone && setTests(r.data),
-      () => undefined,
-    );
     return () => {
       gone = true;
     };
   }, [client, savedId]);
+  useEffect(() => {
+    if (!savedId) return;
+    let gone = false;
+    read<TestResults>(client, paths.results(savedId)).then(
+      (r) => !gone && setTests(r.data),
+      (err: unknown) =>
+        !gone &&
+        setTestsProblem(
+          staffProblem(err, 'The test stories couldn’t be loaded.'),
+        ),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [client, savedId, retry]);
 
-  return { versions, setVersions, tests };
+  const readTests = () => {
+    setTestsProblem(null);
+    setRetry((n) => n + 1);
+  };
+  return { versions, setVersions, tests, testsProblem, readTests };
 }
 
 const NO_TESTS: TestResults['data'] = [];

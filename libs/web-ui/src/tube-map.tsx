@@ -201,15 +201,11 @@ export function TubeMap({
           <path
             key={from}
             d={curve(PART_X, from, MERGE_X, to)}
-            className={cn(rail, 'opacity-55')}
+            className={rail}
           />
         ))}
         {[upperMerge, lowerMerge].map((y) => (
-          <path
-            key={y}
-            d={curve(MERGE_X, y, MEET_X, line)}
-            className={cn(rail, 'opacity-55')}
-          />
+          <path key={y} d={curve(MERGE_X, y, MEET_X, line)} className={rail} />
         ))}
         <path d={`M${MEET_X},${line} H${endX - 3}`} className={rail} />
 

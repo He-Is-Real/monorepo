@@ -6,10 +6,12 @@ import { Contract } from '@heisreal/contracts/testing';
 import { SURREAL } from '@heisreal/database';
 import {
   createPeople,
+  run,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
 import { API_OPTIONS } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
+import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
 import { configure } from '../src/app/configure';
 
@@ -25,6 +27,7 @@ describe('the AI check’s configuration routes (api-admin)', () => {
   let t: TestDatabase;
   let clerk: TestClerk;
   let app: INestApplication;
+  let workflow: Surreal;
   let url: string;
 
   const call = async (
@@ -53,6 +56,13 @@ describe('the AI check’s configuration routes (api-admin)', () => {
       database: t.database,
     });
     await createPeople(t, { mod: 'user_mod', boss: 'user_boss' });
+    workflow = await t.service('workflow');
+    await run(
+      await t.migrator(),
+      `CREATE ratingTestStory:one CONTENT {
+         title: 'Story one', body: 'Xyzzy', primaryFormat: 'written',
+         expected: { min: 0, max: 24 }, expectedNote: 'Note', heldBack: false };`,
+    );
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SURREAL)
       .useValue(await t.service('api_admin'))
@@ -94,7 +104,16 @@ describe('the AI check’s configuration routes (api-admin)', () => {
       call('admin', 'POST', CONFIGS, { ...words, systemPrompt, version });
     expect((await save(1)).status).toBe(201);
     expect((await save(1)).body.code).toBe('configuration_changed');
-    expect((await save(null, 'Plugh')).status).toBe(201);
+    const draft = await save(null, 'Plugh');
+    expect(draft.status).toBe(201);
+    const rate = (configId: string) =>
+      run(
+        workflow,
+        `CREATE storyRating CONTENT {
+           story: ratingTestStory:one, config: type::record('ratingConfig', $configId),
+           main: 50, areaScores: { 'area-one': 50 }, tookMs: 900 }`,
+        { configId },
+      );
 
     const mine = await call('admin', 'GET', `${CONFIGS}/current`);
     expect(mine.body).toMatchObject({
@@ -104,8 +123,20 @@ describe('the AI check’s configuration routes (api-admin)', () => {
       // No rating was made with the draft.
       latestDraft: null,
     });
+    await rate(draft.body.id);
+    expect(
+      (await call('admin', 'GET', `${CONFIGS}/current`)).body.latestDraft,
+    ).toMatchObject({
+      id: draft.body.id,
+      version: null,
+      systemPrompt: 'Plugh',
+    });
     const theirs = await call('moderator', 'GET', `${CONFIGS}/current`);
     expect(theirs.body.version).toBe(1);
     expect(theirs.body).not.toHaveProperty('latestDraft');
+    expect(JSON.stringify(theirs.body)).not.toContain('Plugh');
+    expect(
+      (await call('moderator', 'GET', `${CONFIGS}/${draft.body.id}`)).status,
+    ).toBe(404);
   });
 });
