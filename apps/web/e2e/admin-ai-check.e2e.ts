@@ -1603,63 +1603,108 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
-  /** Every look of the results from now on, frame by frame: where they are and what they say. */
+  /**
+   * Every change of the results from now on, at each change of the page, before it is painted: "none"
+   * while there are none to see, else which card it is (one drawn anew counts as another), where it is
+   * and how high.
+   */
   const watchResults = (page: Page) =>
     page.evaluate(() => {
       const seen: string[] = [];
+      const cards: Element[] = [];
       Object.assign(window, { seen });
       const look = () => {
-        // Left or not there yet: a hidden page is still in the document, with no size.
+        // A page that is left is still in the document, hidden, with no size.
         const card = [
           ...document.querySelectorAll('[data-tests-results]'),
         ].find((el) => el.getClientRects().length > 0);
+        if (card && !cards.includes(card)) cards.push(card);
         const { top = 0, height = 0 } = card?.getBoundingClientRect() ?? {};
         const now = card
-          ? `${Math.round(top + window.scrollY)}, ${Math.round(height)} high: ${card.textContent}`
+          ? `card ${cards.indexOf(card) + 1} at ${Math.round(top + window.scrollY)}, ${Math.round(height)} high, of ${card.querySelector('h3 + *')?.textContent}`
           : 'none';
         if (now !== seen.at(-1)) seen.push(now);
-        requestAnimationFrame(look);
       };
+      new MutationObserver(look).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
       look();
     });
-  /** What `watchResults` saw, once the results were first there. */
-  const seenOf = async (page: Page) => {
-    const seen = await page.evaluate(
-      () => (window as unknown as { seen: string[] }).seen,
-    );
-    return seen.slice(seen.findIndex((s) => s !== 'none'));
+  const seenOf = (page: Page) =>
+    page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  /** The results came once, and never went, changed place or height, or were drawn anew. */
+  const ONCE = ['none', expect.stringMatching(/^card 1 at /)];
+
+  const leave = async (page: Page) => {
+    await menuLink(page, 'AI Test Dataset').click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI Test Dataset' }),
+    ).toBeVisible();
   };
   /**
-   * Answers each thing the page reads only once it has drawn the one before: the results of `shown`
-   * first, then what they are shown with, and last those of `before`, which they are compared with.
+   * Holds what the page reads, each until it is asked for by name. Every answer differs from an earlier
+   * one in a word the page shows, so that a test can wait until the page has drawn it.
    */
-  async function answerInTurn(page: Page, shown: string, before: string) {
-    const reads = [
-      `${CONFIGS}/${shown}/test-results`,
-      '/v1/admin/ai-check',
-      '/v1/moderation/stories/mod_written',
-      `${CONFIGS}?limit=50`,
-      `${CONFIGS}/${before}/test-results`,
-    ];
-    const frames = () =>
-      page.evaluate(
-        () =>
-          new Promise<void>((done) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => done()));
-          }),
-      );
-    const releases: (() => void)[] = [];
-    for (const path of reads) releases.push(await hold(page, `**${path}`));
-    return async () => {
-      for (const [i, path] of reads.entries()) {
-        const answered = page.waitForResponse(`**${path}`);
-        releases[i]();
-        await (await answered).finished();
-        await frames();
-      }
-      await frames();
+  async function holdReads(page: Page, shown: string, before: string) {
+    /* eslint-disable @typescript-eslint/no-explicit-any -- the stub's answers, changed in place */
+    const reads: Record<string, [string, (answer: any) => void]> = {
+      aiSwitch: ['/v1/admin/ai-check', () => undefined],
+      current: [`${CONFIGS}/current`, () => undefined],
+      results: [
+        `${CONFIGS}/${shown}/test-results`,
+        ({ data }) => {
+          for (const t of data) t.expectedNote = t.expectedNote.toUpperCase();
+        },
+      ],
+      versions: [
+        `${CONFIGS}?limit=50`,
+        ({ data }) => {
+          for (const v of data) v.principlesVersion = 9;
+        },
+      ],
+      compared: [
+        `${CONFIGS}/${before}/test-results`,
+        ({ data }) => {
+          for (const t of data) t.outcome = 'another';
+        },
+      ],
+      story: [
+        '/v1/moderation/stories/mod_written',
+        (story) => {
+          story.title = 'A title read again';
+        },
+      ],
     };
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+    const releases: Record<string, () => void> = {};
+    for (const [name, [path, change]] of Object.entries(reads)) {
+      const released = new Promise<void>((done) => (releases[name] = done));
+      await page.route(`**${path}`, async (route) => {
+        await released;
+        const response = await route.fetch();
+        const json = await response.json();
+        change(json);
+        await route.fulfill({ response, json });
+      });
+    }
+    return releases as Record<
+      'aiSwitch' | 'current' | 'results' | 'versions' | 'compared' | 'story',
+      () => void
+    >;
   }
+  const readAgain = {
+    results: (page: Page) =>
+      results(page)
+        .getByText(/^A MADE-UP NOTE/)
+        .first(),
+    versions: (page: Page) =>
+      page.locator('#version li', { hasText: 'principles v9' }).first(),
+    compared: (page: Page, version: number) =>
+      page.getByRole('tab', { name: `Changed since version ${version} (4)` }),
+  };
 
   for (const what of ['version in use', 'draft'])
     test(`going Back to the page shows the test results of the ${what} once: they don’t go, change or move while it reads them again (REQ-AIC-093)`, async ({
@@ -1672,92 +1717,156 @@ test.describe('/admin/ai-check', () => {
         await page.getByRole('button', { name: /^Test the draft/ }).click();
         await expect(results(page)).toContainText('the version 3 draft');
       }
-      const compared = page.getByRole('tab', {
-        name: `Changed since version ${isDraft ? 2 : 1}`,
-      });
-      await expect(compared).toBeVisible();
-      await menuLink(page, 'AI Test Dataset').click();
+      const before = isDraft ? 2 : 1;
       await expect(
-        page.getByRole('heading', { level: 1, name: 'AI Test Dataset' }),
+        page.getByRole('tab', { name: `Changed since version ${before}` }),
       ).toBeVisible();
-      const answer = isDraft
-        ? await answerInTurn(page, 'config_3', 'config_2')
-        : await answerInTurn(page, 'config_2', 'config_1');
+      await expect(finder(page)).toHaveValue('A habit that became a faith');
+      await leave(page);
+      const release = await holdReads(
+        page,
+        `config_${before + 1}`,
+        `config_${before}`,
+      );
       await watchResults(page);
       await page.goBack();
-      await answer();
-      await expect(compared).toBeVisible();
-      expect(await seenOf(page)).toHaveLength(1);
+      await expect(results(page)).toBeVisible();
+      release.aiSwitch();
+      // The story is asked for once the page has taken in the configuration.
+      const asked = page.waitForRequest('**/v1/moderation/stories/mod_written');
+      release.current();
+      await asked;
+      release.results();
+      await expect(readAgain.results(page)).toBeVisible();
+      release.versions();
+      await expect(readAgain.versions(page)).toBeAttached();
+      release.compared();
+      await expect(readAgain.compared(page, before)).toBeVisible();
+      release.story();
+      await expect(finder(page)).toHaveValue('A title read again');
+      expect(await seenOf(page)).toEqual(ONCE);
     });
 
-  test('opening the page shows the test results once, whole (REQ-AIC-093)', async ({
-    page,
-  }) => {
-    // The page is opened by a link, so that it is watched from its first moment.
-    await page.addInitScript(
-      (s) => window.localStorage.setItem('e2e-session', s),
-      `admin-ai-off-${randomUUID().slice(0, 8)}`,
-    );
-    await page.goto(`${WEB_SIGNED_IN_URL}/admin/ai-test-dataset`);
-    const answer = await answerInTurn(page, 'config_2', 'config_1');
-    await watchResults(page);
-    await menuLink(page, 'AI check').click();
-    await answer();
-    await expect(
-      page.getByRole('tab', { name: 'Changed since version 1' }),
-    ).toBeVisible();
-    expect(await seenOf(page)).toHaveLength(1);
-  });
+  // Whichever of them is answered last, the results wait for it.
+  for (const last of ['aiSwitch', 'versions', 'compared', 'story'] as const)
+    test(`opening the page shows the test results once, whole, when ${last} is answered last (REQ-AIC-093)`, async ({
+      page,
+    }) => {
+      // The page is opened by a link, so that it is watched from its first moment.
+      await page.addInitScript(
+        (s) => window.localStorage.setItem('e2e-session', s),
+        `admin-ai-off-${randomUUID().slice(0, 8)}`,
+      );
+      await page.goto(`${WEB_SIGNED_IN_URL}/admin/ai-test-dataset`);
+      const release = await holdReads(page, 'config_2', 'config_1');
+      await watchResults(page);
+      await menuLink(page, 'AI check').click();
+      for (const [name, go] of Object.entries(release)) if (name !== last) go();
+      // Drawn: the test stories, and all that is answered but for `last`.
+      await expect(
+        page.getByRole('button', { name: /^Test version 2/ }),
+      ).toBeVisible();
+      if (last !== 'aiSwitch')
+        await expect(page.locator('[data-tests-off]')).toBeVisible();
+      if (last !== 'versions')
+        await expect(readAgain.versions(page)).toBeAttached();
+      if (last !== 'story')
+        await expect(finder(page)).toHaveValue('A title read again');
+      release[last]();
+      await expect(readAgain.compared(page, 1)).toBeVisible();
+      await expect(page.locator('[data-tests-off]')).toBeVisible();
+      await expect(finder(page)).toHaveValue('A title read again');
+      expect(await seenOf(page)).toEqual(ONCE);
+    });
 
   test('going Back after a test that ended meanwhile shows its results, never those before it (REQ-AIC-092, REQ-AIC-093)', async ({
     page,
   }) => {
+    // The test runs for as long as this says, however often the page looks.
+    let isRunning = true;
+    await page.route(`**${CONFIGS}/config_2/test-results`, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const isNew = json.run && !json.run.startedAt.startsWith('2026-12-28');
+      if (isNew && isRunning)
+        Object.assign(json.run, { rated: 2, finished: false });
+      await route.fulfill({ response, json });
+    });
     await open(page, 'admin-ai', LIVE);
     await expect(results(page)).toContainText('28 Dec 2026');
     await page.getByRole('button', { name: /^Test version 2/ }).click();
-    await expect(page.locator('[data-tests-progress]')).toContainText(
-      'The test is running: 2 of 4',
-    );
-    await menuLink(page, 'AI Test Dataset').click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'AI Test Dataset' }),
-    ).toBeVisible();
+    const progress = page.locator('[data-tests-progress]');
+    await expect(progress).toContainText('The test is running: 2 of 4');
+    await leave(page);
+    isRunning = false;
+    const release = {
+      current: await hold(page, `**${CONFIGS}/current`),
+      results: await hold(page, `**${CONFIGS}/config_2/test-results`),
+    };
     await watchResults(page);
     await page.goBack();
+    await expect(progress).toBeVisible();
+    const asked = page.waitForRequest('**/v1/moderation/stories/mod_written');
+    release.current();
+    await asked;
+    release.results();
     await expect(results(page)).toBeVisible();
-    await expect(page.locator('[data-tests-progress]')).toHaveCount(0);
-    const seen = await seenOf(page);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]).not.toContain('28 Dec 2026');
+    await expect(progress).toHaveCount(0);
+    expect(await seenOf(page)).toEqual(ONCE);
+    await expect(results(page)).not.toContainText('28 Dec 2026');
   });
 
-  test('going Back keeps what was typed but can’t be stored, and reads the map’s story again (REQ-AIC-009, REQ-AIC-077)', async ({
+  test('going Back keeps what was typed but can’t be stored, and the map opens on the story checked last, read again (REQ-AIC-009, REQ-AIC-077)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
     await expect(scores(page)).toContainText('28 Dec 2026, 03:00');
     await prompt(page).fill('');
-    await menuLink(page, 'AI Test Dataset').click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'AI Test Dataset' }),
-    ).toBeVisible();
-    // Checked again on its own page meanwhile.
-    await page.route('**/v1/moderation/stories/mod_written', async (route) => {
-      const response = await route.fetch();
-      const story = await response.json();
-      const [run] = story.aiCheck.runs;
-      const areas = run.areas.map((a: object) => ({ ...a, score: 41 }));
-      story.aiCheck.runs = [{ ...run, id: 'rating_new', main: 41, areas }];
-      return route.fulfill({ response, json: story });
-    });
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(finder(page)).toHaveValue('A kettle that never was');
+    await leave(page);
+    const release = await holdReads(page, 'config_2', 'config_1');
+    for (const go of Object.values(release)) go();
     await page.goBack();
+    await expect(finder(page)).toHaveValue('A title read again');
+    await expect(prompt(page)).toHaveValue('');
     await expect(
       page.getByRole('heading', { level: 1, name: DRAFT }),
     ).toBeVisible();
+  });
+
+  test('going Back after another Admin saved a version asks to reload, and keeps what was typed on top of it (REQ-AIC-082)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await leave(page);
+    const other = await page.context().newPage();
+    await other.goto(`${WEB_SIGNED_IN_URL}/admin/ai-check`);
+    await expect(prompt(other)).toHaveValue('Ten paper boats.');
+    await prompt(other).fill('Eleven paper boats.');
+    await saveBar(other).getByRole('button', { name: /^Save/ }).click();
+    await other.getByRole('button', { name: 'Yes, save' }).click();
     await expect(
-      map(page).getByRole('link', { name: 'Main rating: 41%, lowest stop' }),
+      other.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
     ).toBeVisible();
-    await expect(prompt(page)).toHaveValue('');
+    await other.close();
+
+    await page.goBack();
+    const stale = page.locator('[data-save-status="stale"]');
+    await expect(stale).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+    await stale.getByRole('button', { name: 'Reload' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'AI check · v4 Draft' }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Ten paper boats.');
+
+    // With nothing typed there is nothing to ask: the page shows the version in use.
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
   });
 
   test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-095)', async ({

@@ -43,6 +43,8 @@ type Drawn = Scores & { configVersion: number | null };
 
 /** The story that was opened, with what this page has checked it with. */
 interface Opened extends Omit<MapStory, 'rating'> {
+  /** The visit to the page it was opened on, as the configuration read for it. */
+  on?: CurrentConfig | null;
   /** The newest rating by a saved version; for a test story, only one made on this page. */
   saved: Drawn | null;
   /** The rating of the draft checked last, kept apart: Undo brings the saved one back. */
@@ -79,6 +81,8 @@ export function useMapStory(
   const [problem, setProblem] = useState<ReactNode>(null);
   /** Goes up with each story opened: a slower one before it, or its check, is no longer wanted. */
   const turn = useRef(0);
+  /** The configuration read when the page was opened, or shown again after it was left. */
+  const visit = useRef<CurrentConfig | null>(null);
   const stop = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -101,12 +105,7 @@ export function useMapStory(
         stop.current?.abort();
         setChecking(false);
         setProblem(null);
-        // The same story read again keeps the draft's rating, which only this page has.
-        setOpened((was) =>
-          was?.kind === next.kind && was.id === next.id
-            ? { ...next, draft: was.draft }
-            : next,
-        );
+        setOpened({ ...next, on: visit.current });
       };
       if (subject.kind === 'testStory') {
         const test = tests.find((t) => t.id === subject.id);
@@ -143,21 +142,17 @@ export function useMapStory(
     [client, tests],
   );
 
-  /** What the page last opened or read its story from. */
-  const begun = useRef<CurrentConfig | null>(null);
   useEffect(() => {
-    const before = begun.current;
-    if (!saved || before === saved) return;
-    begun.current = saved;
-    // Shown again after it was left: another story was checked meanwhile, or this one may have been.
-    const isOther = before?.lastCheckedStoryId !== first;
-    const id =
-      isOther || !opened ? first : opened.kind === 'story' && opened.id;
-    if (!id) return;
-    // Not over a check started since.
-    const isIdle = () => !stop.current || stop.current.signal.aborted;
-    void open({ kind: 'story', id }, isIdle).then(() => setIsRead(true));
-  }, [saved, first, opened, open]);
+    if (!saved || visit.current === saved) return;
+    visit.current = saved;
+    // Each visit opens on the story checked last; what an earlier one had opened stays only until then.
+    const opening = first ? open({ kind: 'story', id: first }) : undefined;
+    void Promise.resolve(opening).then(() => {
+      if (visit.current !== saved) return;
+      setOpened((was) => (was?.on === saved ? was : null));
+      setIsRead(true);
+    });
+  }, [saved, first, open]);
 
   const story = opened && drawnOf(opened, tests, tested, isDraft, words);
 
