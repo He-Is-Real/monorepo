@@ -325,7 +325,7 @@ function StateNote({
       return (
         <Text size="small" tone="quiet" className="mb-3">
           It isn’t on the site or waiting for review. Send it again when you’re
-          ready, and our team will look at it.
+          ready, and it will be reviewed.
         </Text>
       );
     case 'needs_file':
@@ -403,8 +403,8 @@ function StoryActions({
         onCancel={onCancelEdit}
       >
         <p>
-          It comes off the site straight away, and goes back on once our team
-          has approved it again.
+          It comes off the site straight away, and goes back on once it has
+          been approved again.
         </p>
       </Confirm>
     );

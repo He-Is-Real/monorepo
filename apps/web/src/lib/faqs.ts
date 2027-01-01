@@ -56,7 +56,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'edit-remove',
         question: 'Can I edit or remove my story?',
         answer:
-          'Yes. You can edit or delete your story at any time on your My submissions page. A published story you edit comes off the site until our team has approved it again.',
+          'Yes. You can edit or delete your story at any time on your My submissions page. A published story you edit comes off the site until it has been approved again.',
       },
     ],
   },
