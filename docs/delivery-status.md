@@ -95,7 +95,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Search and scroll the block list</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>6 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Donations</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>People can give money through Stripe</td></tr>
+<tr><td nowrap><b>Donations</b></td><td nowrap>✅ Done</td><td>100%</td><td>People can give money through Stripe</td></tr>
 <tr><td colspan="4"><details><summary>3 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Donate page with one-off and monthly giving (Stripe test mode)</td><td nowrap>✅ Done</td></tr>
