@@ -421,7 +421,7 @@ function Page({
           next={version}
           draft={isDraft}
           versions={versions}
-          sent={aiSwitch?.ratesTestStories}
+          aiSwitch={aiSwitch}
           onTest={isAdmin ? test : null}
         />
         <VersionSection

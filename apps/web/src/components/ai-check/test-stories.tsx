@@ -14,6 +14,7 @@ import {
 import { type ConfigVersion, isVersions, type TestResults } from './admin-api';
 import { FinalCheckCard, TestCard } from './test-cards';
 import type { TestSet } from './test-results';
+import type { AiSwitch } from './use-ai-switch';
 import type { Progress, Tested, useTests } from './use-tests';
 
 /** How many stories are kept back for the final check, until one says it itself (AITS-8). */
@@ -41,7 +42,7 @@ function Section({
   next,
   draft,
   versions,
-  sent,
+  aiSwitch,
   onTest,
 }: {
   client: ApiUser;
@@ -53,8 +54,8 @@ function Section({
   draft: boolean;
   /** Every saved version, once read. */
   versions: unknown;
-  /** Whether test stories are sent to the AI now; undefined until it is known. */
-  sent: boolean | undefined;
+  /** What is sent to the AI now; undefined until it is known. */
+  aiSwitch: AiSwitch | undefined;
   /** Null for a Moderator. */
   onTest: ((set: TestSet) => void) | null;
 }) {
@@ -70,7 +71,7 @@ function Section({
           held={results.finalCheck?.run.total ?? HELD_BACK}
           what={draft ? 'the draft' : `version ${tested.version}`}
           busy={progress !== null}
-          sent={sent}
+          sent={aiSwitch?.ratesTestStories}
           onTest={onTest}
         />
       )}
@@ -144,6 +145,7 @@ function Intro({
   /** What a press tests: "the draft", "version 4". */
   what: string;
   busy: boolean;
+  /** Whether test stories are sent to the AI now; undefined until it is known. */
   sent: boolean | undefined;
   onTest: ((set: TestSet) => void) | null;
 }) {
