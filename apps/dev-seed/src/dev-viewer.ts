@@ -98,6 +98,8 @@ function forward(token: string): { port: Promise<number>; stop: () => void } {
       ),
     );
   });
+  // kubectl has read the file once it is forwarding, so a later Ctrl-C leaves nothing behind.
+  port.then(remove, remove);
   return {
     port,
     stop: () => {
