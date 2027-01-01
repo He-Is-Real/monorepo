@@ -2,6 +2,7 @@
 
 import {
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useRef,
@@ -84,16 +85,8 @@ export function useMapStory(
   /** The configuration read when the page was opened, or shown again after it was left. */
   const visit = useRef<CurrentConfig | null>(null);
   const stop = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      stop.current?.abort();
-      setChecking(false);
-    },
-    [],
-  );
   /** The story the page opens with has been read, or couldn't be: what is below the map can show. */
   const [isRead, setIsRead] = useState(!first);
-  const hold = useCallback(() => setIsRead(false), []);
   const release = useCallback(() => setIsRead(true), []);
 
   const open = useCallback(
@@ -166,6 +159,12 @@ export function useMapStory(
       ? failedWords(opened.draft.error)
       : null;
 
+  const said = checking || !!(problem ?? failure);
+  useLeave(said || !isAsOpened(opened, story, first), stop, (willChange) => {
+    setChecking(false);
+    if (willChange) setIsRead(false);
+  });
+
   /** Checks the story shown. `refused` hears why it couldn't be asked, and may take it over. */
   const check = async (
     /** Asks for it, and gives the id of the rating to come. */
@@ -209,13 +208,46 @@ export function useMapStory(
   return {
     story,
     read: isRead,
-    hold,
     release,
     checking,
     problem: problem ?? failure,
     open,
     check,
   };
+}
+
+/** Whether the map shows what the page opens it on: the story checked last, if any, with its own rating. */
+const isAsOpened = (
+  opened: Opened | null,
+  story: MapStory | null,
+  first: string | null | undefined,
+) =>
+  opened
+    ? opened.kind === 'story' &&
+      opened.id === first &&
+      story?.rating?.configVersion !== null
+    : !first;
+
+/**
+ * As the page is left, stops the check on its way and says whether Back will change the map, and so may
+ * change its height: what is below it then waits for it.
+ */
+function useLeave(
+  willChange: boolean,
+  check: RefObject<AbortController | null>,
+  onLeave: (willChange: boolean) => void,
+) {
+  const latest = useRef({ willChange, onLeave });
+  useEffect(() => {
+    latest.current = { willChange, onLeave };
+  });
+  useEffect(
+    () => () => {
+      check.current?.abort();
+      latest.current.onLeave(latest.current.willChange);
+    },
+    [check],
+  );
 }
 
 /** The story's rating in the test of the configuration whose results the page has. */

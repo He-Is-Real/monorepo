@@ -1821,13 +1821,44 @@ test.describe('/admin/ai-check', () => {
     await page.getByRole('option', { name: /A kettle/ }).click();
     await expect(finder(page)).toHaveValue('A kettle that never was');
   };
-  /** What the map shows as the page is left, which Back then changes along with the map's height. */
+  /** What the map shows as the page is left, other than what Back opens it on. */
   const LEFT: Record<string, [string, (page: Page) => Promise<void>]> = {
     'a picked test story, while submitted stories aren’t sent to the AI': [
       'admin-ai-tests-only',
       pickTestStory,
     ],
     'a picked test story, as a Moderator': ['moderator-ai', pickTestStory],
+    'a story rated in fewer areas than the one checked last': [
+      'admin-ai',
+      async (page) => {
+        await page.route('**/v1/moderation/stories/mod_video', async (r) => {
+          const response = await r.fetch();
+          const json = await response.json();
+          const rating = { at: '2026-12-28T03:00:00.000Z', error: null };
+          const areas = [{ key: 'area-one', title: 'Area one', score: 60 }];
+          json.aiCheck = {
+            state: 'rated',
+            resumesOn: null,
+            runs: [
+              {
+                ...rating,
+                id: 'rating_few',
+                configVersion: 1,
+                main: 60,
+                areas,
+              },
+            ],
+          };
+          await r.fulfill({ response, json });
+        });
+        await finder(page).fill('/moderation/mod_video');
+        await expect(
+          map(page).getByRole('link', {
+            name: 'Main rating: 60%, lowest stop',
+          }),
+        ).toBeVisible();
+      },
+    ],
     'the scores of a draft that was changed since': [
       'admin-ai',
       async (page) => {
@@ -1859,7 +1890,7 @@ test.describe('/admin/ai-check', () => {
       for (const [name, go] of Object.entries(release))
         if (name !== 'story') go();
       await asked;
-      await expect(page.getByText('Loading the results…')).toBeVisible();
+      await expect.soft(page.getByText('Loading the results…')).toBeVisible();
       release.story();
       await expect(finder(page)).toHaveValue('A title read again');
       await expect(readAgain.results(page)).toBeVisible();
@@ -1911,41 +1942,51 @@ test.describe('/admin/ai-check', () => {
     ).toBeVisible();
   });
 
-  test('going Back after another Admin saved a version asks to reload, and keeps what was typed on top of it (REQ-AIC-082)', async ({
+  /** Left with a map that the results wait for, so that the notice has to let them show. */
+  for (const [what, words] of [
+    ['a stored edit', 'Ten paper boats.'],
+    ['an edit that can’t be stored', ''],
+  ])
+    test(`going Back with ${what}, after another Admin saved a version, asks to reload and keeps it on top of that one (REQ-AIC-082)`, async ({
+      page,
+    }) => {
+      await open(page, 'admin-ai-overtaken', LIVE);
+      await expect(results(page)).toBeVisible();
+      await pickTestStory(page);
+      await prompt(page).fill(words);
+      if (words) await expect(draftState(page)).toHaveText('Draft saved');
+      await leave(page);
+      await page.goBack();
+      const stale = page.locator('[data-save-status="stale"]');
+      await expect(stale).toBeVisible();
+      await expect(results(page)).toBeVisible();
+      await expect(prompt(page)).toHaveValue(words);
+      await stale.getByRole('button', { name: 'Reload' }).click();
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'AI check · v4 Draft' }),
+      ).toBeVisible();
+      await expect(page.locator('#version')).toContainText(
+        'by other-admin@heisreal.today',
+      );
+      await expect(prompt(page)).toHaveValue(words);
+    });
+
+  test('going Back with nothing typed, after another Admin saved a version, shows that one straight away (REQ-AIC-082)', async ({
     page,
   }) => {
-    // Left with a map that the results wait for on Back.
-    await open(page, 'admin-ai-tests-only', LIVE);
+    await open(page, 'admin-ai-overtaken', LIVE);
     await expect(results(page)).toBeVisible();
-    await pickTestStory(page);
-    await prompt(page).fill('Ten paper boats.');
-    await expect(draftState(page)).toHaveText('Draft saved');
     await leave(page);
-    const other = await page.context().newPage();
-    await other.goto(`${WEB_SIGNED_IN_URL}/admin/ai-check`);
-    await expect(prompt(other)).toHaveValue('Ten paper boats.');
-    await prompt(other).fill('Eleven paper boats.');
-    await saveBar(other).getByRole('button', { name: /^Save/ }).click();
-    await other.getByRole('button', { name: 'Yes, save' }).click();
-    await expect(
-      other.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
-    ).toBeVisible();
-    await other.close();
-
     await page.goBack();
-    const stale = page.locator('[data-save-status="stale"]');
-    await expect(stale).toBeVisible();
-    await expect(results(page)).toBeVisible();
-    await expect(prompt(page)).toHaveValue('Ten paper boats.');
-    await stale.getByRole('button', { name: 'Reload' }).click();
     await expect(
-      page.getByRole('heading', { level: 1, name: 'AI check · v4 Draft' }),
+      page.getByRole('heading', { level: 1, name: 'AI check · v3 Live' }),
     ).toBeVisible();
-    await expect(prompt(page)).toHaveValue('Ten paper boats.');
-
-    // With nothing typed there is nothing to ask: the page shows the version in use.
-    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
-    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
+    await expect(prompt(page)).toHaveValue('Another Admin’s made-up prompt.');
+    await expect(page.locator('#version')).toContainText(
+      'by other-admin@heisreal.today',
+    );
+    await expect(page.locator('[data-save-status]')).toHaveCount(0);
+    await expect(saveBar(page)).toHaveCount(0);
   });
 
   test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-095)', async ({

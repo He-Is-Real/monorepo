@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import type { ApiUser } from '@/lib/api-user';
 import { Button, Notice, Text, TubeMap, type TubeStop } from '@heisreal/web-ui';
 import { savedAt, type TestStory } from './admin-api';
@@ -73,32 +73,6 @@ function cannotCheck(
   return sent === false || story.state === 'off'
     ? 'The AI check is off.'
     : null;
-}
-
-/**
- * When the page is left with a line under the map that goes, or without one that comes, as Back opens the
- * map on the story checked last, what is below waits for that story: it would move.
- */
-function useHoldBelow(
-  { story, problem, hold }: ReturnType<typeof useMapStory>,
-  why: string | null,
-  aiSwitch: AiSwitch | undefined,
-) {
-  const willSayWhy = aiSwitch?.ratesSubmittedStories === false;
-  const willMove =
-    !!story?.rating?.stale ||
-    !!problem ||
-    (story?.kind === 'testStory' && (why !== null) !== willSayWhy);
-  const latest = useRef(willMove);
-  useEffect(() => {
-    latest.current = willMove;
-  });
-  useEffect(
-    () => () => {
-      if (latest.current) hold();
-    },
-    [hold],
-  );
 }
 
 const checkLabel = (checking: boolean, draft: boolean) =>
@@ -177,7 +151,6 @@ export function AiCheckMap({
   const state = draft ? 'Draft' : 'Live';
   const areas = `${form.areas.length} area${form.areas.length === 1 ? '' : 's'}`;
   const why = cannotCheck(story, canTest, aiSwitch);
-  useHoldBelow(map, why, aiSwitch);
   return (
     <>
       <TubeMap
