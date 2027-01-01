@@ -23,12 +23,10 @@ import {
 } from '@heisreal/web-ui';
 import {
   ask,
-  type ConfigVersions,
   type CurrentConfig,
   paths,
   read,
   type Subject,
-  type TestResults,
 } from './admin-api';
 import { AiCheckMap } from './ai-check-map';
 import {
@@ -40,8 +38,11 @@ import {
   toSave,
   wordsOf,
 } from './config-model';
-import { ConfigFields, VersionSection } from './config-sections';
+import { ConfigFields, useVersions, VersionSection } from './config-sections';
 import { LOAD_FAILED, SaveStep, StartNotice, type Status } from './save-step';
+import type { TestSet } from './test-results';
+import { LastTest, TestStories } from './test-stories';
+import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
 
 /** The title's version and whether it is a draft; null until it is known. */
@@ -253,7 +254,7 @@ function Page({
   const [draft, setDraft] = useState(start.draft);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const { versions, setVersions, tests } = useSavedData(client, saved?.id);
+  const { versions, setVersions } = useVersions(client, saved?.id);
 
   const { before, words, changed, nextVersion, version } = standing(
     saved,
@@ -262,7 +263,13 @@ function Page({
   );
   const isDraft = version === nextVersion;
   const busy = status.kind === 'busy';
-  const map = useMapStory(client, saved, tests);
+  const { tests, tested, stories, ofDraft } = useShownTests(
+    client,
+    saved,
+    draft,
+    changed ? words : null,
+  );
+  const map = useMapStory(client, saved, stories, tested?.version ?? null);
 
   useEffect(() => {
     // A Moderator never hears of a draft: before the first version there is no number to show.
@@ -305,6 +312,12 @@ function Page({
     return id;
   };
 
+  const wasStale = (err: unknown) => {
+    if (!isStale(err)) return false;
+    setStatus({ kind: 'stale' });
+    return true;
+  };
+
   const check = () => {
     if (changed && !valid()) return;
     void map.check(
@@ -312,12 +325,13 @@ function Page({
         !changed && subject.kind === 'story'
           ? askAgain(client, subject)
           : askWith(client, await configId(), subject),
-      (err) => {
-        if (!isStale(err)) return false;
-        setStatus({ kind: 'stale' });
-        return true;
-      },
+      wasStale,
     );
+  };
+
+  const test = (set: TestSet) => {
+    if (changed && !valid()) return;
+    void tests.start(set, configId, wasStale);
   };
 
   const save = async () => {
@@ -365,7 +379,7 @@ function Page({
       <AiCheckMap
         client={client}
         map={map}
-        tests={tests}
+        tests={stories}
         form={form}
         version={version}
         draft={isDraft}
@@ -379,6 +393,15 @@ function Page({
             use.
           </Quiet>
         )}
+        <TestStories
+          client={client}
+          tests={tests}
+          tested={tested}
+          next={version}
+          draft={isDraft}
+          versions={versions}
+          onTest={isAdmin ? test : null}
+        />
         <VersionSection
           client={client}
           saved={saved}
@@ -414,6 +437,7 @@ function Page({
                 if (status.kind !== 'stale') setStatus({ kind: 'idle' });
               }}
               onReload={() => reload(form)}
+              note={<LastTest results={ofDraft} />}
             />
           </form>
         ) : (
@@ -451,31 +475,3 @@ function standing(
     version: changed || !saved ? nextVersion : saved.version,
   };
 }
-
-/** What the page reads beside the version in use: every saved version, and the test stories. */
-function useSavedData(client: ApiUser, savedId: string | undefined) {
-  const [versions, setVersions] = useState<ConfigVersions | ReactNode>(null);
-  const [tests, setTests] = useState(NO_TESTS);
-  useEffect(() => {
-    if (!savedId) return;
-    let gone = false;
-    read<ConfigVersions>(client, paths.versions(null)).then(
-      (v) => !gone && setVersions(v),
-      (err: unknown) =>
-        !gone &&
-        setVersions(staffProblem(err, 'The versions couldn’t be loaded.')),
-    );
-    // Without them the search finds waiting stories only.
-    read<TestResults>(client, paths.results(savedId)).then(
-      (r) => !gone && setTests(r.data),
-      () => undefined,
-    );
-    return () => {
-      gone = true;
-    };
-  }, [client, savedId]);
-
-  return { versions, setVersions, tests };
-}
-
-const NO_TESTS: TestResults['data'] = [];

@@ -8,10 +8,10 @@ import type { Form } from './config-model';
 import { StoryFinder } from './story-finder';
 import type { MapStory, useMapStory } from './use-map-story';
 
-/** Where a station goes: the story under review, or for a test story (no page of its own) this page. */
+/** Where a station goes: the story under review, or for a test story (no page of its own) their list. */
 function storyLinks(story: MapStory | null): { story: string; rating: string } {
   if (story?.kind !== 'story')
-    return { story: '#ai-check-story', rating: '#ai-check-story' };
+    return { story: '#test-stories', rating: '#test-stories' };
   const page = `/moderation/${encodeURIComponent(story.id)}`;
   return { story: page, rating: `${page}#ai-check-heading` };
 }

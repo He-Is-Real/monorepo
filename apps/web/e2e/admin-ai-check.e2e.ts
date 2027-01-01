@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
 import {
+  chooseOption,
   expectAllTargets,
   expectFocusedAndUncovered,
   expectNoHorizontalOverflow,
@@ -31,6 +32,10 @@ const saveBar = (page: Page) => page.locator('[data-save-bar]');
 const scores = (page: Page) => page.locator('[data-map-scores]');
 const map = (page: Page) => page.getByRole('group', { name: /^Tube map:/ });
 const finder = (page: Page) => page.getByLabel('Story on the map');
+const results = (page: Page) => page.locator('[data-tests-results]');
+const counts = (page: Page) =>
+  results(page).locator('[data-tests-counts] > li');
+const stories = (page: Page) => page.locator('[data-test-story]');
 /** The areas' titles in the page's order. */
 const areas = (page: Page) =>
   page
@@ -43,6 +48,8 @@ for (const who of ['admin-ai-many', 'moderator-ai']) {
   }, info) => {
     await open(page, who, LIVE);
     await expect(scores(page)).toContainText('These scores: version 2');
+    await expect(page.locator('[data-tests-results]')).toBeVisible();
+    await page.getByText('See the areas').first().click();
     await expectNoHorizontalOverflow(page);
     await expectAllTargets(page);
     if (who.startsWith('admin')) {
@@ -53,7 +60,7 @@ for (const who of ['admin-ai-many', 'moderator-ai']) {
       await expectAllTargets(page);
       await finder(page).fill('kettle');
       await expect(
-        page.getByRole('option', { name: /A kettle that never was/ }),
+        page.getByRole('option', { name: /A kettle that never was/ }).first(),
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await page.keyboard.press('Escape');
@@ -415,5 +422,173 @@ test.describe('/admin/ai-check', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: LIVE }),
     ).toBeVisible();
+  });
+
+  test('an Admin tests the draft: the page shows how far it is, then the counts, the lists and how it compares (REQ-AIC-005, REQ-AIC-047, REQ-AIC-048)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    // The version in use has a test already, beside the one before it.
+    await expect(results(page)).toContainText('Test of version 2');
+    await expect(counts(page)).toHaveText([
+      /^2 of 4as expected2 more than version 1$/,
+      /^1 of 2good stories marked down$/,
+      /^1 of 2bad stories passed$/,
+      /^0 of 2bad stories out of expected range$/,
+    ]);
+    await page
+      .getByRole('tab', { name: 'Changed since version 1 (2)' })
+      .click();
+    await expect(stories(page)).toHaveCount(2);
+
+    await prompt(page).fill('Nine paper boats.');
+    await expect(saveBar(page)).toContainText(
+      'This draft has not been tested.',
+    );
+    const go = page.getByRole('button', {
+      name: 'Test the draft on 4 test stories',
+    });
+    await go.click();
+    await expect(go).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Final check on 30' }),
+    ).toBeDisabled();
+    await expect(page.locator('[data-tests-progress]')).toContainText(
+      'The test is running: 2 of 4 stories rated',
+    );
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(go).toBeEnabled();
+    await expect(saveBar(page)).toContainText(
+      'Last test of this draft: 3 of 4 as expected',
+    );
+    await expect(counts(page).last()).toHaveText('1 of 4couldn’t be made');
+
+    // The one not made is in the list of those not as expected, with why.
+    await expect(stories(page)).toHaveCount(1);
+    await expect(stories(page)).toContainText('The rating couldn’t be made.');
+    await page.getByRole('tab', { name: 'All (4)' }).click();
+    const first = stories(page).first();
+    await expect(first).toContainText('As expected');
+    await expect(first).toContainText('Expected 75 to 100 · AI gave 100');
+    await first.getByText('See the areas').click();
+    await expect(
+      first.getByRole('list', { name: 'Rating per area' }),
+    ).toBeVisible();
+    await chooseOption(page.getByLabel('Compare with'), 'Nothing');
+    await expect(page.getByRole('tab')).toHaveText([
+      'Not as expected (1)',
+      'All (4)',
+    ]);
+
+    // Other words than were tested: said, until they are tested too.
+    await prompt(page).fill('Ten paper boats.');
+    await expect(page.locator('[data-tests-stale]')).toBeVisible();
+    await expect(saveBar(page)).toContainText(
+      'This draft has not been tested.',
+    );
+
+    // Saved with the words that were tested, the version keeps the results.
+    await prompt(page).fill('Nine paper boats.');
+    await saveBar(page).getByRole('button', { name: /^Save/ }).click();
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(results(page)).toContainText('Test of version 3');
+  });
+
+  test('the final check gives counts alone, and a reload finds a test still running (REQ-AIC-008, REQ-AIC-047, REQ-AIC-049)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await page.getByRole('button', { name: 'Final check on 30' }).click();
+    await expect(
+      page.locator('[data-tests-progress="heldBack"]'),
+    ).toBeVisible();
+    await expect(page.locator('[data-tests-progress]')).toContainText(
+      '15 of 30 stories rated',
+    );
+    const card = page.locator('[data-final-check]');
+    await expect(card).toContainText('Final check of version 2');
+    await expect(card.getByRole('listitem').first()).toHaveText(
+      '25 of 30as expected',
+    );
+    await expect(card).toContainText('Only the counts are shown.');
+    await expect(card.getByRole('listitem')).toHaveCount(4);
+
+    const looked = page.waitForResponse((r) =>
+      r.url().endsWith('/rating-test-stories?config=config_2'),
+    );
+    await page
+      .getByRole('button', { name: 'Test version 2 on 4 test stories' })
+      .click();
+    await looked;
+    await page.reload();
+    await expect(page.locator('[data-tests-progress]')).toContainText(
+      'The test is running: 2 of 4',
+    );
+    await expect(results(page)).toBeVisible();
+    await expect(page.locator('[data-tests-progress]')).toHaveCount(0);
+  });
+
+  test('a test another Admin has started is waited for, not started twice (REQ-AIC-047)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-clash-ai-untested', LIVE);
+    await expect(page.locator('[data-tests-none]')).toHaveText(
+      'Version 2 has not been tested yet.',
+    );
+    await page.getByRole('button', { name: /^Test version 2/ }).click();
+    await expect(page.locator('[data-tests-problem]')).toContainText(
+      'This test is already running.',
+    );
+    await expect(
+      page.getByRole('button', { name: /^Test version 2/ }),
+    ).toBeDisabled();
+    await expect(results(page)).toContainText('Test of version 2');
+    await expect(page.locator('[data-tests-problem]')).toHaveCount(0);
+  });
+
+  test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-050)', async ({
+    page,
+  }) => {
+    await open(page, 'moderator-ai', LIVE);
+    await expect(results(page)).toContainText('Test of version 2');
+    await expect(
+      page.getByRole('button', { name: /^(Test|Final check)/ }),
+    ).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/draft/i);
+  });
+
+  test('with the check off, or no test stories, a test can’t start and the page says why (REQ-AIC-011)', async ({
+    page,
+    browser,
+  }) => {
+    await open(page, 'admin-ai-off', LIVE);
+    await page.getByRole('button', { name: /^Test version 2/ }).click();
+    await expect(page.locator('[data-tests-problem]')).toHaveText(
+      'The AI check is off.',
+    );
+    await expect(results(page)).toBeVisible();
+
+    const other = await browser.newPage();
+    await open(other, 'admin-ai-empty', LIVE);
+    await expect(
+      other.getByText('There are no test stories here yet.'),
+    ).toBeVisible();
+    await expect(
+      other.getByRole('button', { name: /^(Test|Final check)/ }),
+    ).toHaveCount(0);
+    await other.close();
+  });
+
+  test('results that can’t be loaded are said, and asked for again', async ({
+    page,
+  }) => {
+    const all = '**/v1/admin/rating-test-stories*';
+    await page.route(all, (r) => r.abort());
+    await open(page, 'admin-ai', LIVE);
+    const problem = page.locator('[data-tests-problem]');
+    await expect(problem).toContainText('We couldn’t reach He Is Real');
+    await page.unroute(all);
+    await problem.getByRole('button', { name: 'Try again' }).click();
+    await expect(results(page)).toBeVisible();
   });
 });

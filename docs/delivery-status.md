@@ -130,8 +130,8 @@ On a phone, scroll the table sideways to see it all.
 <tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>30%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
-<tr><td colspan="4"><details><summary>18 to do and 8 done</summary><table>
+<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>29%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
+<tr><td colspan="4"><details><summary>19 to do and 8 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
@@ -143,7 +143,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
 <tr><td>AI check: load the test stories and configuration on the live site</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>8 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>9 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>A banner when the privacy notice changes in a way that matters</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>7 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>

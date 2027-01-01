@@ -48,12 +48,12 @@ interface Story {
  */
 export function useMapStory(
   client: ApiUser,
-  /** The version in use: the test stories' ratings were made with it. */
   saved: CurrentConfig | null,
   tests: TestStory[],
+  /** The configuration that rated the test stories; null: a draft. */
+  version: number | null,
 ) {
   const first = saved?.lastCheckedStoryId;
-  const version = saved?.version ?? 0;
   const [story, setStory] = useState<MapStory | null>(null);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { staffProblem } from '@/components/admin/staff-problem';
 import { VersionText } from '@/components/legal/version-text';
 import type { ApiUser } from '@/lib/api-user';
@@ -23,6 +23,7 @@ import {
   type ConfigVersions,
   type CurrentConfig,
   paths,
+  isVersions,
   read,
   savedAt,
 } from './admin-api';
@@ -133,9 +134,6 @@ export function VersionSection({
     </Section>
   );
 }
-
-export const isVersions = (v: unknown): v is ConfigVersions =>
-  typeof v === 'object' && v !== null && 'nextCursor' in v;
 
 const VersionName = ({
   version,
@@ -287,3 +285,22 @@ const ReadOnly = ({ children }: { children: string }) => (
     {children}
   </Text>
 );
+
+/** Every saved version, newest first. */
+export function useVersions(client: ApiUser, savedId: string | undefined) {
+  const [versions, setVersions] = useState<ConfigVersions | ReactNode>(null);
+  useEffect(() => {
+    if (!savedId) return;
+    let gone = false;
+    read<ConfigVersions>(client, paths.versions(null)).then(
+      (v) => !gone && setVersions(v),
+      (err: unknown) =>
+        !gone &&
+        setVersions(staffProblem(err, 'The versions couldn’t be loaded.')),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [client, savedId]);
+  return { versions, setVersions };
+}
