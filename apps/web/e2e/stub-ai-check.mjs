@@ -73,10 +73,13 @@ const key = (token, id) => `${token} ${id}`;
 const on = (token) => token.includes('ai-check');
 const sends = (token) => on(token) && !token.includes('ai-check-off');
 
-/** `GET /v1/admin/ai-check`. A session whose name has `ai-check-off` has ratings from before. */
+/**
+ * `GET /v1/admin/ai-check`. A session whose name has `ai-check-off` has ratings from before, and only
+ * test stories are sent: a page that reads the wrong one of the two shows it.
+ */
 export const aiSwitchOf = (token) => ({
   ratesSubmittedStories: sends(token),
-  ratesTestStories: sends(token),
+  ratesTestStories: on(token),
 });
 
 /** A story's `StoryAiCheck`. `read`: the story is being opened, which brings a rating closer. */
