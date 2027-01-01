@@ -127,6 +127,14 @@
           "cwd": "{workspaceRoot}"
         }
       },
+      "upload-private": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "command": "SWC_NODE_PROJECT=apps/dev-seed/tsconfig.app.json node -r @swc-node/register apps/dev-seed/src/media/upload-private.ts",
+          "cwd": "{workspaceRoot}"
+        }
+      },
       "behavioural": {
         "executor": "nx:run-commands",
         "cache": false,
@@ -151,6 +159,7 @@
   },
   "dependencies": {
     "@google-cloud/secret-manager": "^8.1.1",
+    "@google-cloud/storage": "^9.1.0",
     "@heisreal/logging": "workspace:*",
     "@heisreal/secrets": "workspace:*",
     "@heisreal/story-cards": "workspace:*",

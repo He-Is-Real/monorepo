@@ -1,6 +1,6 @@
 # dev-seed
 
-Resets the **dev** database to the dummy dataset. A Cloud Run Job, dev only, defined in
+Resets the **dev** database to the dummy dataset, or to a private one ("The private dataset" below). A Cloud Run Job, dev only, defined in
 `infra/terraform/modules/gcp/dev_seed.tf`. Started by the "Reset dev data" Action or by a
 developer. It never runs anywhere else: OpenTofu refuses it outside `heisreal-dev`, the program
 refuses unless its settings say dev, and the reset itself refuses unless the database says dev.
@@ -15,7 +15,7 @@ pictures in place, and checks them again at the end ("The stories' pictures" bel
    consent exist, which the migration seeds everywhere).
 2. Wipes the content: `story` (and with it its `storyStatusLog` and `storyFile` rows), `idempotencyKey`,
    every theme and category but Other, and fixture people (`user:seed_*`) no longer in the dataset.
-3. Loads the dataset (`src/app/dataset`): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
+3. Loads the dataset (`src/app/dataset`; the numbers here are the dummy one's): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
    categories (Topics, Journeys, Feelings) and their themes, and 29 stories. Each story is created as a draft and walked to its final state the way
    the services will (send, decide), one status log entry per step, so versions, dates, feedback and
    decisions look real.
@@ -48,6 +48,50 @@ waiting story that can't be approved says so in its title, as does one whose vid
 because the player shows the video host's 404. `dataset.spec.ts` keeps the dataset covering every
 story type and moderation state as it grows. Every published video and audio story has a transcript and captions, which say what its clip
 says ("Speech and transcripts" below). The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
+
+## The private dataset
+
+Realistic made-up stories that dev can show in place of the dummy ones (REQ-DEVS-007).
+
+**Nothing from it may be copied into this repository**: not into tests, fixtures, docs, logs, commits,
+issues or pull-request text. This repository and its CI logs are public. Tests of this code use the
+nonsense set in `testing/nonsense.ts`.
+
+**Where it is.** The files live in the private `project` repository at
+`context/research/ai-moderation/private-seed/`. The folder holds:
+
+- `dataset.json`: a `Dataset` (`src/app/dataset/types.ts`) as JSON, with clip and image ids of its own
+  (lowercase letters, digits and hyphens). Copy `testAccounts` and `newcomerAccounts` from
+  `src/app/dataset/index.ts`, so dev's test accounts keep working.
+- `<clip>.mp4` (video) or `<clip>.m4a` (audio) for each clip a story uses. The ending says which it is.
+  A clip may be minutes long.
+- `<image>.webp` for each image.
+- `bunny-media.json`: what Bunny holds, written by the upload. Commit it there, beside the rest.
+
+**Upload it** after any change, signed in with your gcloud ADC (needs ffprobe). Use an absolute path, since
+a relative one starts at this repository's root:
+
+```bash
+pnpm nx run dev-seed:upload-private --dir /path/to/private-seed --dry-run
+pnpm nx run dev-seed:upload-private --dir /path/to/private-seed
+```
+
+It checks the whole folder first, then puts what is missing at Bunny as `dev-seed-private/<id>` and both
+JSON files in the bucket `heisreal-dev-seed-private`. Running it again uploads no media. To change a clip
+or picture, give it a new id, because a file already at Bunny is never replaced; then delete the old one
+at Bunny. `--library-id <id>` is needed only for a library other than the one in `bunny-media.json` here.
+
+**Apply it:** Actions → "Reset dev data" → Run workflow (main) with `dataset: private`, or:
+
+```bash
+gcloud run jobs execute dev-seed --project heisreal-dev --region europe-west2 --wait --update-env-vars DEV_SEED_DATASET=private
+```
+
+**Go back:** the same with `repo`, which is also what a run without a choice loads. Every deploy to dev ends with
+a reset to `repo`, so apply `private` again after one. The behavioural tests need `repo`.
+
+The Job checks the files as it does the dummy dataset and refuses a set with a problem (exit 2) before it
+changes anything. Its log names story ids, fields and rules, never a story's words: keep new errors that way.
 
 ## Media (uploaded once)
 
@@ -156,6 +200,7 @@ for Bunny's encode and refuses a size or length that doesn't match the spec. Unt
 | ------------------------ | -------------------------------------------------------------------------------------- |
 | Reset dev                | Actions → "Reset dev data" → Run workflow (main)                                       |
 | Reset and test dev       | Actions → "Dev behavioural tests" → Run workflow (main)                                |
+| Reset to private stories | "The private dataset" above                                                            |
 | Reset dev by hand        | `gcloud run jobs execute dev-seed --region europe-west2 --project heisreal-dev --wait` |
 | Behavioural tests only   | `pnpm nx run dev-seed:behavioural` (after a reset; your gcloud ADC)                    |
 | Developer tests (dev)    | `pnpm nx run dev-seed:upload-spike` (your gcloud ADC and ffmpeg; `*.developer.ts`)     |

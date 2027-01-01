@@ -1,14 +1,17 @@
 /**
- * dev-seed: resets the dev database to the dummy dataset. A Cloud Run Job, dev only
+ * dev-seed: resets the dev database to one of two sets of stories: the dummy one compiled in from
+ * this repository, or the private one in a bucket (DEV_SEED_DATASET). A Cloud Run Job, dev only
  * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder or by
  * a developer with `gcloud run jobs execute dev-seed --region europe-west2 --wait`.
  *
  * Exit status: 0 reset done; 1 failed (the log says which part: the database reset is one
  * transaction, but Clerk's test accounts and some pictures may already be done);
- * 2 refused (not dev, or the dataset has a problem).
- * Prints counts and reasons, never a password or a staff test account's address, in the shared JSON log format (libs/logging).
+ * 2 refused, with nothing touched (not dev, or the dataset has a problem or couldn't be read).
+ * Prints counts, ids and reasons in the shared JSON log format (libs/logging): never a password, a
+ * staff test account's address or a story's words, since the private set must not reach a log.
  */
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
+import { Storage } from '@google-cloud/storage';
 import { writeLog } from '@heisreal/logging';
 import { JsonLogger } from '@heisreal/logging/nest';
 import { Logger } from '@nestjs/common';
@@ -16,12 +19,10 @@ import { SecretsService, withTimeout } from '@heisreal/secrets';
 import { loadImagesZone } from '@heisreal/story-cards/images-zone';
 import { Surreal } from 'surrealdb';
 import { seedConfig } from './app/config';
-import { DATASET } from './app/dataset';
-import type { BunnyMedia } from './app/media';
+import { loadSet } from './app/dataset/source';
 import { buildVars } from './app/plan';
 import { resetWithPictures } from './app/reset-dev';
 import { ensureStaffAccounts, STAFF_EMAIL_SECRETS } from './app/staff';
-import bunnyMedia from './app/bunny-media.json';
 
 const CONNECT_TIMEOUT_MS = 15_000;
 
@@ -29,11 +30,11 @@ const CONNECT_TIMEOUT_MS = 15_000;
 Logger.overrideLogger(new JsonLogger());
 
 async function main(): Promise<number> {
-  let config;
-  const media = bunnyMedia as BunnyMedia;
+  let config, dataset, media;
   try {
     config = seedConfig();
-    buildVars(DATASET, media); // the dataset's problems, before anything is touched
+    // Checked here, before anything is touched.
+    ({ dataset, media } = await loadSet(config.source, new Storage()));
   } catch (err) {
     writeLog('ERROR', `dev-seed refused: ${(err as Error).message}`);
     return 2;
@@ -58,7 +59,7 @@ async function main(): Promise<number> {
       Moderator: moderator,
       Admin: admin,
     });
-    const vars = buildVars(DATASET, media, { staff });
+    const vars = buildVars(dataset, media, { staff });
     const zone = await loadImagesZone(secrets);
     if (!zone) throw new Error('BUNNY_STORAGE_PASSWORD_SECRET is not set');
     await withTimeout(
@@ -78,13 +79,13 @@ async function main(): Promise<number> {
     );
     writeLog(
       'INFO',
-      `dev-seed: resetting ${config.namespace}/${config.database} as ${config.username} ` +
+      `dev-seed: resetting ${config.namespace}/${config.database} as ${config.username} to the ${config.source.set} dataset ` +
         `(${vars.stories.length} stories, ${vars.people.length + 1} people, ${vars.themes.length} themes)`,
     );
     const summary = await resetWithPictures(
       db,
       zone,
-      DATASET.stories,
+      dataset.stories,
       media,
       vars,
     );
