@@ -5,9 +5,10 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| AITD-1 | 2027-01-01 | The AI Test Dataset page is built as drawn, without a way to list the stories staff changed | REQ-AIC-098, REQ-AIC-099, REQ-AIC-100, REQ-AIC-101, REQ-AIC-102, REQ-AIC-103, REQ-MOD-018 | in force | ai-test-dataset.html |
 | AITD-6 | 2027-01-01 | AI check test results are judged by today's ranges, and say how many changed since the test ran | REQ-AIC-074 | in force | ai-test-dataset.html |
 | AITD-5 | 2027-01-01 | The AI Test Dataset lists all 100 test stories, the 30 kept back marked and changed like the rest | REQ-AIC-008, REQ-AIC-075 | in force | ai-test-dataset.html |
-| AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-073, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
+| AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-073, REQ-AIC-104, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
 | AITD-3 | 2027-01-01 | A test story keeps a version, who last changed it and when; staff change only its range and note | REQ-AIC-072, libs/database/schema/schema-07-ai-check.surql | in force | ai-test-dataset.html |
 | AITD-2 | 2027-01-01 | A reset of dev keeps no change made to a test story on the site | REQ-DEVS-007 | in force | ai-test-dataset.html |
 | AICB-20 | 2027-01-01 | The AI check page stores an Admin's changes as a draft by itself; their own newest comes back unless cleared | REQ-AIC-004, REQ-AIC-077, REQ-AIC-091, libs/contracts/openapi/components.yaml | in force | ai-check-build-questions.html |

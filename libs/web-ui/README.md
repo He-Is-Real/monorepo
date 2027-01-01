@@ -213,6 +213,9 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   alone; the figure is the main rating, large ("35%"). All three take their colour from `ratingTone`:
   `success` from 75, `warning` from 50, `danger` below. Use it for a rating's `StatusBadge` too. The
   review page's AI check.
+- `RatingRangeBar`: a range of ratings, its `min` to its `max`, on a line from 0 to 100, beside its
+  numbers. Thin in a list; with `groups` (the names of the ratings up to 30, 31 to 74 and from 75) it is
+  taller, marks where the groups meet and says the range to screen readers. The AI Test Dataset page.
 - `Confirm`: the one "Are you sure?" step, shown in place of the buttons that
   opened it: a bold `question`, the detail (children: a line, a list), the action
   (`confirmLabel`, `onConfirm`) and the way out (`onCancel`; "Keep it" for `danger`, "Cancel"

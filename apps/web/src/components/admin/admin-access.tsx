@@ -27,11 +27,17 @@ const atLeast = (role: Role | undefined, min: StaffRole) =>
 
 /**
  * The staff pages, each linking the others, each shown to its role and up: Moderation, the AI check
- * and Staff (both read only for a Moderator) to Moderators and Admins, the rest to Admins only.
+ * and Staff (both read only for a Moderator) and the AI Test Dataset to Moderators and Admins, the
+ * rest to Admins only.
  */
 const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
   { href: '/moderation', label: 'Moderation', min: 'Moderator' },
   { href: '/admin/ai-check', label: 'AI check', min: 'Moderator' },
+  {
+    href: '/admin/ai-test-dataset',
+    label: 'AI Test Dataset',
+    min: 'Moderator',
+  },
   { href: '/admin/consent', label: 'Consent & legal', min: 'Admin' },
   { href: '/admin/get-ready', label: 'Get ready texts', min: 'Admin' },
   { href: '/admin/limits', label: 'Submission limits', min: 'Admin' },

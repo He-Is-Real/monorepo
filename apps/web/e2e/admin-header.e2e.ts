@@ -20,6 +20,7 @@ const PAGES = [
   ['/admin/staff', 'Staff'],
   ['/admin/block-list', 'Block list'],
   ['/admin/ai-check', 'AI check'],
+  ['/admin/ai-test-dataset', 'AI Test Dataset'],
   ['/moderation', 'Moderation'],
 ] as const;
 
