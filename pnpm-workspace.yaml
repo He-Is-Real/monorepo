@@ -91,7 +91,7 @@ minimumReleaseAgeExclude:
 overrides:
   tslib: 2.9.1 # one copy only: surrealdb installs once per tslib version, and two copies' types don't match. Not a floor: keep it
   semver@>=7.0.0 <7.8.6: ^7.8.6 # pinned by nx
-  glob@>=13.0.5 <14.0.6: ^14.0.6 # GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g, via jest
+  glob@>=13.0.5 <14.0.6: ^15.0.0 # GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g, via jest
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0 # same code on glob 13 not 10 (GHSA-c6wh-w8c3-cv3g), via jest's babel-plugin-istanbul
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.10 # GHSA ReDoS in minimatch 10; ts-eslint >= 8.73 asks for 11 itself
   minimatch@>=11.0.6 <11.0.10: ^11.0.10 # GHSA-3924-r96c-gp9w, via nx
