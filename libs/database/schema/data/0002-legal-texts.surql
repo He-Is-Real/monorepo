@@ -28,9 +28,9 @@ you let us store it, show it to our moderators and, once approved, publish it on
 
 ## 4. Moderation
 
-Our moderators read, watch or listen to every story before it’s published. They may approve it,
-ask you for changes or decline it, and they tell you why. We don’t rewrite your story: if
-something needs changing, we ask you.
+Every story is reviewed before it’s published. It may be approved, sent back to you for changes
+or declined, and we tell you why. We don’t rewrite your story: if something needs changing, we
+ask you.
 
 ## 5. Our right to remove content
 
@@ -44,8 +44,7 @@ deleted.
 ## 6. Your right to withdraw or delete
 
 Your story stays yours. You can take a story off the site to edit it, or delete it, at any time.
-An edited story is checked by our moderators again before it’s back. You can delete your whole
-account.
+An edited story is reviewed again before it’s back. You can delete your whole account.
 
 ## 7. No warranties
 
@@ -75,8 +74,14 @@ and the name you choose to show. A story about your faith reveals your religious
 UK data protection law treats as special category data (UK GDPR Article 9), so we only keep it
 with your explicit consent. This one consent covers every story you share with us.
 
-We keep your story in our database, our moderators review it, and once they approve it we
-publish it on heisreal.today. We may also use automated tools, including AI, to work with your
+We keep your story in our database for review, and once it’s approved we publish it on
+heisreal.today.
+
+We may use automated tools, including AI, to check a story against our sharing principles and
+submission criteria before it’s reviewed. The check gives each story numbers that are used in
+its review.
+
+We may also use automated tools, including AI, to work with your
 story: for example to make a transcript and captions of a recording, or a short summary to help
 our moderators and readers. The tools and the companies that run them are listed in our privacy
 notice.
@@ -147,9 +152,12 @@ use it for advertising.
 - **Your stories.** What you write, record or upload (text, video, audio and pictures), the
   themes you choose, the name you choose to show, and where each story is in review, with our
   moderators’ notes to you. While a story is a draft, you and a small number of our admins (for
-  support and safety) can see it; once you submit it, our moderators review it. If you record in
-  the browser, the recording stays on your device until you choose to use it, then it is uploaded
-  like a file.
+  support and safety) can see it; once you submit it, our moderators can see it too. If you
+  record in the browser, the recording stays on your device until you choose to use it, then it
+  is uploaded like a file.
+- **Checks on your stories.** We may use automated tools, including AI, to check a story against
+  our sharing principles and submission criteria before it’s reviewed. The check gives each
+  story numbers that are used in its review.
 - **Your agreements.** Which version of the terms of use and the testimony consent you agreed
   to, and when; and, for each story, whether you agreed to social media sharing.
 - **Favourites.** The stories you heart while signed in.
@@ -178,16 +186,27 @@ use it for advertising.
 - **Stripe:** payments on our donate page, on Stripe’s own pages.
 - **A computer we look after in the UK:** background checks on uploaded videos and audio, and
   turning their speech into transcripts and captions with an AI tool that runs on that computer.
+- **OpenRouter and TypeSafe AI, both United States companies:** the AI check of stories.
+  OpenRouter is our processor. It passes each request to TypeSafe AI, which runs the check. We
+  send the story’s title, the names of its themes, and its written text or transcript. We don’t
+  send your name or email address, though the story’s own words may include names. We only use a
+  route on which neither company keeps the words after the check has answered or trains its AI
+  models on them. OpenRouter handles the words in the United States. TypeSafe AI is based there
+  too, but doesn’t say in which countries its computers run. OpenRouter gives a small sample of
+  requests a topic label for its statistics, and keeps the label without anything that links it
+  to us or to you.
 - **AI tools:** summaries of stories (listed here, with where they run, before we start using
   them).
 
-Where information leaves the UK (to Clerk in the United States, Bunny in Germany), the transfer
-is protected as UK law requires.
+Where information leaves the UK (to Clerk in the United States, Bunny in Germany, and OpenRouter
+and TypeSafe AI for the AI check), the transfer is protected as UK law requires. For the AI
+check, that protection is standard contractual clauses and the UK Addendum to them, in our
+agreement with OpenRouter.
 
 ## Why we use it
 
-- **Your stories:** your explicit consent (UK GDPR Articles 9(2)(a) and 6(1)(a)), given with the
-  testimony consent.
+- **Your stories, including the AI check:** your explicit consent (UK GDPR Articles 9(2)(a) and
+  6(1)(a)), given with the testimony consent.
 - **Sharing a story beyond this site:** your consent for that story.
 - **Your account and favourites:** to provide the service you signed up for (a contract,
   Article 6(1)(b)).
@@ -200,6 +219,12 @@ is protected as UK law requires.
 - **Drafts:** deleted automatically after 186 days without an edit or a renewed upload link.
 - **Submitted and published stories:** until you delete them or your account. Editing a
   published story takes it off the site until it’s approved again.
+- **The AI check’s numbers:** as long as the story.
+- **What we send for the AI check:** OpenRouter and TypeSafe AI don’t keep the words after the
+  check has answered. Two exceptions: either company may keep a request that its automatic tools
+  flag as abuse, and anything the law makes it keep. OpenRouter’s tools check everything sent
+  through it for child sexual abuse material, and its staff may read and report what they flag.
+  Both keep records that don’t hold the words, such as the time and the size of the request.
 - **Your account:** until you delete it. Then we delete your stories, media, favourites and
   agreements, and Clerk deletes your sign-in details.
 - **What stays after that:** a record that an account existed and was deleted, under an
@@ -216,8 +241,8 @@ is protected as UK law requires.
 
 ## Your rights
 
-- **See your data:** Download my data, on your account page, gives you a file of everything we
-  hold about you.
+- **See your data:** Download my data, on your account page, gives you a file of your stories,
+  your agreements, your favourites and the records we keep about your account.
 - **Correct it:** edit your stories, or your name and email in your account settings; ask us for
   anything else.
 - **Delete it:** delete a story, or your whole account, from your account page. That’s also how

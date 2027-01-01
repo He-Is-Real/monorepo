@@ -2956,7 +2956,7 @@ components:
     AccountExport:
       type: object
       description: |
-        "Download my data" (Art 15, Art 20; M2 plan PR 12): everything we hold about the person, read in
+        "Download my data" (Art 15, Art 20; M2 plan PR 12): the person's data, read in
         their own session, with their sign-in details from Clerk. Nothing about anyone else. Times are
         ISO 8601 in UTC. `about.sections` explains each part in plain words, keyed like the parts.
       additionalProperties: false

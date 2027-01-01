@@ -186,9 +186,13 @@ test.describe('moderation', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Moderation' }),
     ).toBeVisible();
-    // A moderator's menu has Moderation and AI check only: the other staff pages are for admins.
+    // A moderator's menu has Moderation, AI check and Staff: the other staff pages are for admins.
     const menu = page.getByRole('navigation', { name: 'Admin pages' });
-    await expect(menu.getByRole('link')).toHaveText(['Moderation', 'AI check']);
+    await expect(menu.getByRole('link')).toHaveText([
+      'Moderation',
+      'AI check',
+      'Staff',
+    ]);
 
     await expect(tab(page, 'Waiting for review')).toHaveAttribute(
       'aria-current',

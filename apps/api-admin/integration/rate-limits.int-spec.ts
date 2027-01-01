@@ -95,11 +95,13 @@ describe('api-admin rate limits', () => {
   const send = (
     ip: string,
     {
+      method = 'GET',
       path = '/v1/admin/block-list',
       auth,
-    }: { path?: string; auth?: string } = {},
+    }: { method?: string; path?: string; auth?: string } = {},
   ) =>
     fetch(`${url}${path}`, {
+      method,
       headers: {
         'x-forwarded-for': ip,
         ...(auth ? { authorization: auth } : {}),
@@ -128,6 +130,15 @@ describe('api-admin rate limits', () => {
 
     clock += 2 * MINUTE;
     expect((await send(ip)).status).toBe(401);
+  });
+
+  it('counts a refused read of the AI check’s switch like any other refusal (REQ-LIM-006)', async () => {
+    const ip = '203.0.113.47';
+    const path = '/v1/admin/ai-check';
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await send(ip, { path })).status).toBe(401);
+    }
+    await expectGeneric(await send(ip, { path }));
   });
 
   it('cuts off a burst sent all at once at the limit', async () => {
@@ -164,6 +175,14 @@ describe('api-admin rate limits', () => {
     // A moderator's 403 on an Admin-only page is a normal answer, not a refusal: never counted.
     for (let i = 0; i < 3 * LIMIT; i++) {
       expect((await send(ip, { auth: moderator })).status).toBe(403);
+    }
+    // Nor is a refused change to the staff list, which they may read.
+    const member = '/v1/admin/staff/someone%40heisreal.today';
+    for (const method of ['PUT', 'DELETE']) {
+      for (let i = 0; i < 2 * LIMIT; i++) {
+        const res = await send(ip, { method, path: member, auth: moderator });
+        expect(res.status).toBe(403);
+      }
     }
     // Many at once: nothing counts while it runs.
     const parallel = await Promise.all(

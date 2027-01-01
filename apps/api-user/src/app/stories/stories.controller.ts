@@ -1,7 +1,6 @@
 import {
   BUNNY_CAPTIONS,
   type BunnyCaptions,
-  createBunnyCaptions,
 } from '@heisreal/story-cards/captions';
 import { syncStoryCaptions } from '@heisreal/story-cards/captions-store';
 import {
@@ -11,7 +10,6 @@ import {
   Delete,
   ForbiddenException,
   Get,
-  Global,
   Headers,
   HttpStatus,
   Inject,
@@ -41,23 +39,23 @@ import {
   weakETag,
 } from '@heisreal/http';
 import { currentEvent } from '@heisreal/logging/event';
+import {
+  newRatingId,
+  publishRatingJobs,
+  RATING_QUEUE,
+  type RatingQueue,
+  ratingQueueFromEnv,
+} from '@heisreal/rating-queue';
 import { RequiresRole } from '@heisreal/roles';
-import { SecretsService } from '@heisreal/secrets';
 import { MediaUrls, type ThemeCategory } from '@heisreal/story-cards';
 import type { Request, Response } from 'express';
 import type { Surreal } from 'surrealdb';
-import {
-  BUNNY_STORAGE,
-  createImageStore,
-  type ImageStore,
-} from './bunny-storage';
+import { BUNNY_STORAGE, type ImageStore } from './bunny-storage';
 import {
   BUNNY_STREAM,
   type BunnyStream,
-  createBunnyStream,
 } from '@heisreal/story-cards/bunny-stream';
 import {
-  DEFAULT_STORY_MEDIA_BUDGET_MS,
   type DeletedStoryMedia,
   discardDeletedStoryMedia,
   STORY_MEDIA_BUDGET_MS,
@@ -190,6 +188,8 @@ export class StoriesController {
     @Inject(STORY_MEDIA_BUDGET_MS) budgetMs: number,
     /** Bunny's captions on a published story's video (TC13): taken away by Edit. */
     @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
+    /** The AI check, asked to rate each story that is sent. */
+    @Inject(RATING_QUEUE) private readonly ratings: RatingQueue,
   ) {
     this.service = service;
     this.uploads = new Uploads(service, bunny, images);
@@ -388,7 +388,7 @@ export class StoriesController {
     };
     // One time budget for the whole request, retries too: the page gives up after 30 s.
     const askSizeUntil = Date.now() + 15_000;
-    const result = await this.people
+    const { replayed, ...result } = await this.people
       .run(
         req,
         ({ session, user, deadline }) =>
@@ -423,6 +423,13 @@ export class StoriesController {
       });
     // A video or audio story's check before it can be approved.
     await sendStoryJobs(this.service, this.jobs, sid);
+    // Every kind of story: a recording still waiting for its transcript is asked for again then. One
+    // rating for each time it is sent, so none when this request was answered before.
+    if (!replayed) {
+      await publishRatingJobs(this.ratings, [
+        { ratingId: newRatingId(), subject: { kind: 'story', id: sid } },
+      ]);
+    }
     res.status(HttpStatus.OK);
     res.setHeader('ETag', `"${result.version}"`);
     return result;
@@ -533,36 +540,13 @@ export class StoriesController {
   }
 }
 
-/**
- * Bunny Stream for uploads (M2 plan PR 7) and erasure's video deletions: null when off (no
- * BUNNY_STREAM_API_KEY_SECRET). The images storage zone (M2 plan PR 10) for picture uploads and
- * erasure's picture deletions: null when off (no BUNNY_STORAGE_PASSWORD_SECRET).
- */
-@Global()
 @Module({
+  imports: [BunnyWebhookModule],
+  controllers: [StoriesController],
   providers: [
-    {
-      provide: BUNNY_STREAM,
-      inject: [SecretsService],
-      useFactory: (secrets: SecretsService) => createBunnyStream(secrets),
-    },
-    {
-      provide: BUNNY_STORAGE,
-      inject: [SecretsService],
-      useFactory: (secrets: SecretsService) => createImageStore(secrets),
-    },
-    { provide: STORY_MEDIA_BUDGET_MS, useValue: DEFAULT_STORY_MEDIA_BUDGET_MS },
-    {
-      provide: BUNNY_CAPTIONS,
-      inject: [SecretsService],
-      useFactory: (secrets: SecretsService) => createBunnyCaptions(secrets),
-    },
+    { provide: RATING_QUEUE, useFactory: () => ratingQueueFromEnv() },
   ],
-  exports: [BUNNY_STREAM, BUNNY_STORAGE, STORY_MEDIA_BUDGET_MS, BUNNY_CAPTIONS],
 })
-export class BunnyStreamModule {}
-
-@Module({ imports: [BunnyWebhookModule], controllers: [StoriesController] })
 export class StoriesModule implements NestModule {
   // EditStory takes JSON Merge Patch, which Nest's JSON parser leaves alone.
   configure(consumer: MiddlewareConsumer) {

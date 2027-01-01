@@ -38,11 +38,8 @@ import {
   BunnyWebhookController,
   BunnyWebhookModule,
 } from './media/bunny-webhook';
-import {
-  BunnyStreamModule,
-  StoriesController,
-  StoriesModule,
-} from './stories/stories.controller';
+import { BunnyStreamModule } from './stories/bunny-stream.module';
+import { StoriesController, StoriesModule } from './stories/stories.controller';
 
 @Module({
   imports: [

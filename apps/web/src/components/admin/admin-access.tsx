@@ -26,8 +26,8 @@ const atLeast = (role: Role | undefined, min: StaffRole) =>
   role !== undefined && RANK[role] >= RANK[min];
 
 /**
- * The staff pages, each linking the others, each shown to its role and up: Moderation and
- * the AI check to Moderators and Admins, the rest to Admins only.
+ * The staff pages, each linking the others, each shown to its role and up: Moderation, the AI check
+ * and Staff (both read only for a Moderator) to Moderators and Admins, the rest to Admins only.
  */
 const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
   { href: '/moderation', label: 'Moderation', min: 'Moderator' },
@@ -36,7 +36,7 @@ const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
   { href: '/admin/get-ready', label: 'Get ready texts', min: 'Admin' },
   { href: '/admin/limits', label: 'Submission limits', min: 'Admin' },
   { href: '/admin/themes', label: 'Themes', min: 'Admin' },
-  { href: '/admin/staff', label: 'Staff', min: 'Admin' },
+  { href: '/admin/staff', label: 'Staff', min: 'Moderator' },
   { href: '/admin/block-list', label: 'Block list', min: 'Admin' },
 ];
 

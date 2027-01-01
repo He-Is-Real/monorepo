@@ -140,6 +140,14 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
           value = env.value
         }
       }
+      # The AI check (ai_check.tf): both ask for ratings on rating-jobs while its switch allows it.
+      dynamic "env" {
+        for_each = local.ai_check_env
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
       # Hearts (M2): api-user signs the media links on favourites' cards like api-public-read
       # (signed, expiring links). Uploads (M2 plan PR 7): it creates and signs Stream uploads with the library key;
       # images (PR 10): it signs S3 presigned PUTs with the images zone's password.

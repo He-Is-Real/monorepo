@@ -23,7 +23,7 @@ Next id: REQ-ADM-047
 ## Admin landing page
 
 - **REQ-ADM-013** The admin landing page (`/admin`, where the "Admin" link leads) shows the shared admin header with the staff menu for the person's role, no page in it chosen, the title "Admin", a one-line description, and nothing else. [J-2026-11-20-ADM]
-  Example: a Moderator's staff menu shows Moderation and AI check; an Admin's shows every staff page.
+  Example: a Moderator's staff menu shows Moderation, AI check and Staff; an Admin's shows every staff page.
 - **REQ-ADM-014** When anyone other than a Moderator or an Admin opens `/admin`, they get the same refusal as on the moderation pages. [J-2026-11-20-ADM]
 
 ## Limits

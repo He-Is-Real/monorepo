@@ -7,7 +7,9 @@ import type { RatingRow } from './ratings.store';
 /**
  * What the database knows about a story's rating (RatingFacts), for a query where `$story` is the
  * story and `$entry` its current status entry. Only ratings made with a saved version count, and only
- * since the story last entered "Waiting for review": an older one is of an earlier sending. With
+ * since the story last entered "Waiting for review": an older one is of an earlier sending. A rating is
+ * timed when it is stored, so one asked for just before the story was sent again and stored after
+ * counts until the new sending's own rating lands. With
  * `until`, a SurrealQL time, ratings made after it are left out.
  */
 export const ratingFacts = (until?: string) => `{

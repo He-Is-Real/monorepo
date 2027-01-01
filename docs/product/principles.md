@@ -68,7 +68,7 @@ Applies: the home page, every list, admin controls and mock-ups.
 Data is stored in the UK (Google Cloud London, Bunny's UK storage). Every location, region and replication setting is written out in OpenTofu, never left as a default.
 Why: stories are special-category personal data of people in the UK.
 Applies: every new cloud resource and every new vendor. In dev a location check warns; outside dev it blocks.
-Except: when a vendor offers no UK location, use the nearest EU one, record it as a decision, declare it in OpenTofu and list it in the privacy notice. The AI check is a recorded exception: it sends story words to TypeSafe AI in the United States, under standard contractual clauses and the UK Addendum.
+Except: when a vendor offers no UK location, use the nearest EU one, record it as a decision, declare it in OpenTofu and list it in the privacy notice. The AI check is a recorded exception: it sends story words through OpenRouter to TypeSafe AI, both United States companies, under standard contractual clauses and the UK Addendum.
 [PL-MARKS]
 
 ## PRIN-07 Stay on Google Cloud

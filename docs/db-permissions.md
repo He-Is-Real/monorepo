@@ -110,7 +110,8 @@ their fence (see "Transactions").
   email, lower-case (`staffMember:⟨ann@heisreal.today⟩`); `email` (the same, `@heisreal.today` only),
   `role` (`Moderator` or `Admin`), `addedBy` (the adding Admin's email from their token; NONE = the
   deploy's baseline step; set once), `addedAt`. Only api-admin's login reads, creates, updates and
-  deletes (it checks the caller is an Admin); no other service sees it. Roles live in Clerk: no
+  deletes (it checks the caller is a Moderator or an Admin to read, and an Admin to change); no other
+  service sees it. Roles live in Clerk: no
   authorization reads this table. Removing or demoting the last `Admin` row is refused
   (`staffMember_last_admin`, `staff:last_admin`), and each such change bumps `fence:staff-admins`,
   so of two overlapping removals of the last two Admins the second conflicts. System users are

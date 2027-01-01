@@ -122,8 +122,10 @@ brackets).
 **What a command returns:** `{ id, version }` and nothing else about the resource. Creates answer `201`
 with `Location` (when the resource can be read); work that continues asynchronously (erasure)
 answers `202`. `version` is `null` only where the target has none (what Clerk holds: roles and
-account settings). The one exception is `/upload-url`, which also returns
-short-lived upload credentials.
+account settings). There are two exceptions. `/upload-url` also returns short-lived upload
+credentials. The AI check's commands that ask for ratings answer what the page waits on instead
+(Joel 2027-01-01, AICB-1): the id of the rating to come, or a test's start time and how many stories
+it covers.
 
 **Naming rules:**
 
