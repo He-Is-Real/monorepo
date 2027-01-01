@@ -82,6 +82,21 @@ async function hold(page: Page, url: string): Promise<() => void> {
   });
   return release;
 }
+/** Keeps the next configuration the page sends from api-admin until the function it gives is called. */
+async function holdNextSave(page: Page): Promise<() => void> {
+  let release = () => undefined as void;
+  const released = new Promise<void>((done) => (release = done));
+  let isHeld = false;
+  await page.route(`**${CONFIGS}`, async (route) => {
+    if (route.request().method() === 'POST' && !isHeld) {
+      isHeld = true;
+      await released;
+    }
+    // The page may have called it back meanwhile.
+    await route.continue().catch(() => undefined);
+  });
+  return release;
+}
 /** The areas' titles in the page's order. */
 const areas = (page: Page) =>
   page
@@ -523,24 +538,20 @@ test.describe('/admin/ai-check', () => {
   test('the page stores a draft once typing stops, one save at a time, and a reload brings it back (REQ-AIC-077, REQ-AIC-004)', async ({
     page,
   }) => {
+    await page.clock.install();
     await open(page, 'admin-ai', LIVE);
     const sent = savesOf(page);
     const dialogs = dialogsOf(page);
-    const release = await hold(page, `**${CONFIGS}`);
+    const release = await holdNextSave(page);
     await prompt(page).fill('');
     await prompt(page).pressSequentially('Nine boats');
+    await page.clock.fastForward(10_000);
     await expect(draftState(page)).toHaveText('Saving…');
     await expect(draftState(page)).toHaveAttribute('role', 'status');
     expect(sent).toEqual(['draft: Nine boats']);
-    // Changed meanwhile, and the page hidden: sent once the first is answered, not beside it.
+    // Changed meanwhile: sent once the first is answered, not beside it.
     await prompt(page).fill('Ten boats');
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', {
-        configurable: true,
-        get: () => true,
-      });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    await page.clock.fastForward(10_000);
     expect(sent).toHaveLength(1);
     release();
     await expect
@@ -557,6 +568,53 @@ test.describe('/admin/ai-check', () => {
     await expect(prompt(page)).toHaveValue('Ten boats');
     // All of it was stored, so the browser had nothing to ask.
     expect(dialogs).toEqual([]);
+  });
+
+  test('a page hidden during a save sends the newest words at once, and the older ones arriving after them don’t come back (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    const release = await holdNextSave(page);
+    await prompt(page).fill('Nine boats');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten boats');
+    const answered = page.waitForResponse(`**${CONFIGS}`);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await answered;
+    expect(sent).toEqual(['draft: Nine boats', 'draft: Ten boats']);
+    await expect(draftState(page)).toHaveText('Saving…');
+    release();
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.reload();
+    await expect(prompt(page)).toHaveValue('Ten boats');
+  });
+
+  test('a page reloaded during a save stores the newest words, and the older ones don’t come back (REQ-AIC-077)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const dialogs = dialogsOf(page);
+    const release = await holdNextSave(page);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Saving…');
+    await prompt(page).fill('Ten paper boats.');
+    await page.reload();
+    expect(dialogs).toEqual(['beforeunload']);
+    release();
+    // The page may have been read again before the draft arrived.
+    await expect(async () => {
+      await page.reload();
+      await expect(prompt(page)).toHaveValue('Ten paper boats.', {
+        timeout: 3_000,
+      });
+    }).toPass();
   });
 
   test('a link of the Admin menu stores the draft at once and asks nothing, and the page shows it again (REQ-AIC-077)', async ({
@@ -663,7 +721,7 @@ test.describe('/admin/ai-check', () => {
     await expect(draftState(page)).toHaveText('Draft saved');
   });
 
-  test('a discarded draft doesn’t come back, and the next change starts from the version in use (REQ-AIC-004, REQ-AIC-077)', async ({
+  test('a discarded draft doesn’t come back, and the next change starts from the version in use (REQ-AIC-004, REQ-AIC-091)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -689,6 +747,91 @@ test.describe('/admin/ai-check', () => {
     await page.reload();
     await expect(prompt(page)).toHaveValue('Ten paper boats.');
     expect(await areas(page)).toEqual(['Area one', 'Area two', 'Area three']);
+  });
+
+  test('a discarded draft that couldn’t be cleared is said and the browser warns, until "Try again" clears it (REQ-AIC-091)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const live = await prompt(page).inputValue();
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await page.route(`**${CONFIGS}`, (r) =>
+      r.request().method() === 'POST' ? r.abort() : r.continue(),
+    );
+    await saveBar(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(saveBar(page)).toHaveCount(0);
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+    // Closing asks; the Admin stays.
+    const warned = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const warning = await warned;
+    expect(warning.type()).toBe('beforeunload');
+    await warning.dismiss();
+    await expect(draftState(page)).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+
+    await page.unroute(`**${CONFIGS}`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    await expect(draftState(page)).toHaveText('');
+    const dialogs = dialogsOf(page);
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 1, name: LIVE }),
+    ).toBeVisible();
+    await expect(prompt(page)).toHaveValue(live);
+    expect(dialogs).toEqual([]);
+  });
+
+  test('Undo on a page whose version is no longer in use shows the one that is, with no draft (REQ-AIC-091)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    const other = await page.context().newPage();
+    await other.goto(`${WEB_SIGNED_IN_URL}/admin/ai-check`);
+    await expect(prompt(other)).toHaveValue('Nine paper boats.');
+    await prompt(other).fill('Eleven paper boats.');
+    await saveBar(other).getByRole('button', { name: /^Save/ }).click();
+    await other.getByRole('button', { name: 'Yes, save' }).click();
+    const newer = { level: 1, name: 'AI check · v3 Live' } as const;
+    await expect(other.getByRole('heading', newer)).toBeVisible();
+    await other.close();
+
+    const sent = savesOf(page);
+    // A draft stored after that version would come back on top of it.
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    // Words typed while Undo finds out are kept: the page asks to reload.
+    const release = await hold(page, `**${CONFIGS}/current`);
+    const undo = saveBar(page).getByRole('button', { name: 'Undo' });
+    await undo.click();
+    await prompt(page).fill('Twelve paper boats.');
+    release();
+    await expect(page.locator('[data-save-status="stale"]')).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Twelve paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+
+    await undo.click();
+    await expect(page.getByRole('heading', newer)).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
+    await expect(saveBar(page)).toHaveCount(0);
+    expect(sent).toEqual([
+      'draft: Ten paper boats.',
+      'draft: Eleven paper boats.',
+      'draft: Twelve paper boats.',
+      'draft: Eleven paper boats.',
+    ]);
+    await page.reload();
+    await expect(page.getByRole('heading', newer)).toBeVisible();
+    await expect(prompt(page)).toHaveValue('Eleven paper boats.');
   });
 
   test('"Check with the draft" and the page’s own save store the same words once (REQ-AIC-077, REQ-AIC-080)', async ({

@@ -17,8 +17,9 @@ import {
   type TestRun,
   type TestStory,
 } from './admin-api';
+import type { StoredDraft } from './draft-keeper';
 import { runOf, type TestSet, underway } from './test-results';
-import type { StoredDraft } from './use-stored-draft';
+
 import { waitForAnswer } from './wait-for-answer';
 
 /** A test on its way: how many of its stories are done. `total` is null until api-admin has said it. */

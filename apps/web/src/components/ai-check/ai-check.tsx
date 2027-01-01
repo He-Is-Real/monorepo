@@ -53,7 +53,7 @@ import { LastTest, TestStories } from './test-stories';
 import { type AiSwitch, useAiSwitch } from './use-ai-switch';
 import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
-import { draftsSettled, type StoredDraft } from './use-stored-draft';
+import { draftOf, draftsSettled, type StoredDraft } from './draft-keeper';
 
 /** The title's version and whether it is a draft; null until it is known. */
 type Title = { version: number; draft: boolean } | null;
@@ -171,11 +171,19 @@ function Loader({
         form:
           typed ??
           (stored ? formOf(stored) : saved ? formOf(saved) : emptyForm(empty)),
-        draft: stored && { id: stored.id, words: wordsOf(formOf(stored)) },
+        draft: stored && draftOf(saved),
         notice,
       });
     },
     [client, empty],
+  );
+  /** Starts again from a version just read, with nothing of the page before it. */
+  const show = useCallback(
+    (saved: CurrentConfig, draft: StoredDraft | null) => {
+      const at = ++load.current;
+      setStart({ at, saved, form: formOf(saved), draft, notice: null });
+    },
+    [],
   );
   const first = useCallback(() => {
     setProblem(null);
@@ -204,6 +212,7 @@ function Loader({
       aiSwitch={aiSwitch}
       principles={principles}
       onTitle={onTitle}
+      onNewer={show}
       reload={(typed) => begin({ kind: 'reloaded' }, typed)}
       onSaved={(version) =>
         begin({ kind: 'saved', version }).catch((err: unknown) =>
@@ -247,6 +256,7 @@ function Page({
   aiSwitch,
   principles,
   onTitle,
+  onNewer,
   reload,
   onSaved,
 }: {
@@ -257,6 +267,8 @@ function Page({
   aiSwitch: AiSwitch | undefined;
   principles: LegalVersion[] | null;
   onTitle: (title: Title) => void;
+  /** Discarding found a newer version in use, and what is its draft now. */
+  onNewer: (saved: CurrentConfig, draft: StoredDraft | null) => void;
   reload: (typed: Form) => Promise<void>;
   /** `version`: the one the save made. */
   onSaved: (version: number) => Promise<void>;
@@ -292,9 +304,11 @@ function Page({
   const draft = usePageDraft(
     client,
     start.draft,
+    saved?.id,
     { form, words, live },
     unsaved,
     status,
+    { onNewer, onBehind: () => setStatus({ kind: 'stale' }) },
   );
 
   const change = (patch: Partial<Form>) => {
@@ -447,7 +461,8 @@ function Page({
               onUndo={() => {
                 setForm(before);
                 setErrors(null);
-                // A stale page still needs a reload first.
+                draft.discard();
+                // A stale page still needs the newer version first.
                 if (status.kind !== 'stale') setStatus({ kind: 'idle' });
               }}
               onReload={() => reload(form)}
