@@ -318,7 +318,7 @@ for (const [state, baseURL, resolved] of [
     { role: 'button', name: new RegExp(`ccount: ${SIGNED_IN_NAME}$`) },
   ],
 ] as const) {
-  test(`200% text, ${state}: every header control is on screen (REQ-LOOK-039)`, async ({
+  test(`200% text, ${state}: every header control is on screen (REQ-LOOK-036, REQ-LOOK-039)`, async ({
     page,
   }) => {
     await enlargeText(page);
@@ -330,12 +330,13 @@ for (const [state, baseURL, resolved] of [
     await fontsLoaded(page);
     const header = page.getByRole('banner');
     const width = page.viewportSize()?.width ?? 0;
-    // Share is in the header from 640 px; below that it's in the menu.
+    // At 200% the phone header stays until 1164 px; Share is in its menu, not in the header.
+    const phone = width < 1164;
     const controls = {
       home: header.getByRole('link', { name: 'He Is Real Today, home' }),
       theme: header.getByRole('button', { name: /theme/i }),
       account: header.getByRole(resolved.role, { name: resolved.name }),
-      ...(width < 640
+      ...(phone
         ? // Signed in, the menu button is the account's too.
           baseURL
           ? {}
@@ -359,9 +360,9 @@ for (const [state, baseURL, resolved] of [
       );
       boxes.push([name, box]);
     }
-    // From 640 px the main links are in the header too: none may run over the logo or the
+    // In the wide header the main links are there too: none may run over the logo or the
     // actions (at 1280 px the links once ran over the logo).
-    if (width >= 640)
+    if (!phone)
       for (const link of await header
         .getByRole('navigation', { name: 'Main navigation' })
         .getByRole('link')
