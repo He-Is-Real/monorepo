@@ -967,6 +967,8 @@ plan.
   `com.cloudflare.api.account.zone.create`, even with Zone: Edit), so Joel added it in the
   dashboard and `imports.tf` adopted it. Never remove `cloudflare_zone.domain` from the code: the
   next apply would delete the zone, and the website and email would stop.
+- **The second domain** `ishereal.today` (`redirect.tf`): its zone and a rule that sends every visit
+  to `heisreal.today`. Same rules as above: added by hand, adopted in `imports.tf`, never removed.
 
 **Joel's steps, once** (nothing here is paid):
 
@@ -981,7 +983,7 @@ plan.
    Access into Apps, Policies, Identity Providers, Organizations and Groups): Cloudflare Tunnel;
    Zero Trust; Access: Apps and Policies; Access: Organizations, Identity Providers, and Groups.
    A second policy for the domain, scope All Domains, all Edit: Zone; DNS; Zone Settings (Joel,
-   2026-12-30). No IP filter (tf-deployer runs from GitHub and developers' machines), no expiry.
+   2026-12-30); Single Redirect (for `ishereal.today`). No IP filter (tf-deployer runs from GitHub and developers' machines), no expiry.
    Done for dev on 2026-12-10 (Joel); bootstrap and the cloudflare root applied the same day.
 3. Apply bootstrap (`TF_SH_IDENTITY=self`, as always), then add the token as the secret's first
    version without it touching the shell history:
