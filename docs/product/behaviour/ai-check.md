@@ -54,3 +54,4 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-044** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
 - **REQ-AIC-045** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
 - **REQ-AIC-046** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
+- **REQ-AIC-038** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]

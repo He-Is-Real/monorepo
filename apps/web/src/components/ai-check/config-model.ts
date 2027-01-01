@@ -45,7 +45,10 @@ export const toSave = (form: Form) => ({
 /** The words the AI is given, to tell whether two configurations are the same. */
 export const wordsOf = (form: Form): string => JSON.stringify(toSave(form));
 
-/** Each difference from `saved` as the save bar lists it, in the page's order. */
+/**
+ * Each difference from `saved` as the save bar lists it, in the page's order. `field` is its own for
+ * each: an area's key comes from its title, so `area-` keeps one called "Prompt" apart from the prompt.
+ */
 export function changesBetween(
   saved: Form,
   form: Form,
@@ -65,14 +68,14 @@ export function changesBetween(
     const was = before.get(area.id);
     const name = `Area ${i + 1} “${area.title}”`;
     if (!was) {
-      add(area.id, `${name}: added`);
+      add(`area-${area.id}`, `${name}: added`);
       return;
     }
     const what = [
       was.title !== area.title && `renamed from “${was.title}”`,
       was.guidance !== area.guidance && 'guidance changed',
     ].filter(Boolean);
-    if (what.length) add(area.id, `${name}: ${what.join(', ')}`);
+    if (what.length) add(`area-${area.id}`, `${name}: ${what.join(', ')}`);
   });
   for (const area of saved.areas)
     if (!after.has(area.id))

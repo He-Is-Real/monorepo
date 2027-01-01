@@ -121,7 +121,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { LATEST, LEGAL_VERSIONS } from './legal-fixtures.mjs';
-import { adminAiCheckOf, aiAdmin, hasAiAdmin } from './stub-ai-admin.mjs';
+import {
+  adminAiCheckOf,
+  adminAiSwitchOf,
+  aiAdmin,
+  hasAiAdmin,
+} from './stub-ai-admin.mjs';
 import {
   aiCheckOf,
   aiCheckRow,
@@ -3156,7 +3161,7 @@ async function handle(req, res) {
     if (!signedIn()) return;
     if (roleOf(token) === 'User')
       return problem(res, 403, 'Forbidden', 'role_required');
-    return cached(req, res, aiSwitchOf(token));
+    return cached(req, res, adminAiSwitchOf(token) ?? aiSwitchOf(token));
   }
   const again = /^\/v1\/moderation\/stories\/([^/]+)\/ai-check$/.exec(path);
   if (again && req.method === 'POST') {

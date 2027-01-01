@@ -220,7 +220,7 @@ test.describe('/admin/ai-check', () => {
   test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-041)', async ({
     page,
   }) => {
-    const all = '**/v1/admin/rating-test-stories*';
+    const all = '**/v1/admin/rating-configs/*/test-results';
     await page.route(all, (r) => r.abort());
     await open(page, 'admin-ai', LIVE);
     const problem = page.locator('[data-finder-problem]');
@@ -546,28 +546,66 @@ test.describe('/admin/ai-check', () => {
     expect(asked.filter((a) => !a.startsWith('GET '))).toEqual([]);
     expect(new Set(asked.filter((a) => a.includes('/v1/admin/')))).toEqual(
       new Set([
+        'GET /v1/admin/ai-check',
         'GET /v1/admin/rating-configs/current',
         'GET /v1/admin/rating-configs',
-        'GET /v1/admin/rating-test-stories',
+        'GET /v1/admin/rating-configs/config_2/test-results',
       ]),
     );
   });
 
-  test('while the AI check is off, the page says so (REQ-AIC-023)', async ({
+  const check = (page: Page) =>
+    page.getByRole('button', { name: /^(Check again with AI|Check with)/ });
+  const why = (page: Page) => page.locator('[data-check-why]');
+
+  test('while the AI check is off, no story can be checked and the page says so (REQ-AIC-023, REQ-AIC-038)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-off', LIVE);
+    // A rated story keeps its scores.
     await expect(scores(page)).toContainText('These scores');
-    await page.getByRole('button', { name: 'Check again with AI' }).click();
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    // Nor with a draft.
+    await prompt(page).fill('Nine paper boats.');
+    await expect(check(page)).toHaveText('Check with the draft');
+    await expect(check(page)).toBeDisabled();
+    // A waiting story that was never rated says it where its scores would be.
+    await finder(page).fill('/moderation/mod_video');
+    await expect(scores(page)).toHaveText('AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(scores(page)).toHaveText('This story has no rating yet.');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+  });
+
+  test('while only test stories are sent to the AI, an Admin can check those and no submitted story (REQ-AIC-038)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-tests-only', LIVE);
+    await expect(scores(page)).toContainText('These scores');
+    await expect(why(page)).toHaveText('The AI check is off.');
+    await expect(check(page)).toBeDisabled();
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(why(page)).toHaveCount(0);
+    await check(page).click();
+    await expect(
+      map(page).getByRole('link', { name: 'Main rating: 41%, lowest stop' }),
+    ).toBeVisible();
+  });
+
+  test('when the page can’t read whether the AI check is on, a press is refused and the page says why (REQ-AIC-038)', async ({
+    page,
+  }) => {
+    await page.route('**/v1/admin/ai-check', (r) => r.abort());
+    await open(page, 'admin-ai-off', LIVE);
+    await check(page).click();
     await expect(page.locator('[data-map-problem]')).toHaveText(
       'The AI check is off.',
     );
-    // A waiting story that was never rated says it before the press.
-    await finder(page).fill('/moderation/mod_video');
-    await expect(scores(page)).toHaveText('AI check is off.');
-    await expect(
-      page.getByRole('button', { name: 'Check again with AI' }),
-    ).toBeDisabled();
   });
 
   test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-046)', async ({
