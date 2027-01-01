@@ -1291,6 +1291,36 @@ test.describe('/admin/ai-check', () => {
     await expect(changed).toHaveCount(0);
   });
 
+  test('a draft’s results stay, said to be of an earlier draft, once the page stores the changed one; the next test is of that one (REQ-AIC-077, REQ-AIC-090)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai', LIVE);
+    const sent = savesOf(page);
+    await prompt(page).fill('Nine paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    const test = page.getByRole('button', { name: /^Test the draft/ });
+    await test.click();
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    const changed = results(page).locator('[data-draft-changed]');
+    await expect(changed).toHaveCount(0);
+
+    await prompt(page).fill('Ten paper boats.');
+    await expect(draftState(page)).toHaveText('Draft saved');
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(changed).toBeVisible();
+
+    const started = page.waitForResponse('**/test-run');
+    await test.click();
+    await started;
+    await expect(results(page)).toContainText('Test of the version 3 draft');
+    await expect(changed).toHaveCount(0);
+    // The tests used the stored drafts.
+    expect(sent).toEqual([
+      'draft: Nine paper boats.',
+      'draft: Ten paper boats.',
+    ]);
+  });
+
   test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-085)', async ({
     page,
   }) => {
