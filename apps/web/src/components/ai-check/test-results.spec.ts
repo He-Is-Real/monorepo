@@ -16,7 +16,7 @@ const story = (
 });
 const labels = (s: TestStory) => outcomeBadges(s).map((b) => b.label);
 
-describe('a test’s lists (REQ-AIC-086)', () => {
+describe('a test’s lists (REQ-AIC-093)', () => {
   it('counts a story that couldn’t be made as not as expected, and a change only where both tests have it', () => {
     const lists = listsOf(
       [

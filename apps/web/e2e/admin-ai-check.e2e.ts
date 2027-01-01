@@ -1134,7 +1134,7 @@ test.describe('/admin/ai-check', () => {
     ).toBeVisible();
   });
 
-  test('an Admin tests the draft: the page shows how far it is, then the counts, the lists and how it compares (REQ-AIC-005, REQ-AIC-085, REQ-AIC-086)', async ({
+  test('an Admin tests the draft: the page shows how far it is, then the counts, the lists and how it compares (REQ-AIC-005, REQ-AIC-092, REQ-AIC-093)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1223,7 +1223,7 @@ test.describe('/admin/ai-check', () => {
     await expect(counts(page)).toHaveText(ofDraft);
   });
 
-  test('a test still running is never shown as a result, nor compared with (REQ-AIC-086, REQ-AIC-087)', async ({
+  test('a test still running is never shown as a result, nor compared with (REQ-AIC-093, REQ-AIC-094)', async ({
     page,
   }) => {
     // Version 2's test and final check are half done, for as long as this page looks.
@@ -1271,7 +1271,7 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
-  test('a test is announced as it starts and ends, not at every step between (REQ-AIC-085)', async ({
+  test('a test is announced as it starts and ends, not at every step between (REQ-AIC-092)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1307,7 +1307,7 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
-  test('leaving the page while a test is being started asks for no results afterwards (REQ-AIC-085)', async ({
+  test('leaving the page while a test is being started asks for no results afterwards (REQ-AIC-092)', async ({
     page,
   }) => {
     await page.clock.install();
@@ -1333,7 +1333,7 @@ test.describe('/admin/ai-check', () => {
     expect(asked.filter((a) => a.endsWith('/test-results'))).toEqual([]);
   });
 
-  test('the final check gives counts alone, and a reload finds a test still running (REQ-AIC-008, REQ-AIC-085, REQ-AIC-087)', async ({
+  test('the final check gives counts alone, and a reload finds a test still running (REQ-AIC-008, REQ-AIC-092, REQ-AIC-094)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1377,7 +1377,7 @@ test.describe('/admin/ai-check', () => {
     await expect(page.locator('[data-tests-progress]')).toHaveCount(0);
   });
 
-  test('a changed draft is said beside its final check and a test story’s scores on the map too (REQ-AIC-080, REQ-AIC-090)', async ({
+  test('a changed draft is said beside its final check and a test story’s scores on the map too (REQ-AIC-080, REQ-AIC-097)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1434,7 +1434,7 @@ test.describe('/admin/ai-check', () => {
     await expect(changed).toHaveCount(0);
   });
 
-  test('a draft’s results stay, said to be of an earlier draft, once the page stores the changed one; the next test is of that one (REQ-AIC-077, REQ-AIC-090)', async ({
+  test('a draft’s results stay, said to be of an earlier draft, once the page stores the changed one; the next test is of that one (REQ-AIC-077, REQ-AIC-097)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1488,7 +1488,7 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
-  test('a test that is refused leaves the last tested draft’s results on show, still said to be of an earlier draft (REQ-AIC-089, REQ-AIC-090)', async ({
+  test('a test that is refused leaves the last tested draft’s results on show, still said to be of an earlier draft (REQ-AIC-096, REQ-AIC-097)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1525,7 +1525,7 @@ test.describe('/admin/ai-check', () => {
     }
   });
 
-  test('a first look at a draft’s results that is answered after its test has finished doesn’t take them away (REQ-AIC-085, REQ-AIC-086)', async ({
+  test('a first look at a draft’s results that is answered after its test has finished doesn’t take them away (REQ-AIC-092, REQ-AIC-093)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -1557,7 +1557,7 @@ test.describe('/admin/ai-check', () => {
     await expect(page.locator('[data-tests-none]')).toHaveCount(0);
   });
 
-  test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-085)', async ({
+  test('a draft’s test that is already running is waited for, and can be started again after it (REQ-AIC-092)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-clash', LIVE);
@@ -1574,7 +1574,7 @@ test.describe('/admin/ai-check', () => {
     ).toBeEnabled();
   });
 
-  test('a test another Admin has started is waited for, not started twice (REQ-AIC-085)', async ({
+  test('a test another Admin has started is waited for, not started twice (REQ-AIC-092)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-clash-ai-untested', LIVE);
@@ -1603,7 +1603,7 @@ test.describe('/admin/ai-check', () => {
     ]);
   });
 
-  test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-088)', async ({
+  test('a Moderator reads the results of the version in use and can start no test (REQ-AIC-007, REQ-AIC-095)', async ({
     page,
   }) => {
     const tested: string[] = [];
@@ -1628,7 +1628,7 @@ test.describe('/admin/ai-check', () => {
     page.getByRole('button', { name: /^(Test|Final check)/ });
   const off = (page: Page) => page.locator('[data-tests-off]');
 
-  test('while test stories aren’t sent to the AI, no test can be started and the page says the check is off; the results stay (REQ-AIC-089)', async ({
+  test('while test stories aren’t sent to the AI, no test can be started and the page says the check is off; the results stay (REQ-AIC-096)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-off', LIVE);
@@ -1642,7 +1642,7 @@ test.describe('/admin/ai-check', () => {
     await expect(results(page)).toBeVisible();
   });
 
-  test('while only submitted stories aren’t sent to the AI, a test can be started (REQ-AIC-089)', async ({
+  test('while only submitted stories aren’t sent to the AI, a test can be started (REQ-AIC-096)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-tests-only', LIVE);
@@ -1653,7 +1653,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('when the page can’t read whether test stories are sent to the AI, a test that is refused says why (REQ-AIC-089)', async ({
+  test('when the page can’t read whether test stories are sent to the AI, a test that is refused says why (REQ-AIC-096)', async ({
     page,
   }) => {
     await page.route('**/v1/admin/ai-check', (r) => r.abort());
@@ -1665,7 +1665,7 @@ test.describe('/admin/ai-check', () => {
     await expect(results(page)).toBeVisible();
   });
 
-  test('with no test stories there is no test to start, and the page says so (REQ-AIC-085)', async ({
+  test('with no test stories there is no test to start, and the page says so (REQ-AIC-092)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-empty', LIVE);
