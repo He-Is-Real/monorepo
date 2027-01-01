@@ -13,11 +13,10 @@ import { MobileNav } from '@/components/nav/site-nav';
  *
  * From 640 px the account area has one width whatever it holds (nothing while Clerk loads or
  * without JavaScript, "Sign in", or the signed-in control, whose name truncates to fit): 144 px in
- * the two-row header (avatar, a first name of about 8 letters, ▾), where the control starts beside
- * the theme toggle, so a short name leaves its spare room after it, not before it; and 192 px, at
- * the row's end, from 1280 px, where the links share the row: that leaves them room for a staff
- * member's "Admin" link after Donate (Joel, 2026-11-20), with or without a scrollbar. Its width is
- * in rem, so it grows with the text.
+ * the two-row header (avatar, a first name of about 8 letters, ▾) and 192 px from 1280 px. The
+ * control is at the row's end, so a short name leaves its spare room before it. From 1280 px the
+ * links share the row: 192 px leaves them room for a staff member's "Admin" link after Donate
+ * (Joel, 2026-11-20), with or without a scrollbar. The width is in rem, so it grows with the text.
  *
  * On phones the theme button sits right beside what follows it: "Sign in" and the menu button, or
  * for a signed-in person the menu button alone, which holds their letter too. Those differ in
@@ -40,7 +39,7 @@ export function HeaderEnd({
     <>
       <div
         data-account-slot=""
-        className={`${signIn ? 'flex' : 'hidden'} max-w-full shrink-0 justify-end sm:flex sm:w-36 sm:justify-start xl:@min-[78rem]:w-48 xl:@min-[78rem]:justify-end`}
+        className={`${signIn ? 'flex' : 'hidden'} max-w-full shrink-0 justify-end sm:@min-[calc(34.5rem+60px)]:flex sm:@min-[calc(34.5rem+60px)]:w-36 xl:@min-[78rem]:w-48`}
       >
         {account.status === 'signed-in' && <AccountPopover {...account} />}
         {signIn && <SignInLink held={status === 'loading'} />}

@@ -30,17 +30,18 @@ import { looksSignedIn } from '@/lib/signed-in-hint';
  * looking (header-end.tsx). Without a key (e.g. local dev without one) there's no sign-in control.
  *
  * Layout (mobile first, 44 px targets): the logo and the actions share the first row and the
- * actions stay right-aligned, signed in or out, whatever the name. It's a row that wraps: with
- * large text (200%) the actions move under the logo, and onto more lines if they need to, rather
- * than off the screen. Phones get a menu button, which holds a signed-in person's account too. From 640 px there are two rows (BWF3): 10 px of
- * space above and below the first, a line across the whole window (the links' row reaches out over
- * the header's side padding to draw it), then the links, centred. That row is a grid whose last
- * column is never narrower than a staff member's "Admin" link and the gap before it (4.25 rem, or 5
- * rem with the wider gap), whoever is looking, so nothing moves when the link arrives. Where the
- * text is too large to centre the links beside that room, they sit left of the centre. From 1280 px
+ * actions stay right-aligned, signed in or out, whatever the name. Phones get a menu button, which
+ * holds a signed-in person's account too. From 640 px there are two rows: 10 px of space above and
+ * below the first, a line across the whole window (the links' row reaches out over the header's side
+ * padding to draw it), then the links, centred, a staff member's "Admin" link with them. From 1280 px
  * it's a three-column grid, the links in the middle column of the first row, while the header is at
- * least 78 rem wide: rem grows with the reader's text size, so with large text (200%) the links
- * keep their own row instead of running over the logo.
+ * least 78 rem wide: rem grows with the reader's text size, so with large text (200%) the links keep
+ * their own row instead of running over the logo.
+ *
+ * With enlarged text the phone header stays in wider windows too, until the logo and the actions fit
+ * on one line (HLT-1). They need 34.5 rem and 60 px (the logo's picture and other parts that don't
+ * grow): 612 px at normal text, so never more than 640 px there. All seven links fit by then. It is
+ * the same for everyone, so nothing changes as a staff member's "Admin" arrives.
  * The header is wider than the page (up to 1440 px, like the mockup's full-width nav), so that
  * row has room.
  */
@@ -48,7 +49,7 @@ export function SiteHeader() {
   return (
     <>
       <header className="@container relative border-b border-border">
-        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-y-0 sm:px-10 sm:pt-2.5 sm:pb-0 xl:@min-[78rem]:grid xl:@min-[78rem]:py-2 xl:@min-[78rem]:grid-cols-[max-content_minmax(0,1fr)_auto]">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:@min-[calc(34.5rem+60px)]:gap-y-0 sm:@min-[calc(34.5rem+60px)]:px-10 sm:@min-[calc(34.5rem+60px)]:pt-2.5 sm:@min-[calc(34.5rem+60px)]:pb-0 xl:@min-[78rem]:grid xl:@min-[78rem]:py-2 xl:@min-[78rem]:grid-cols-[max-content_minmax(0,1fr)_auto]">
           <Text asChild size="inherit" tone="normal">
             <SiteLink
               href="/"
@@ -57,17 +58,20 @@ export function SiteHeader() {
             >
               <Logo size={36} />
               {/* eslint-disable-next-line @heisreal/web-ui/no-text-look -- the wordmark beside the logo, part of the brand, not text */}
-              <span className="hidden text-sm font-semibold tracking-wide sm:inline">
+              <span className="hidden text-sm font-semibold tracking-wide sm:@min-[calc(34.5rem+60px)]:inline">
                 He Is Real Today
               </span>
             </SiteLink>
           </Text>
-          <NavLinks className="hidden sm:order-last sm:-mx-10 sm:mt-2.5 sm:grid sm:basis-[calc(100%+5rem)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(4.25rem,1fr)] sm:border-t sm:border-border sm:px-2.5 sm:@min-[47rem]:grid-cols-[minmax(0,1fr)_auto_minmax(5rem,1fr)] xl:@min-[78rem]:block xl:@min-[78rem]:order-none xl:@min-[78rem]:mx-0 xl:@min-[78rem]:mt-0 xl:@min-[78rem]:px-0 xl:@min-[78rem]:col-span-1 xl:@min-[78rem]:col-start-2 xl:@min-[78rem]:row-start-1 xl:@min-[78rem]:justify-self-end xl:@min-[78rem]:border-0" />
+          <NavLinks className="hidden sm:@min-[calc(34.5rem+60px)]:order-last sm:@min-[calc(34.5rem+60px)]:-mx-10 sm:@min-[calc(34.5rem+60px)]:mt-2.5 sm:@min-[calc(34.5rem+60px)]:block sm:@min-[calc(34.5rem+60px)]:basis-[calc(100%+5rem)] sm:@min-[calc(34.5rem+60px)]:border-t sm:@min-[calc(34.5rem+60px)]:border-border sm:@min-[calc(34.5rem+60px)]:px-2.5 xl:@min-[78rem]:order-none xl:@min-[78rem]:mx-0 xl:@min-[78rem]:mt-0 xl:@min-[78rem]:px-0 xl:@min-[78rem]:col-span-1 xl:@min-[78rem]:col-start-2 xl:@min-[78rem]:row-start-1 xl:@min-[78rem]:justify-self-end xl:@min-[78rem]:border-0" />
           <div
             data-header-actions=""
-            className="col-start-3 row-start-1 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2"
+            className="col-start-3 row-start-1 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:@min-[calc(34.5rem+60px)]:gap-2"
           >
-            <Button asChild className="hidden px-4 sm:inline-flex">
+            <Button
+              asChild
+              className="hidden px-4 sm:@min-[calc(34.5rem+60px)]:inline-flex"
+            >
               <SiteLink href={SHARE_HREF}>Share your story</SiteLink>
             </Button>
             <ThemeToggle />

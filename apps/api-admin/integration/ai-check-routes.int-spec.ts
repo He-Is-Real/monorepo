@@ -75,7 +75,10 @@ describe('the AI check’s switch and test results (api-admin)', () => {
            savedBy: user:boss }, $c.set) };
        CREATE ratingTestStory:good1 CONTENT { title: 'Story', body: 'Xyzzy',
          primaryFormat: 'written', expected: { min: 75, max: 100 }, expectedNote: 'Note',
-         heldBack: false };`,
+         heldBack: false };
+       CREATE ratingTestStory:kept1 CONTENT { title: 'Kept', body: 'Plugh',
+         primaryFormat: 'written', expected: { min: 0, max: 30 }, expectedNote: 'Note',
+         heldBack: true };`,
       {
         configs: [
           { id: SAVED, set: { version: 1 } },
@@ -137,7 +140,10 @@ describe('the AI check’s switch and test results (api-admin)', () => {
     const etag = first.headers.get('etag') ?? '';
     expect(etag).toMatch(/^W\/"/);
     const again = () => ask(SWITCH, 'Moderator', { 'if-none-match': etag });
-    expect((await again()).status).toBe(304);
+    const unchanged = await again();
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.headers.get('etag')).toBe(etag);
+    expect(unchanged.headers.get('cache-control')).toBe('private, no-store');
     queue.mode = 'all';
     expect((await again()).status).toBe(200);
   });
@@ -155,5 +161,21 @@ describe('the AI check’s switch and test results (api-admin)', () => {
     expect(await status(resultsOf(DRAFT), 'Moderator')).toBe(404);
     expect(await status(resultsOf('nope'), 'Admin')).toBe(404);
     expect(await status(resultsOf(SAVED), 'User')).toBe(403);
+  });
+
+  it('the results list the working stories only, and the old address is gone (REQ-AIC-008)', async () => {
+    const res = await ask(resultsOf(SAVED), 'Admin');
+    const body = (await res.json()) as { data: { id: string }[] };
+    expect(body.data.map((s) => s.id)).toEqual(['good1']);
+    expect(JSON.stringify(body)).not.toMatch(/kept1|Kept|Plugh/);
+    const old = await fetch(
+      `${url}/v1/admin/rating-test-stories?config=${SAVED}`,
+      {
+        headers: {
+          authorization: `Bearer ${clerk.token('user_admin', { role: 'Admin' })}`,
+        },
+      },
+    );
+    expect(old.status).toBe(404);
   });
 });

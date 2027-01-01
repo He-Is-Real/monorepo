@@ -36,17 +36,20 @@ variables {
 run "ci_state_access" {
   command = plan
 
-  # tf-deployer (objectAdmin) and the planners (objectViewer): everything but bunny and org.
+  # tf-deployer (objectAdmin): everything but bunny and org. The planners (objectViewer): not
+  # openrouter either, whose state holds the AI check's key.
   assert {
     condition = alltrue([
       for b in data.google_iam_policy.tfstate.binding :
-      one(b.condition).expression == join(" && ", [
+      one(b.condition).expression == join(" && ", concat([
         "!resource.name.startsWith('projects/_/buckets/heisreal-dev-tfstate/objects/dev/bunny/')",
         "!resource.name.startsWith('projects/_/buckets/heisreal-dev-tfstate/objects/org/')",
-      ])
+        ], b.role == "roles/storage.objectAdmin" ? [] : [
+        "!resource.name.startsWith('projects/_/buckets/heisreal-dev-tfstate/objects/dev/openrouter/')",
+      ]))
       if length(b.condition) > 0 && one(b.condition).title == "not-private-state"
     ])
-    error_message = "tf-deployer and the planners get no object in dev/bunny/ or org/."
+    error_message = "tf-deployer gets no object in dev/bunny/ or org/; the planners none in dev/openrouter/ either."
   }
   assert {
     condition = length([

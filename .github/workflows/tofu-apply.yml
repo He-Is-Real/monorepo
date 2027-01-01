@@ -13,7 +13,7 @@ name: OpenTofu apply
 #     review).
 #   - One run at a time (one concurrency group, never cancelled in progress). GitHub keeps at
 #     most one pending run and drops older pending ones; nothing is lost, because...
-#   - ...every run plans every root (gcp, cluster, bunny, stripe, axiom, cloudflare; images only
+#   - ...every run plans every root (gcp, cluster, bunny, stripe, axiom, openrouter, cloudflare; images only
 #     when dispatched with `images`; never bootstrap or org, which are local-only). Unchanged
 #     roots plan "No changes" and skip their apply.
 #   - One target per run: `target` resolves main's HEAD once and every job checks out that SHA
@@ -23,7 +23,7 @@ name: OpenTofu apply
 #   - CI gate: every apply needs `ci`, which waits for ci.yml's push run of the target on main
 #     and fails unless it succeeded. It runs beside the plans, so the wait overlaps them. A
 #     failed CI applies nothing; recover by re-running CI's failed jobs, then dispatching.
-#   - Wave 1: gcp, bunny, stripe and axiom plan in parallel; if any changes, go-1 checks the run
+#   - Wave 1: gcp, bunny, stripe, axiom and openrouter plan in parallel; if any changes, go-1 checks the run
 #     is still main's newest once CI has finished, and their applies follow. gcp applies after bunny (bunny grants gcp's
 #     services access to keys they read). stripe (donations' Stripe sandbox objects) and axiom
 #     (the logs dataset) depend on nothing and nothing waits on them.
@@ -64,7 +64,7 @@ name: OpenTofu apply
 # gs://heisreal-dev-tfstate/dev/bunny/logs/ and publish only `tf.sh bunny plan-summary`. No
 # Bunny plan is ever an artifact.
 #
-# Identities: tf-deployer (gcp, cluster, images, stripe, axiom, cloudflare) and tf-bunny (bunny) are available only to
+# Identities: tf-deployer (gcp, cluster, images, stripe, axiom, openrouter, cloudflare) and tf-bunny (bunny) are available only to
 # this file and tofu-drift.yml on main (deploy_gate and bunny_gate in modules/bootstrap).
 
 on:
@@ -99,6 +99,7 @@ env:
   # else. Unused plans expire after 7 days (lifecycle rules in modules/bootstrap/state.tf).
   PLANS: gs://heisreal-dev-tfstate/plans
   BUNNY_PLANS: gs://heisreal-dev-tfstate/dev/bunny/plans
+  OPENROUTER_PLANS: gs://heisreal-dev-tfstate/dev/openrouter/plans
   BUNNY_LOGS: gs://heisreal-dev-tfstate/dev/bunny/logs
   RUN: ${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -390,8 +391,67 @@ jobs:
             ;;
           esac
 
+  # OpenRouter (the AI check's workspace and key): the saved plan holds the prior state, so the AI
+  # check's key. It goes under dev/openrouter/, which the planners can't read (modules/bootstrap/state.tf).
+  # The management key is read by the root itself, ephemerally; it's masked first in case an error quotes it.
+  plan-openrouter:
+    needs: target
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.target.outputs.sha }}
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (tf-deployer)
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      object: ${{ steps.plan.outputs.object }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: ./.github/actions/tofu
+        with:
+          service_account: ${{ env.DEPLOYER }}
+      - run: tools/scripts/tf.sh openrouter-mask
+      - run: tools/scripts/tf.sh openrouter init -input=false
+      - id: plan
+        run: |
+          code=0
+          tools/scripts/tf.sh openrouter plan -input=false -detailed-exitcode -out="$RUNNER_TEMP/tfplan" -no-color || code=$?
+          main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          {
+            echo "### dev/openrouter at \`$SHA\`"
+            [ "$main" = "$SHA" ] || echo "**⚠ superseded by $main: this run applies nothing; the next run plans again.**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+          0)
+            echo changes=false >> "$GITHUB_OUTPUT"
+            echo 'No changes.' >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          2)
+            object="$OPENROUTER_PLANS/$RUN.tfplan"
+            gcloud storage cp --no-user-output-enabled "$RUNNER_TEMP/tfplan" "$object"
+            { echo changes=true; echo "object=$object"; } >> "$GITHUB_OUTPUT"
+            { echo '```'; tools/scripts/tf.sh openrouter plan-summary "$RUNNER_TEMP/tfplan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          *)
+            echo "plan failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+            ;;
+          esac
+
   go-1:
-    needs: [target, ci, plan-gcp, plan-bunny, plan-stripe, plan-axiom]
+    needs:
+      [
+        target,
+        ci,
+        plan-gcp,
+        plan-bunny,
+        plan-stripe,
+        plan-axiom,
+        plan-openrouter,
+      ]
     # Is the target still main's newest? Asked after the CI wait, during which main can move. No
     # approval: dev applies run on their own.
     # always(): a failed plan on one side doesn't stop the other side's applies.
@@ -400,7 +460,8 @@ jobs:
       ((needs.plan-gcp.result == 'success' && needs.plan-gcp.outputs.changes == 'true') ||
       (needs.plan-bunny.result == 'success' && needs.plan-bunny.outputs.changes == 'true') ||
       (needs.plan-stripe.result == 'success' && needs.plan-stripe.outputs.changes == 'true') ||
-      (needs.plan-axiom.result == 'success' && needs.plan-axiom.outputs.changes == 'true'))
+      (needs.plan-axiom.result == 'success' && needs.plan-axiom.outputs.changes == 'true') ||
+      (needs.plan-openrouter.result == 'success' && needs.plan-openrouter.outputs.changes == 'true'))
     runs-on: ubuntu-latest
     env:
       SHA: ${{ needs.target.outputs.sha }}
@@ -571,6 +632,36 @@ jobs:
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
 
+  apply-openrouter:
+    needs: [target, ci, plan-openrouter, go-1]
+    if: >-
+      always() && needs.ci.result == 'success' && needs.plan-openrouter.result == 'success' && needs.plan-openrouter.outputs.changes == 'true' &&
+      needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (tf-deployer)
+    env:
+      OBJECT: ${{ needs.plan-openrouter.outputs.object }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: ./.github/actions/tofu
+        with:
+          service_account: ${{ env.DEPLOYER }}
+      - run: tools/scripts/tf.sh openrouter-mask
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
+      - run: |
+          tools/scripts/tf.sh openrouter init -input=false
+          gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh openrouter "$RUNNER_TEMP/tfplan"
+      # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
+      # Unused plans expire through the bucket's 7-day lifecycle rule.
+      - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
+
   stage-gcp:
     needs: [target, ci, plan-gcp, go-1, apply-gcp]
     if: always()
@@ -677,6 +768,33 @@ jobs:
           result="$(tools/scripts/tf-stage.sh "$PREV" true "$PLAN" "$CHANGES" "$GO" "$APPLY")"
           echo "result=$result" >> "$GITHUB_OUTPUT"
           echo "axiom: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Summary only: nothing waits on openrouter.
+  stage-openrouter:
+    needs: [target, ci, plan-openrouter, go-1, apply-openrouter]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.stage.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.sha }}
+          sparse-checkout: tools/scripts
+      - id: stage
+        env:
+          PREV: "${{ needs.target.result == 'success' && needs.ci.result == 'success' && 'ok' || 'blocked: target or CI' }}"
+          PLAN: ${{ needs.plan-openrouter.result }}
+          CHANGES: ${{ needs.plan-openrouter.outputs.changes }}
+          GO: ${{ needs.go-1.outputs.go }}
+          APPLY: ${{ needs.apply-openrouter.result }}
+        run: |
+          result="$(tools/scripts/tf-stage.sh "$PREV" true "$PLAN" "$CHANGES" "$GO" "$APPLY")"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "openrouter: $result" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # ---- Wave 2: cluster (and images), applied after gcp's apply -----------------------------
   # They read gcp's outputs (terraform_remote_state). Each root has two plan jobs and exactly one
@@ -1286,6 +1404,7 @@ jobs:
       - plan-bunny
       - plan-stripe
       - plan-axiom
+      - plan-openrouter
       - plan-cluster
       - plan-cluster-late
       - plan-cloudflare
@@ -1296,6 +1415,7 @@ jobs:
       - apply-bunny
       - apply-stripe
       - apply-axiom
+      - apply-openrouter
       - apply-cluster
       - apply-cloudflare
       - apply-images
@@ -1303,6 +1423,7 @@ jobs:
       - stage-bunny
       - stage-stripe
       - stage-axiom
+      - stage-openrouter
       - stage-cluster
       - stage-cloudflare
       - stage-images
@@ -1325,6 +1446,7 @@ jobs:
           BUNNY: ${{ needs.plan-bunny.result }},${{ needs.plan-bunny.outputs.changes }},${{ needs.apply-bunny.result }}
           STRIPE: ${{ needs.plan-stripe.result }},${{ needs.plan-stripe.outputs.changes }},${{ needs.apply-stripe.result }}
           AXIOM: ${{ needs.plan-axiom.result }},${{ needs.plan-axiom.outputs.changes }},${{ needs.apply-axiom.result }}
+          OPENROUTER: ${{ needs.plan-openrouter.result }},${{ needs.plan-openrouter.outputs.changes }},${{ needs.apply-openrouter.result }}
           CLUSTER: >-
             ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.result || needs.plan-cluster-late.result }},${{
             (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }},${{ needs.apply-cluster.result }}
@@ -1341,7 +1463,7 @@ jobs:
           {
             read -r message
             read -r advice
-          } < <(tools/scripts/tf-superseded.sh "$newer" "gcp=$GCP" "bunny=$BUNNY" "stripe=$STRIPE" "axiom=$AXIOM" "cluster=$CLUSTER" "cloudflare=$CLOUDFLARE" "images=$IMAGES")
+          } < <(tools/scripts/tf-superseded.sh "$newer" "gcp=$GCP" "bunny=$BUNNY" "stripe=$STRIPE" "axiom=$AXIOM" "openrouter=$OPENROUTER" "cluster=$CLUSTER" "cloudflare=$CLOUDFLARE" "images=$IMAGES")
           echo "::warning title=Superseded::$message"
           {
             echo "### ⚠ $message"

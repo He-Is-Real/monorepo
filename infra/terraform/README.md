@@ -33,15 +33,17 @@ live/dev/      one root per concern, applied in this order:
   stripe/      tofu-apply.yml after merge, or a developer, Stripe sandbox state: dev/stripe
   axiom/       tofu-apply.yml after merge, or a developer, the logs dataset state: dev/axiom
   cloudflare/  tofu-apply.yml after merge (after gcp), or a developer     state: dev/cloudflare
+  openrouter/  tofu-apply.yml after merge, or a developer, the AI check's route to Jev state: dev/openrouter (private)
 live/org/      the organisation's settings (every project): an org admin, locally   state: org
 ```
 
 State is in `gs://heisreal-dev-tfstate` (London, versioned, 30 days of old versions, 7 days of
 soft delete, locked), encrypted with Cloud KMS ([Encryption](#encryption)). Roots read each
 other's outputs through `terraform_remote_state`. **State holds no secrets:** passwords are
-write-only and Google tokens are `ephemeral`, so keep it that way when adding resources. The one
-approved exception is `bunny` ([below](#bunnynet)): nothing reads its state through
-`terraform_remote_state`, and only developers and `tf-bunny` can read or decrypt it.
+write-only and Google tokens are `ephemeral`, so keep it that way when adding resources. The two
+approved exceptions are `bunny` ([below](#bunnynet)), which only developers and `tf-bunny` can read or
+decrypt, and `openrouter` ([below](#openrouter-the-ai-check)), which only developers and `tf-deployer` can
+read. Nothing reads either state through `terraform_remote_state`.
 
 ## Day to day
 
@@ -49,17 +51,17 @@ Log in with `gcloud auth login --update-adc` (your Workspace forces re-authentic
 then) and `mise install` (OpenTofu at the `mise.toml` pin; `tf.sh` refuses any other version). Then run every root
 through **`tools/scripts/tf.sh <root> <tofu args>`**:
 
-| Command                                  | Does                                                                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tf.sh <root> init` / `plan` / `apply`   | `tofu -chdir=infra/terraform/live/dev/<root> …`; every `plan` also runs the UK location check (below)             |
-| `tf.sh <root> plan-summary <planfile>`   | changed addresses, actions and a count only (what CI publishes; safe for bunny)                                   |
-| `tf.sh <root> location-check <planfile>` | reports anything the plan puts outside the UK; warns in dev, fails elsewhere ("Where data lives"; safe for bunny) |
-| `tf.sh bunny-cli <args>`                 | the bunny CLI with the account key from Secret Manager, for that one process                                      |
-| `tf.sh bunny-mask secrets\|state`        | CI only: `::add-mask::` every Bunny key before tofu runs                                                          |
-| `tf.sh stripe-mask`, `tf.sh axiom-mask`  | CI only: `::add-mask::` the Stripe key or the Axiom token before tofu runs                                        |
+| Command                                                                 | Does                                                                                                              |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `tf.sh <root> init` / `plan` / `apply`                                  | `tofu -chdir=infra/terraform/live/dev/<root> …`; every `plan` also runs the UK location check (below)             |
+| `tf.sh <root> plan-summary <planfile>`                                  | changed addresses, actions and a count only (what CI publishes; safe for bunny)                                   |
+| `tf.sh <root> location-check <planfile>`                                | reports anything the plan puts outside the UK; warns in dev, fails elsewhere ("Where data lives"; safe for bunny) |
+| `tf.sh bunny-cli <args>`                                                | the bunny CLI with the account key from Secret Manager, for that one process                                      |
+| `tf.sh bunny-mask secrets\|state`                                       | CI only: `::add-mask::` every Bunny key before tofu runs                                                          |
+| `tf.sh stripe-mask`, `axiom-mask`, `cloudflare-mask`, `openrouter-mask` | CI only: `::add-mask::` the key that root's provider runs with, before tofu runs                                  |
 
 **Identity.** Locally `tf.sh` acts as the root's CI identity, so a local plan sees what CI sees:
-gcp, images, cluster, stripe and axiom as `tf-deployer`, bunny as `tf-bunny` (developers hold Token Creator on
+gcp, images, cluster, stripe, axiom, cloudflare and openrouter as `tf-deployer`, bunny as `tf-bunny` (developers hold Token Creator on
 both), bootstrap always as you. `TF_SH_IDENTITY=self` uses your own credentials; an email picks
 another account. In GitHub Actions it uses the job's ambient credentials.
 
@@ -105,16 +107,16 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 
 ## CI
 
-| Workflow                    | When                                                       | Identity                                                                                                                     | Changes the cloud?                               |
-| --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `tofu-plan.yml`             | automatically on PRs touching infra                        | `tf-planner` (gcp, images; read-only); `tf-cluster-planner` (cluster, `cluster-plan` env)                                    | Dry-run writes in `database`                     |
-| `tofu-apply.yml`            | every Release Images run (one per merge), dispatch         | `tf-deployer` (gcp, cluster, images, stripe, axiom, cloudflare), `tf-bunny` (bunny): only this workflow and drift, on `main` | Yes, dev only, no approval stop                  |
-| `tofu-drift.yml`            | weekly (Monday 06:17 UTC) and dispatch                     | `tf-deployer` (gcp, cluster, stripe, axiom, cloudflare), `tf-planner` (bootstrap), `tf-bunny` (bunny)                        | No                                               |
-| `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                                        | Pushes to `apps`                                 |
-| `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                     | Pushes to `apps-scratch`                         |
-| `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                             | Starts the dev-seed Job (made-up data, no apply) |
-| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; `ci-dev-tester` for the test job: only this workflow, dispatched on `main`                | Resets dev data, then tests the dev URLs         |
-| `cloud-posture.yml`         | weekly (Monday 05:43 UTC) and Run workflow, `main`         | `ci-posture-scan`: only this workflow, on `main` ([Posture scan](#posture-scan))                                             | No: adds results to `heisreal-dev-posture`       |
+| Workflow                    | When                                                       | Identity                                                                                                                                 | Changes the cloud?                               |
+| --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `tofu-plan.yml`             | automatically on PRs touching infra                        | `tf-planner` (gcp, images; read-only); `tf-cluster-planner` (cluster, `cluster-plan` env)                                                | Dry-run writes in `database`                     |
+| `tofu-apply.yml`            | every Release Images run (one per merge), dispatch         | `tf-deployer` (gcp, cluster, images, stripe, axiom, openrouter, cloudflare), `tf-bunny` (bunny): only this workflow and drift, on `main` | Yes, dev only, no approval stop                  |
+| `tofu-drift.yml`            | weekly (Monday 06:17 UTC) and dispatch                     | `tf-deployer` (gcp, cluster, stripe, axiom, openrouter, cloudflare), `tf-planner` (bootstrap), `tf-bunny` (bunny)                        | No                                               |
+| `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                                                    | Pushes to `apps`                                 |
+| `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                                 | Pushes to `apps-scratch`                         |
+| `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                                         | Starts the dev-seed Job (made-up data, no apply) |
+| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; `ci-dev-tester` for the test job: only this workflow, dispatched on `main`                            | Resets dev data, then tests the dev URLs         |
+| `cloud-posture.yml`         | weekly (Monday 05:43 UTC) and Run workflow, `main`         | `ci-posture-scan`: only this workflow, on `main` ([Posture scan](#posture-scan))                                                         | No: adds results to `heisreal-dev-posture`       |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -127,8 +129,8 @@ planner's dry-run-only policy on kind. `ci.yml`'s required job runs the modules'
 (`terraform:test`, `infra/terraform/test-modules.sh`; locally `pnpm nx run terraform:test`) and the
 database integration suite, so those block merges. Then the roots the PR
 touches (`tools/scripts/tf-roots.sh`) are planned with `-refresh=false -lock=false` (the planners
-can't take the lock or read secret values). **bunny, stripe, axiom and cloudflare are never planned on a PR** (tf-bunny is
-available only on `main`; tf-planner can't read the Stripe key, the Axiom token or the Cloudflare token); bootstrap is planned and applied locally.
+can't take the lock or read secret values). **bunny, stripe, axiom, openrouter and cloudflare are never planned on a PR** (tf-bunny is
+available only on `main`; tf-planner can't read the Stripe key, the Axiom token, the OpenRouter management key or the Cloudflare token); bootstrap is planned and applied locally.
 
 **Approve the cluster plan straight away.** A PR that touches the cluster root waits at the
 `cluster-plan` gate until someone approves it (the approval only lets the planner send dry runs;
@@ -152,7 +154,7 @@ required reviewer; `tofu-drift.yml` still plans unattended.
 - **One run at a time** (concurrency group `tofu-apply`, never cancelled in progress). GitHub keeps
   at most one pending run and drops older pending ones, which loses nothing because:
 - **every run plans every root** at `main` HEAD, resolved once by the first job (gcp, bunny, stripe,
-  axiom, cluster and cloudflare; images only when dispatched with `images`; never bootstrap or org). Unchanged roots say "No
+  axiom, openrouter, cluster and cloudflare; images only when dispatched with `images`; never bootstrap or org). Unchanged roots say "No
   changes" and skip their apply. If `main` moved past the merge that started the run, the first
   job waits for the new HEAD's Release Images (`tools/scripts/gh-wait-run.sh`); unless it
   succeeded, nothing plans (re-run Release Images: its completion starts a new run).
@@ -162,7 +164,7 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   failed (say a flaky test), nothing applies and the run is red: re-run CI's failed jobs, and once
   it's green dispatch "OpenTofu apply". If `main` moved on
   meanwhile, the run applies nothing and the newer run deploys.
-- **Two waves.** Wave 1: gcp, bunny, stripe and axiom plan in parallel; if any changes, `go-1`
+- **Two waves.** Wave 1: gcp, bunny, stripe, axiom and openrouter plan in parallel; if any changes, `go-1`
   checks, once CI has finished, that the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
   once bunny applied or had no changes (bunny grants gcp's services access to keys they read at
   start-up, e.g. api-user's link-signing keys; a failed bunny plan or apply holds gcp back, and
@@ -176,9 +178,9 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   `tools/scripts/tests/tf-wave2.test.mjs`). If either changes, `go-2` checks again once gcp's
   stage is ok, and they apply.
 - **Each apply applies exactly its saved plan** (KMS-encrypted, in `gs://heisreal-dev-tfstate/plans/`,
-  or `dev/bunny/plans/` for bunny; unused plans expire after 7 days). OpenTofu refuses it as
+  `dev/bunny/plans/` for bunny or `dev/openrouter/plans/` for openrouter; unused plans expire after 7 days). OpenTofu refuses it as
   stale if another apply changed the state meanwhile (in practice a local `tf.sh <root> apply`
-  while the run waited on CI). Then gcp, bunny, stripe, axiom and cluster plan again at the same
+  while the run waited on CI). Then gcp, bunny, stripe, axiom, openrouter and cluster plan again at the same
   commit and apply that second plan (`tools/scripts/tf-apply.sh`), so the run doesn't fail; the
   summary says "Saved plan is stale" and lists the second plan. If the other apply already made
   the changes, nothing more is applied. After a gcp re-plan, cluster and images plan again
@@ -249,18 +251,18 @@ kubectl -n database get secrets --as "$P"                                       
 
 ## Who can do what
 
-| Identity                      | Used by                                                                  | Can reach                                                                                                                                                                                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| developers (`var.developers`) | people                                                                   | everything: project owners, `storage.admin` on the buckets, Token Creator on the CI identities, both KMS keys; organisation policies and log settings (granted by hand)                                                                                                                       |
-| `tf-planner`                  | any workflow in this repository (`tofu-plan.yml`, drift)                 | `roles/viewer`, `iam.securityReviewer`, read state (not `dev/bunny/` or `org/`), `tofu-state`, bucket metadata; reads the organisation's policies and log settings. No secret values or backups                                                                                               |
-| `tf-cluster-planner`          | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/` or `org/`), `tofu-state`                                                                                                                                                                      |
-| `tf-deployer`                 | `tofu-apply.yml` and `tofu-drift.yml` on `main`                          | what the gcp, cluster, images, stripe, axiom and cloudflare roots manage; state (not `dev/bunny/` or `org/`), `tofu-state`, saved plans in `plans/`; reads `stripe-api-key`, `axiom-terraform-token` and `cloudflare-api-token`. No `bunny-*` secrets, no `tofu-bunny`, no bucket IAM changes |
-| `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                                                                |
-| `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                |
-| `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
-| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
-| `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                    |
-| `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                              |
+| Identity                      | Used by                                                                  | Can reach                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| developers (`var.developers`) | people                                                                   | everything: project owners, `storage.admin` on the buckets, Token Creator on the CI identities, both KMS keys; organisation policies and log settings (granted by hand)                                                                                                                                                                |
+| `tf-planner`                  | any workflow in this repository (`tofu-plan.yml`, drift)                 | `roles/viewer`, `iam.securityReviewer`, read state (not `dev/bunny/`, `dev/openrouter/` or `org/`), `tofu-state`, bucket metadata; reads the organisation's policies and log settings. No secret values or backups                                                                                                                     |
+| `tf-cluster-planner`          | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/`, `dev/openrouter/` or `org/`), `tofu-state`                                                                                                                                                                                            |
+| `tf-deployer`                 | `tofu-apply.yml` and `tofu-drift.yml` on `main`                          | what the gcp, cluster, images, stripe, axiom, openrouter and cloudflare roots manage; state (not `dev/bunny/` or `org/`), `tofu-state`, saved plans in `plans/`; reads `stripe-api-key`, `axiom-terraform-token`, `openrouter-management-key` and `cloudflare-api-token`. No `bunny-*` secrets, no `tofu-bunny`, no bucket IAM changes |
+| `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                                                                                                         |
+| `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                                                         |
+| `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                                                                 |
+| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                                                               |
+| `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                                                             |
+| `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                                                                       |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -893,6 +895,41 @@ state, so every token is made by hand (the three tokens: `docs/tooling-and-accou
 | First setup: adopt the dataset  | let `tofu-apply.yml` plan and apply `axiom` (or `tf.sh axiom apply`): the plan imports `heisreal-dev` and changes nothing else                                                                                                                                                                                             |
 | Rotate the OpenTofu token       | make a new advanced token as above, add it as a new version (same command), then delete the old token in Axiom                                                                                                                                                                                                             |
 
+## OpenRouter (the AI check)
+
+OpenRouter is how the AI check reaches TypeSafe's Jev (Joel, 2027-01-01). `live/dev/openrouter`
+(OpenRouter's own provider, `OpenRouterTeam/openrouter`, pinned exactly) makes, in Joel's OpenRouter
+organisation:
+
+| Object                           | What it does                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| workspace `dev`                  | everything dev's AI check uses; prompt logging, sharing with other tools and the data discount are off                                                       |
+| budget                           | $2.50 a month for the whole workspace: £1.97 at £0.7868 to the dollar (30 December 2026), under the AI check's £2 cap on dev                                 |
+| model policy, workspace default  | only `typesafe/jev-1.16-20261216`, only from TypeSafe, only through zero data retention endpoints. If no such endpoint is free, a request fails; no fallback |
+| API key `ai-check-dev`           | the key the AI check calls Jev with, also capped at $2.50 a month                                                                                            |
+| secret `openrouter-ai-check-key` | that key, in Secret Manager (London). No service may read it until the AI check's own change grants that                                                     |
+
+**Zero data retention has one exception:** OpenRouter screens every request for child sexual abuse
+material and may keep what it flags, for human review and legal reporting
+([its page](https://openrouter.ai/docs/guides/features/zdr)).
+
+**A new Jev release** isn't allowed until `allowed_models` names it: OpenRouter stores
+`typesafe/jev-1.16` as the dated release, so the date is the pin.
+
+**The keys.** The provider runs with the organisation's management key `heisreal-terraform`, read from
+Secret Manager (`openrouter-management-key`, container from the bootstrap root, readable by tf-deployer
+only) through an `ephemeral` read, so it's in neither state nor plans. It can't call models. CI masks it
+first (`tf.sh openrouter-mask`). The `ai-check-dev` key is in the state and saved plans, the exception in
+`infra/terraform/AGENTS.md`: OpenRouter gives a key's value only when it's made, and the provider keeps it.
+Only developers and `tf-deployer` can read `dev/openrouter/` in the state bucket, `tf.sh` refuses the
+commands that print it, and `ci.yml`'s required job checks that the provider still marks it sensitive.
+
+| Task (owner: Joel)        | How                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rotate the management key | In OpenRouter, switched to the organisation, Settings → Management keys → Create New Key `heisreal-terraform` (whole organisation, Read/write), then: `read -rsp 'OpenRouter key: ' k && printf %s "$k" \| gcloud secrets versions add openrouter-management-key --project heisreal-dev --data-file=- && unset k`, then delete the old key in OpenRouter |
+| Rotate the AI check's key | `tools/scripts/tf.sh openrouter apply -replace=openrouter_api_key.ai_check` makes a new key and a new secret version; a running service needs a new copy to read it                                                                                                                                                                                      |
+| Add credit                | OpenRouter → the organisation's Credits page; without credit every call fails                                                                                                                                                                                                                                                                            |
+
 ## Cloudflare (worker shell and domain)
 
 `live/dev/cloudflare` with `modules/cloudflare` (CWA-22, CWA-6 D; how the shell works:
@@ -930,6 +967,8 @@ plan.
   `com.cloudflare.api.account.zone.create`, even with Zone: Edit), so Joel added it in the
   dashboard and `imports.tf` adopted it. Never remove `cloudflare_zone.domain` from the code: the
   next apply would delete the zone, and the website and email would stop.
+- **The second domain** `ishereal.today` (`redirect.tf`): its zone and a rule that sends every visit
+  to `heisreal.today`. Same rules as above: added by hand, adopted in `imports.tf`, never removed.
 
 **Joel's steps, once** (nothing here is paid):
 
@@ -944,7 +983,7 @@ plan.
    Access into Apps, Policies, Identity Providers, Organizations and Groups): Cloudflare Tunnel;
    Zero Trust; Access: Apps and Policies; Access: Organizations, Identity Providers, and Groups.
    A second policy for the domain, scope All Domains, all Edit: Zone; DNS; Zone Settings (Joel,
-   2026-12-30). No IP filter (tf-deployer runs from GitHub and developers' machines), no expiry.
+   2026-12-30); Single Redirect (for `ishereal.today`). No IP filter (tf-deployer runs from GitHub and developers' machines), no expiry.
    Done for dev on 2026-12-10 (Joel); bootstrap and the cloudflare root applied the same day.
 3. Apply bootstrap (`TF_SH_IDENTITY=self`, as always), then add the token as the secret's first
    version without it touching the shell history:
@@ -997,19 +1036,20 @@ were the interim UK guard while the organisation settings were postponed, and st
 Tip: applying a saved plan (`tf.sh <root> plan -out=f`, then `tf.sh <root> apply f`) applies
 exactly what was checked.
 
-| Data                                                    | Where                                     | Declared in                              |
-| ------------------------------------------------------- | ----------------------------------------- | ---------------------------------------- |
-| SurrealDB (GKE disk), backups, OpenTofu state, KMS keys | London                                    | `gcp`, `bootstrap`                       |
-| Cloud Run services and jobs, Artifact Registry images   | London                                    | `gcp`                                    |
-| Secrets (Secret Manager)                                | London only (user-managed replication)    | `gcp`, `bootstrap`, `bunny`              |
-| Our services' logs (`_Default` sink, 30 days)           | London (`default-europe-west2`)           | `modules/bootstrap/logging.tf`           |
-| Who read secrets, stored files or used keys (30 days)   | London (`default-europe-west2`)           | `modules/bootstrap/audit.tf`             |
-| Google's audit logs (`_Required`, 400 days)             | `global` in dev (can't move); new: London | `modules/org` (`live/org`)               |
-| Images (Bunny storage)                                  | London                                    | `bunny`                                  |
-| Story videos and audio (Bunny Stream)                   | Frankfurt (Bunny's only choice)           | `bunny`                                  |
-| Bunny's CDN caches                                      | EU + US edges (images), worldwide (video) | Bunny's defaults; revisit for production |
-| The worker's sign-in (workload identity pool)           | `global` (IAM config only, no data)       | `gcp` (`worker_identity.tf`)             |
-| Our services' logs, second copy (Axiom)                 | Frankfurt (EU Central 1, free plan)       | Axiom's dataset; `gcp` (`axiom_dataset`) |
+| Data                                                    | Where                                                               | Declared in                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------- |
+| SurrealDB (GKE disk), backups, OpenTofu state, KMS keys | London                                                              | `gcp`, `bootstrap`                       |
+| Cloud Run services and jobs, Artifact Registry images   | London                                                              | `gcp`                                    |
+| Secrets (Secret Manager)                                | London only (user-managed replication)                              | `gcp`, `bootstrap`, `bunny`              |
+| Our services' logs (`_Default` sink, 30 days)           | London (`default-europe-west2`)                                     | `modules/bootstrap/logging.tf`           |
+| Who read secrets, stored files or used keys (30 days)   | London (`default-europe-west2`)                                     | `modules/bootstrap/audit.tf`             |
+| Google's audit logs (`_Required`, 400 days)             | `global` in dev (can't move); new: London                           | `modules/org` (`live/org`)               |
+| Images (Bunny storage)                                  | London                                                              | `bunny`                                  |
+| Story videos and audio (Bunny Stream)                   | Frankfurt (Bunny's only choice)                                     | `bunny`                                  |
+| Bunny's CDN caches                                      | EU + US edges (images), worldwide (video)                           | Bunny's defaults; revisit for production |
+| The worker's sign-in (workload identity pool)           | `global` (IAM config only, no data)                                 | `gcp` (`worker_identity.tf`)             |
+| Our services' logs, second copy (Axiom)                 | Frankfurt (EU Central 1, free plan)                                 | Axiom's dataset; `gcp` (`axiom_dataset`) |
+| The AI check's requests (none sent yet)                 | Outside the UK: OpenRouter, then TypeSafe (US); zero data retention | `openrouter`                             |
 
 **Logs.** Google creates each project's `_Default` and `_Required` log buckets in `global`,
 and a bucket's location is fixed when it's created. So `bootstrap` adds a London bucket and points
