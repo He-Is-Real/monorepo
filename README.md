@@ -14,30 +14,31 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 
 ## Layout
 
-| Path                   | What                                            | Notes                                                                    |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
-| `apps/web`             | Next.js (App Router) site                       | Tailwind v4 + shadcn/ui; reads api-public-read only                      |
-| `apps/api-public-read` | Anonymous public read API (NestJS/Express)      | DB login `service:api_public_read`, read-only                            |
-| `apps/api-user`        | The signed-in person's reads and commands       | DB login `service:api_user`; personal work runs as the person            |
-| `apps/api-admin`       | Moderation/admin API (restricted hostname)      | DB login `service:api_admin`                                             |
-| `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend          | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
-| `apps/workflow`        | Media result writer, Cloud Run                  | Only the media worker may call it; DB login `service:workflow`           |
-| `apps/media-worker`    | Media worker with Dapr, on the Raspberry Pi     | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
-| `apps/dev-seed`        | Dev-only Job: resets dev to dummy data          | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
-| `libs/secrets`         | Reads GCP Secret Manager via the SDK            | Fetched once at startup; missing secret = clear failure                  |
-| `libs/database`        | SurrealDB client (surrealdb.js), schema         | Own login per service; startup fails after 15 s if DB is down            |
-| `libs/story-cards`     | Public story cards and media link signing       | Shared by api-public-read and api-user                                   |
-| `libs/health`          | `GET /health` → `{ status, service, db }`       | 503 when the DB is down; `/testing` boots an app in tests                |
-| `libs/auth`            | Clerk sign-in for api-user and api-admin        | Networkless JWT check, `user` row on first use, role guard; `/testing`   |
-| `libs/http`            | CORS allowlist and RFC 9457 problem responses   | `CORS_ALLOWED_ORIGINS`; `ProblemFilter`                                  |
-| `libs/policy-watch`    | Playwright `test` failing on policy refusals    | Web e2e and the dev behaviour suite: pages, frames, workers              |
-| `libs/roles`           | The role set and role decorators                | `@RequiresRole` / `@NoRoleRequired` on every api-user/api-admin route    |
-| `libs/logging`         | The shared JSON log format (one line per entry) | `severity`, `message`, `timestamp`; `LOG_LEVEL` (default INFO); `/nest`  |
-| `libs/contracts`       | OpenAPI 3.1 specs, the API source of truth      | `pnpm nx run contracts:lint-openapi`; [README](libs/contracts/README.md) |
-| `infra/k8s/surrealdb`  | SurrealDB on Kubernetes (Kustomize)             | [README](infra/k8s/surrealdb/README.md)                                  |
-| `infra/terraform`      | All cloud infrastructure (GCP, GKE, Cloud Run)  | [README](infra/terraform/README.md)                                      |
-| `infra/clerk`          | Clerk instance settings as code (Clerk CLI)     | [README](infra/clerk/README.md); the non-OpenTofu cloud config           |
-| `tools/docker`         | Dockerfiles: NestJS services, Next.js site      | `pnpm nx run <service>:container` (also `web`)                           |
+| Path                   | What                                             | Notes                                                                    |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `apps/web`             | Next.js (App Router) site                        | Tailwind v4 + shadcn/ui; reads api-public-read only                      |
+| `apps/api-public-read` | Anonymous public read API (NestJS/Express)       | DB login `service:api_public_read`, read-only                            |
+| `apps/api-user`        | The signed-in person's reads and commands        | DB login `service:api_user`; personal work runs as the person            |
+| `apps/api-admin`       | Moderation/admin API (restricted hostname)       | DB login `service:api_admin`                                             |
+| `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend           | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
+| `apps/workflow`        | Media result writer, Cloud Run                   | Only the media worker may call it; DB login `service:workflow`           |
+| `apps/media-worker`    | Media worker with Dapr, on the Raspberry Pi      | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
+| `apps/dev-seed`        | Dev-only Job: resets dev to dummy data           | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
+| `libs/secrets`         | Reads GCP Secret Manager via the SDK             | Fetched once at startup; missing secret = clear failure                  |
+| `libs/database`        | SurrealDB client (surrealdb.js), schema          | Own login per service; startup fails after 15 s if DB is down            |
+| `libs/story-cards`     | Public story cards and media link signing        | Shared by api-public-read and api-user                                   |
+| `libs/rating-queue`    | Sends the AI check's rating jobs, and its switch | Used by api-user, api-admin and workflow; `AI_CHECK` (default `off`)     |
+| `libs/health`          | `GET /health` → `{ status, service, db }`        | 503 when the DB is down; `/testing` boots an app in tests                |
+| `libs/auth`            | Clerk sign-in for api-user and api-admin         | Networkless JWT check, `user` row on first use, role guard; `/testing`   |
+| `libs/http`            | CORS allowlist and RFC 9457 problem responses    | `CORS_ALLOWED_ORIGINS`; `ProblemFilter`                                  |
+| `libs/policy-watch`    | Playwright `test` failing on policy refusals     | Web e2e and the dev behaviour suite: pages, frames, workers              |
+| `libs/roles`           | The role set and role decorators                 | `@RequiresRole` / `@NoRoleRequired` on every api-user/api-admin route    |
+| `libs/logging`         | The shared JSON log format (one line per entry)  | `severity`, `message`, `timestamp`; `LOG_LEVEL` (default INFO); `/nest`  |
+| `libs/contracts`       | OpenAPI 3.1 specs, the API source of truth       | `pnpm nx run contracts:lint-openapi`; [README](libs/contracts/README.md) |
+| `infra/k8s/surrealdb`  | SurrealDB on Kubernetes (Kustomize)              | [README](infra/k8s/surrealdb/README.md)                                  |
+| `infra/terraform`      | All cloud infrastructure (GCP, GKE, Cloud Run)   | [README](infra/terraform/README.md)                                      |
+| `infra/clerk`          | Clerk instance settings as code (Clerk CLI)      | [README](infra/clerk/README.md); the non-OpenTofu cloud config           |
+| `tools/docker`         | Dockerfiles: NestJS services, Next.js site       | `pnpm nx run <service>:container` (also `web`)                           |
 
 Services never call each other; each API only talks to SurrealDB (and, later, queues).
 

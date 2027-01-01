@@ -518,8 +518,8 @@ updates or deletes a row; a system user may (dev-seed's reset wipes and loads al
 - **`ratingConfig`**: one row per saved configuration: `version` (from 1; NONE = a tested draft, never
   live), `systemPrompt`, `areas` (`[{ key, title, guidance }]`, exactly those keys), `model`, `principles`
   (the `sharingPrinciples` version it is written against), `savedBy`, `at` (the database's time).
-  api-admin creates and reads; workflow reads. Two rows may hold the same version: api-admin must number
-  them.
+  api-admin creates and reads; workflow reads. A version number is used once (`ratingConfig_version`, a
+  unique index); any number of drafts have none.
 - **`storyRating`**: one row per rating or failed attempt: `story` (a `story` or a `ratingTestStory`),
   `file` (the transcript's `storyFile`), `config`, `main` and `areaScores` (area key to score; whole
   numbers 0 to 100), `error`, `at` (the database's time), `tookMs`. Only workflow creates; only api-admin

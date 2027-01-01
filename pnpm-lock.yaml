@@ -1032,6 +1032,21 @@ importers:
 
   libs/policy-watch: {}
 
+  libs/rating-queue:
+    dependencies:
+      '@google-cloud/pubsub':
+        specifier: ^6.3.2
+        version: 6.5.2(supports-color@8.1.1)
+      '@heisreal/database':
+        specifier: workspace:*
+        version: link:../database
+      '@heisreal/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@heisreal/secrets':
+        specifier: workspace:*
+        version: link:../secrets
+
   libs/roles:
     dependencies:
       '@nestjs/common':
