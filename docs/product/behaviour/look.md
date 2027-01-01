@@ -10,7 +10,7 @@ Next id: REQ-LOOK-057
 - **REQ-LOOK-037** Body text sits in a reading column of at most about 80 characters a line. [R1]
 - **REQ-LOOK-038** A page laid out in columns may be wider than the site's 1200 px content width, as long as no single column is wider than 1200 px. [J-2026-11-17-BRW]
 - **REQ-LOOK-039** In the header at 1280 px and wider with large text, the main links wrap onto more lines instead of running over the logo. [PR-257]
-- **REQ-LOOK-053** From 640 px wide until the header is one row, its first row has the logo, then "Share your story", the theme button and the account together at the end. Below a line across the window, the public links are centred. [BWF3]
+- **REQ-LOOK-053** From 640 px wide until the header is one row, its first row has the logo, then "Share your story", the theme button and, ending the row, the account. Below a line across the window, the links, including a staff member's "Admin", are centred together. [J-2027-01-01b]
 - **REQ-LOOK-055** Below 640 px, a Signed-in person's header has one button for the menu and their account: an outlined pill with the menu lines, then their letter in a circle. While the menu is open, the lines are a cross. [PH1]
 - **REQ-LOOK-056** Below 640 px, the theme button sits right beside what follows it at the header's right end: a Signed-in person's menu button, or a signed-out Visitor's "Sign in" and then the plain menu button. [PH1]
 - **REQ-LOOK-047** Every date and time the site shows is in UK time, whoever is looking and wherever they are. [DT-3]

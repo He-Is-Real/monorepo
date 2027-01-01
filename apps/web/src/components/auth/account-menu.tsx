@@ -75,8 +75,9 @@ export function Avatar({ name }: { name?: string }) {
  * What a signed-in person sees in the header from 640 px (phones have it all in one menu,
  * site-nav.tsx), from the design (authenticated/home-signed-in: avatar, first name, ▾): a compact
  * button no wider than the header's account slot (header-end.tsx), so it never pushes the header
- * onto a second row; the first name truncates to fit. It opens a panel with the full name, the
- * account links and Sign out. A chosen link closes it, and focus goes back to its button.
+ * onto a second row; the first name truncates to fit. Its end padding reaches past the header's
+ * content edge (`-mr-3`), so the ▾ itself ends where the row does. It opens a panel with the
+ * full name, the account links and Sign out. A chosen link closes it, and focus goes back to its button.
  */
 export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
   const [open, setOpen] = useState(false);
@@ -85,7 +86,7 @@ export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label={`Account: ${name}`}
-        className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-2 rounded-lg pr-2 pl-1 text-sm text-secondary-text transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"
+        className="inline-flex -mr-3 min-h-11 min-w-11 max-w-[calc(100%+0.75rem)] items-center justify-center gap-2 rounded-lg pr-2 pl-1 text-sm text-secondary-text transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"
       >
         <Avatar name={name} />
         <span

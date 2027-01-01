@@ -98,7 +98,7 @@ test.describe('two-row header', () => {
   });
 
   for (const { who, url, account, prepare, staff } of VISITORS)
-    test(`${who}: the account sits beside the other buttons, clear of a full-width line, over centred links (REQ-LOOK-053)`, async ({
+    test(`${who}: the account ends the row, clear of a full-width line, over centred links (REQ-LOOK-053)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: WIDTHS[0], height: 800 });
@@ -118,7 +118,7 @@ test.describe('two-row header', () => {
           await expectAllTargets(page);
           await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
 
-          // Together at the end: Share, the theme button, the account, 8 px apart.
+          // At the end: Share and the theme button 8 px apart, then the account.
           const logo = await box(
             page.getByRole('link', { name: 'He Is Real Today, home' }),
           );
@@ -128,16 +128,18 @@ test.describe('two-row header', () => {
             await box(account(page)),
           ];
           expect(row[1].x - right(row[0]), 'Share to theme').toBeCloseTo(8, 0);
-          expect(row[2].x - right(row[1]), 'theme to account').toBeCloseTo(
-            8,
-            0,
-          );
-          // A short name ends a little before the row does: its place keeps one width for every
-          // name (header.e2e.ts proves nothing moves as it loads).
-          const spare = width - 40 - right(row[2]);
-          expect(spare, 'space after the account').toBeGreaterThanOrEqual(-0.5);
-          expect(spare, 'space after the account').toBeLessThanOrEqual(
-            who === 'a short name' ? 48 : 0.5,
+          // The account ends the row: "Sign in" itself, or the ▾ of the person's button, drawn
+          // 4 px inside its icon. A short name's spare room is before it: its place keeps one
+          // width for every name (header.e2e.ts proves nothing moves as it loads).
+          const end =
+            who === 'signed out'
+              ? right(row[2])
+              : right(await box(account(page).locator('svg'))) - 4;
+          expect(end, "the account's end").toBeCloseTo(width - 40, 0);
+          const spare = row[2].x - right(row[1]);
+          expect(spare, 'theme to account').toBeGreaterThanOrEqual(7.5);
+          expect(spare, 'theme to account').toBeLessThanOrEqual(
+            who === 'a short name' ? 64 : 8.5,
           );
           expect(logo.x, "the logo's start").toBeCloseTo(40, 0);
 
@@ -158,7 +160,7 @@ test.describe('two-row header', () => {
             );
           }
 
-          // The public links: centred, one row, the same space between each; Admin follows them.
+          // The links, a staff member's Admin with them: centred, one row, evenly spaced.
           const links: Box[] = [];
           for (const link of await nav(page).getByRole('link').all())
             links.push(await box(link));
@@ -170,8 +172,8 @@ test.describe('two-row header', () => {
               0,
             );
           expect(
-            (links[0].x + right(links[5])) / 2,
-            'the middle of the public links',
+            (links[0].x + right(links[links.length - 1])) / 2,
+            'the middle of the links',
           ).toBeCloseTo(width / 2, 0);
         });
     });
@@ -212,7 +214,7 @@ test.describe('two-row header', () => {
     { width: 1024, largeText: true, oneLine: false },
   ];
   for (const { width, largeText, scrollbar = 0, oneLine } of ARRIVALS)
-    test(`at ${width} px${largeText ? ' with 200% text' : ''}${scrollbar ? ` with a ${scrollbar} px scrollbar` : ''} nothing moves when the Admin link appears (REQ-LOOK-053, REQ-ADM-007)`, async ({
+    test(`at ${width} px${largeText ? ' with 200% text' : ''}${scrollbar ? ` with a ${scrollbar} px scrollbar` : ''} the links are centred again when the Admin link appears, and nothing else moves (REQ-LOOK-053, REQ-ADM-007)`, async ({
       page,
     }) => {
       let release: () => void = () => undefined;
@@ -243,14 +245,6 @@ test.describe('two-row header', () => {
         header: await box(page.getByRole('banner')),
         share: await box(share(page)),
         theme: await box(theme(page)),
-        links: await nav(page)
-          .locator('a:not([data-staff-link])')
-          .evaluateAll((els) =>
-            els.map((el) => {
-              const { x, y } = el.getBoundingClientRect();
-              return { x, y };
-            }),
-          ),
       });
       const before = await places();
       await expect(nav(page).locator('[data-staff-link]')).toHaveCount(0);
@@ -258,7 +252,10 @@ test.describe('two-row header', () => {
       await expect(
         nav(page).getByRole('link', { name: 'Admin' }),
       ).toBeVisible();
-      expect(await places()).toEqual(before);
+      const after = await places();
+      // With large text Admin may need a line of its own.
+      if (largeText) after.header.height = before.header.height;
+      expect(after).toEqual(before);
 
       const links: Box[] = [];
       for (const link of await nav(page).getByRole('link').all())
@@ -271,8 +268,8 @@ test.describe('two-row header', () => {
       );
       if (!largeText)
         expect(
-          (links[0].x + right(links[5])) / 2,
-          'the middle of the public links',
+          (links[0].x + right(links[6])) / 2,
+          'the middle of the links',
         ).toBeCloseTo((width - scrollbar) / 2, 0);
     });
 
