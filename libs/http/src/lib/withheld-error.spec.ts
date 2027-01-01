@@ -18,6 +18,8 @@ describe('withheldError', () => {
 
   it('keeps no frames when the stack holds another message than the error', () => {
     const err = new Error(`Wibble\n${FAKE_FRAME}`);
+    // Read first: a source-map hook (Vitest's) writes the stack only when it is asked for.
+    expect(err.stack).toContain('Wibble');
     err.message = 'changed since';
     expect(withheldError(err).stack).toBe('Error: message withheld');
   });
