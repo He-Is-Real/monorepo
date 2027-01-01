@@ -46,7 +46,7 @@ const badIp = () =>
  * Trims a note exactly as the database's `string::trim` does: Unicode White_Space at either end
  * (U+0085 too; JavaScript's own trim() misses it and also strips U+FEFF, which the database keeps).
  */
-const trimNote = (text: string) =>
+export const trimNote = (text: string) =>
   text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
 
 const badNote = (message: string) => invalid('/note', 'block_note', message);

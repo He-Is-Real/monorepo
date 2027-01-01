@@ -35,11 +35,12 @@ export class TestResultsController {
       ? await this.store.results(id, role === 'Admin')
       : undefined;
     if (!found) throw new NotFoundException();
-    const { areas, run, data, summary, finalCheck } = found;
+    const { areas, run, changedSinceRun, data, summary, finalCheck } = found;
     return conditional(
       res,
       {
         run,
+        changedSinceRun,
         data: data.map(({ rating, ...story }) => ({
           ...story,
           rating: rating

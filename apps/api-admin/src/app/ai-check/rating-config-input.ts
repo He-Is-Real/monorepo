@@ -12,7 +12,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 /** One line ending, whatever the Admin's browser sends, so the same words always compare equal. */
 const lines = (text: string) => text.replace(/\r\n?/g, '\n');
 
-function onlyFields(
+export function onlyFields(
   value: unknown,
   fields: string[],
   pointer: string,

@@ -513,7 +513,8 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 
 Only api-admin and workflow read these tables. No person's session, api-user, api-public-read or
 housekeeping reads any of them, so no rating can reach "Download my data" or a public page. No service
-updates or deletes a row; a system user may (dev-seed's reset wipes and loads all three). Spec: `ai-check`.
+deletes a row, and the one update a service may make is api-admin's save of a test story; a system user may
+do both (dev-seed's reset wipes and loads all three). Spec: `ai-check`.
 
 - **`ratingConfig`**: one row per saved configuration: `version` (from 1; NONE = a tested draft, never
   live), `systemPrompt`, `areas` (`[{ key, title, guidance }]`, exactly those keys), `model`, `principles`
@@ -527,8 +528,11 @@ updates or deletes a row; a system user may (dev-seed's reset wipes and loads al
   needs its person live and bumps their fence (`storyRating_fence`); the story's delete takes it (`story_erasure_cascade`), whoever deletes it.
 - **`ratingTestStory`**: `title`, `body`, `primaryFormat`, `themeRefs` and `transcript` with `story`'s and
   `storyFile`'s types and limits; `expected` `{ min, max }`, refused unless both are whole numbers 0 to
-  100 and `min` is not above `max`; `expectedNote` (not blank); `heldBack`. api-admin and workflow read;
-  no service writes. Deleting a theme leaves its link on a test story.
+  100 and `min` is not above `max`; `expectedNote` (not blank); `heldBack`; `version` (from 1, one more each
+  save, whatever is sent), `changedBy` (the staff member who last saved it) and `changedAt` (the database's
+  time), both NONE until then. api-admin and workflow read; api-admin updates; no service creates or deletes.
+  `ratingTestStory_save` refuses a service's update that changes any field but `expected`, `expectedNote` and
+  those three, or that doesn't itself name an existing `user` as `changedBy`. Deleting a theme leaves its link on a test story.
 
 ### System (`schema-01-system.surql`)
 
