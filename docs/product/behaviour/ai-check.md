@@ -31,3 +31,16 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 ## Whether it is on
 
 - **REQ-AIC-021** Whether the AI check is on or off, Moderators and Admins can see if submitted stories are sent to the AI now, and if test stories are. They see nothing else about how the check is set up. [AICB-1]
+
+## How a rating is made
+
+- **REQ-AIC-022** When a person sends a written story for review, the AI check rates it at once, each time it is sent. [AIM-6]
+- **REQ-AIC-023** When a video or audio story waiting for review gets its transcript, the AI check rates it. A video or audio story without a transcript never reaches the AI. [AIM-16]
+- **REQ-AIC-024** The AI gets a story's title, theme names and words (the written body or the transcript). It never gets the byline, anything that names the person's account, file ids or a Moderator's note. [AIM-15]
+- **REQ-AIC-025** When the AI check rates a story, it asks one question for each area of the configuration, made from the area's title and guidance. [AIM-18]
+- **REQ-AIC-026** Each area's rating is a whole number from 0 to 100: 0 clearly fails, about 25 mostly fails, about 50 is unclear or mixed, about 75 mostly passes and 100 clearly passes. [AIM-4]
+- **REQ-AIC-027** A story's main rating is its lowest area's, worked out by our system. The AI is never asked for a main rating. [AIM-3]
+- **REQ-AIC-028** When a story is rated again, the new rating is added and the earlier ones stay until the story is deleted. [AIM-9]
+- **REQ-AIC-029** When the AI fails to answer, the AI check tries up to 3 times in all, a few seconds apart. Then it keeps a failed rating with the reason and no numbers, and does not try again on its own. [AIM-12]
+- **REQ-AIC-030** When the month's spending limit for the AI is reached, the AI check stops asking and keeps a paused rating with no numbers. [AIM-12]
+- **REQ-AIC-031** Sending a story and deciding on it never wait for a rating. [AIM-12]

@@ -67,6 +67,10 @@ export const LOG_FIELDS: readonly string[] = [
   'external.kms.calls',
   'external.kms.ms',
   'external.kms.status',
+  // workflow's AI check: its calls for ratings.
+  'external.openrouter.calls',
+  'external.openrouter.ms',
+  'external.openrouter.status',
   // Housekeeping's hand-run media resend: its publishes to media-jobs.
   'external.pubsub.calls',
   'external.pubsub.ms',
@@ -132,7 +136,12 @@ export const LOG_FIELDS: readonly string[] = [
   'process.uptime_ms',
   'rate_limit.decision',
   'rate_limit.group',
+  // The AI check's rating job (workflow): the configuration, the release that answered, and the cost
+  // in dollars. Never the words, the prompt or an area.
   'rating.config_id',
+  'rating.cost_usd',
+  'rating.input_tokens',
+  'rating.model',
   // Ratings the AI check was asked for that couldn't be put on rating-jobs (libs/rating-queue).
   'rating.unsent_count',
   'reason',
