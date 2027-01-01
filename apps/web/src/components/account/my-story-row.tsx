@@ -403,8 +403,8 @@ function StoryActions({
         onCancel={onCancelEdit}
       >
         <p>
-          It comes off the site straight away, and goes back on once it has
-          been approved again.
+          It comes off the site straight away, and goes back on once it has been
+          approved again.
         </p>
       </Confirm>
     );
