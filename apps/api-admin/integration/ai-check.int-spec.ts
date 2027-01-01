@@ -2,9 +2,12 @@ import type { HttpException } from '@nestjs/common';
 import {
   agreeAll,
   createPeople,
+  answered,
   draft,
+  processed,
   rows,
   run,
+  step,
   submit,
   TestDatabase,
   trustSubmitters,
@@ -12,13 +15,23 @@ import {
 import type { AiCheckMode, RatingJob } from '@heisreal/rating-queue';
 import { RecordId, type Surreal } from 'surrealdb';
 import { AiChecks } from '../src/app/ai-check/ai-checks';
+import {
+  aiCheckState,
+  type RatingFacts,
+} from '../src/app/ai-check/ai-check-state';
 import { ChecksStore } from '../src/app/ai-check/checks.store';
 import {
   type ConfigInput,
   RatingConfigsStore,
 } from '../src/app/ai-check/rating-configs.store';
 import { RatingsStore } from '../src/app/ai-check/ratings.store';
+import { StoryRatingsStore } from '../src/app/ai-check/story-ratings.store';
 import { TestStoriesStore } from '../src/app/ai-check/test-stories.store';
+import { decodeCursor, encodeCursor } from '../src/app/moderation/list-query';
+import {
+  type ListQuery,
+  ModerationStore,
+} from '../src/app/moderation/moderation.store';
 
 const MINUTE = 60_000;
 const BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -56,6 +69,10 @@ describe('the AI check (api-admin)', () => {
   let configs: RatingConfigsStore;
   let ratings: RatingsStore;
   let tests: TestStoriesStore;
+  let storyRatings: StoryRatingsStore;
+  let moderation: ModerationStore;
+  let adminDb: Surreal;
+  let ann: Surreal;
   let sent: RatingJob[];
   let checksIn: (mode: AiCheckMode) => AiChecks;
 
@@ -100,6 +117,9 @@ describe('the AI check (api-admin)', () => {
     migrator = await t.migrator();
     workflow = await t.service('workflow');
     const db = await t.service('api_admin');
+    adminDb = db;
+    storyRatings = new StoryRatingsStore(db);
+    moderation = new ModerationStore(db);
     configs = new RatingConfigsStore(db);
     ratings = new RatingsStore(db);
     tests = new TestStoriesStore(db);
@@ -111,10 +131,11 @@ describe('the AI check (api-admin)', () => {
     await createPeople(t, {
       admin: 'user_admin',
       other: 'user_other',
+      moderator: 'user_mod',
       ann: 'user_ann',
     });
     await trustSubmitters(t, 'ann');
-    const ann = await t.person('user_ann');
+    ann = await t.person('user_ann');
     await agreeAll(ann);
     await draft(ann, 'ann_s');
     await submit(ann, 'ann_s');
@@ -482,6 +503,187 @@ describe('the AI check (api-admin)', () => {
       expect(await configs.lastCheckedStory()).toBeNull();
       await rate(ratingId(at, 3), 'story:ann_s', live.id, { main: 35 });
       expect(await configs.lastCheckedStory()).toBe('ann_s');
+    });
+  });
+
+  describe('a story’s rating', () => {
+    const stateOf = async (id: string, mode: AiCheckMode = 'all', now?: Date) =>
+      aiCheckState(
+        (await storyRatings.story(id)).facts,
+        checksIn(mode).ratesStories,
+        now,
+      );
+    const list = async (over: Partial<ListQuery> = {}) =>
+      (
+        await moderation.list({
+          state: 'pending',
+          sort: 'rating',
+          themes: [],
+          format: undefined,
+          q: undefined,
+          after: undefined,
+          take: 50,
+          drafts: false,
+          ...over,
+        })
+      ).rows;
+
+    it('shows the newest since the story was last sent, never a draft’s, and lists every run (REQ-AIC-032, REQ-AIC-035)', async () => {
+      const { id } = await save(1);
+      const trial = await save(null, config({ systemPrompt: 'Draft' }));
+      await rate(ratingId(Date.now(), 1), 'story:ann_s', id, { main: 30 });
+      await rate(ratingId(Date.now(), 2), 'story:ann_s', id, { main: 40 });
+      await rate(ratingId(Date.now(), 3), 'story:ann_s', trial.id, { main: 5 });
+      expect(await stateOf('ann_s')).toMatchObject({
+        state: 'rated',
+        main: 40,
+      });
+      expect(
+        (await list()).find((r) => r.id === 'ann_s')?.rating?.rating?.main,
+      ).toBe(40);
+
+      await step(ann, 'ann_s', 'editStarted');
+      await submit(ann, 'ann_s');
+      expect((await stateOf('ann_s')).state).toBe('queued');
+      const { runs } = await storyRatings.story('ann_s');
+      expect(runs.map((r) => [r.main, r.config.version])).toEqual([
+        [40, 1],
+        [30, 1],
+      ]);
+      // "Check again": the version in use, and the answer names the rating to wait for.
+      const { ratingId: asked } = await checksIn('all').again('ann_s');
+      expect(sent).toEqual([
+        {
+          ratingId: asked,
+          subject: { kind: 'story', id: 'ann_s' },
+          configId: id,
+        },
+      ]);
+    });
+
+    it('says why there is none: queued, lost, off, failed or paused until next month (REQ-AIC-033)', async () => {
+      const { id } = await save(1);
+      const later = (ms: number) => new Date(Date.now() + ms);
+      expect((await stateOf('ann_s')).state).toBe('queued');
+      expect((await stateOf('ann_s', 'all', later(11 * MINUTE))).state).toBe(
+        'failed',
+      );
+      expect((await stateOf('ann_s', 'test-stories')).state).toBe('off');
+
+      await rate(ratingId(Date.now(), 1), 'story:ann_s', id, {
+        error: 'unavailable',
+      });
+      expect((await stateOf('ann_s', 'off')).state).toBe('failed');
+      await rate(ratingId(Date.now(), 2), 'story:ann_s', id, {
+        error: 'paused',
+      });
+      const { facts } = await storyRatings.story('ann_s');
+      expect(facts.rating?.error).toBe('paused');
+      const december: RatingFacts = {
+        ...facts,
+        rating: { error: 'paused', at: '2026-12-31T23:59:00Z' },
+      };
+      expect(
+        aiCheckState(december, true, new Date('2026-12-31T23:59:59Z')),
+      ).toMatchObject({ state: 'paused', resumesOn: '2027-01-01' });
+      expect(
+        aiCheckState(december, true, new Date('2027-01-01T00:00:00Z')).state,
+      ).toBe('failed');
+    });
+
+    it('a video waits for its transcript, then is queued from when it was made; without one it can’t be checked (REQ-AIC-033, REQ-AIC-037)', async () => {
+      await save(1);
+      await draft(ann, 'ann_v', { primaryFormat: 'video', body: undefined });
+      await run(
+        migrator,
+        `CREATE storyFile:vid CONTENT { story: story:ann_v, person: user:ann, format: 'video',
+           contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d };
+         UPDATE story:ann_v SET mediaFile = storyFile:vid;`,
+      );
+      await submit(ann, 'ann_v');
+      const code = () =>
+        checksIn('all')
+          .again('ann_v')
+          .then(
+            () => 'asked',
+            (err: HttpException) =>
+              (err.getResponse() as { code: string }).code,
+          );
+      const reentered = async () => {
+        sent = [];
+        await checksIn('all').reenteredReview('ann_v');
+        return sent.length;
+      };
+      expect((await stateOf('ann_v')).state).toBe('waitingForTranscript');
+      expect(await reentered()).toBe(0);
+      expect(await code()).toBe('transcript_not_ready');
+      await processed(workflow, 'ann_v', { transcribed: false });
+      await answered(workflow, 'ann_v');
+      expect((await stateOf('ann_v')).state).toBe('missingTranscript');
+      expect(await code()).toBe('transcript_unavailable');
+      expect(await reentered()).toBe(0);
+      await run(
+        workflow,
+        `UPDATE storyFile:vid SET transcript = [{ startMs: 0, text: 'Xyzzy' }]`,
+      );
+      expect((await stateOf('ann_v')).state).toBe('queued');
+      expect(await code()).toBe('asked');
+      expect(await reentered()).toBe(1);
+    });
+
+    it('sorts the waiting stories lowest rating first, unrated last, across pages (REQ-AIC-034)', async () => {
+      const { id } = await save(1);
+      for (const s of ['ann_1', 'ann_2', 'ann_3', 'ann_4']) {
+        await draft(ann, s);
+        await submit(ann, s);
+      }
+      await rate(ratingId(Date.now(), 1), 'story:ann_1', id, { main: 60 });
+      await rate(ratingId(Date.now(), 2), 'story:ann_2', id, { main: 20 });
+      await rate(ratingId(Date.now(), 3), 'story:ann_3', id, { main: 60 });
+      await rate(ratingId(Date.now(), 4), 'story:ann_4', id, {
+        error: 'unavailable',
+      });
+      const all = (await list()).map((r) => r.id);
+      expect(all.slice(0, 3)).toEqual(['ann_2', 'ann_1', 'ann_3']);
+      expect(all.indexOf('ann_s')).toBeLessThan(all.indexOf('ann_4'));
+
+      /** Every page of one story each, as the route pages them; `between` runs after the first. */
+      const paged = async (between?: () => Promise<unknown>) => {
+        const ids: string[] = [];
+        let after: ListQuery['after'];
+        for (;;) {
+          const [row] = await list({ take: 1, after });
+          if (!row || ids.length > all.length) return ids;
+          ids.push(row.id);
+          if (ids.length === 1) await between?.();
+          after = decodeCursor(encodeCursor('rating', row), 'rating');
+        }
+      };
+      expect(await paged()).toEqual(all);
+      // Ratings that land between two pages wait for the next first page: none repeats or is skipped.
+      expect(
+        await paged(async () => {
+          await rate(ratingId(Date.now(), 5), 'story:ann_2', id, { main: 90 });
+          await rate(ratingId(Date.now(), 6), 'story:ann_4', id, { main: 10 });
+          await rate(ratingId(Date.now(), 7), 'story:ann_3', id, {
+            error: 'unavailable',
+          });
+        }),
+      ).toEqual(all);
+      expect((await list()).map((r) => r.id).slice(0, 3)).toEqual([
+        'ann_4',
+        'ann_1',
+        'ann_2',
+      ]);
+    });
+
+    it('a story that isn’t waiting and has no rating shows nothing, and none is asked for (REQ-AIC-033, REQ-AIC-037)', async () => {
+      await draft(ann, 'ann_r');
+      await submit(ann, 'ann_r');
+      await step(adminDb, 'ann_r', 'rejected');
+      expect((await stateOf('ann_r')).state).toBeNull();
+      await checksIn('all').reenteredReview('ann_r');
+      expect(sent).toEqual([]);
     });
   });
 });

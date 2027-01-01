@@ -44,3 +44,12 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-029** When the AI fails to answer, the AI check tries up to 3 times in all, a few seconds apart. Then it keeps a failed rating with the reason and no numbers, and does not try again on its own. [AIM-12]
 - **REQ-AIC-030** When the month's spending limit for the AI is reached, the AI check stops asking and keeps a paused rating with no numbers. [AIM-12]
 - **REQ-AIC-031** Sending a story and deciding on it never wait for a rating. [AIM-12]
+
+## What Moderators see
+
+- **REQ-AIC-032** While a story has a rating made with a saved version since it last entered "Waiting for review", Moderators and Admins see its main rating in the list and on its review page, never a draft's. [AIM-7]
+- **REQ-AIC-033** While a waiting story has no rating, Moderators and Admins see why: queued, waiting for its transcript, missing its transcript, couldn't be made, paused this month, or off. When none has come 10 minutes after the words were ready, it couldn't be made. [AICB-1]
+- **REQ-AIC-034** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
+- **REQ-AIC-035** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
+- **REQ-AIC-036** A rating that arrives never refuses a Moderator's decision. [AIM-12]
+- **REQ-AIC-037** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]

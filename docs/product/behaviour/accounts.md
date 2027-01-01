@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: `docs/db-permissions.md#people-schema-02-peoplesurql`
-Next id: REQ-ACC-072
+Next id: REQ-ACC-073
 
 ## Contents
 
@@ -41,17 +41,18 @@ Next id: REQ-ACC-072
 - **REQ-ACC-016** When the `@heisreal.today` email is taken off a staff account, the person loses staff powers within about a minute. [S-5]
 - **REQ-ACC-017** A User shares stories, hearts stories and manages their own account. [G24]
 - **REQ-ACC-018** A Moderator works the moderators' list (every story not on the site, except drafts never sent): approve, send back, reject, take down, show again and put back in the waiting list. [G24]
-- **REQ-ACC-019** An Admin does everything a Moderator does, plus drafts never sent on the moderators' list, deleting a story, themes, submission limits, legal texts, "approve anyway", the block list and the Staff page. [G24]
+- **REQ-ACC-019** An Admin does everything a Moderator does, plus drafts never sent on the moderators' list, deleting a story, themes, submission limits, legal texts, "approve anyway", the block list and changing the staff list. [J-2027-01-01c]
 
 ## Staff
 
-- **REQ-ACC-020** On the Staff page (`/admin/staff`), an Admin adds, changes and removes Moderators and Admins; only Admins can see or change the staff list. [S-1]
+- **REQ-ACC-020** On the Staff page (`/admin/staff`), an Admin adds, changes and removes Moderators and Admins; nobody else can change the staff list (what a Moderator sees: REQ-ACC-072). [J-2027-01-01c]
+- **REQ-ACC-072** When a Moderator opens the Staff page, they read the same staff list as an Admin, with nothing on the page that changes it, and one line says only an Admin can change it. [J-2027-01-01c]
 - **REQ-ACC-021** Only `@heisreal.today` emails can be staff. [G7]
 - **REQ-ACC-057** The staff list holds, for each staff member, their work email, their role (Moderator or Admin), who added them and when; the Staff page shows them. [S-1]
 - **REQ-ACC-058** Who added a staff member, and when, is recorded once, as the adding Admin's email, and a change of role keeps it. [S-6]
 - **REQ-ACC-065** On the Staff page, a baseline admin the system added itself reads "Added by the deploy". [PR-214]
 - **REQ-ACC-022** When an Admin adds or changes someone who has no account with that email, the page refuses with "Ask them to create an account first, then add them."; there are no invitations. [S-7]
-- **REQ-ACC-066** The Staff page says that a person must create an account with their work email before an Admin can add them. [RQ-44]
+- **REQ-ACC-066** To an Admin, the Staff page says that a person must create an account with their work email before they can be added. [J-2027-01-01c]
 - **REQ-ACC-023** When an Admin removes a listed person who has no account, the system only takes them off the staff list. [RQ-44]
 - **REQ-ACC-024** When an Admin saves a staff change, the role is set on the person's sign-in account and on the staff list, and takes effect within about a minute. [S-1]
 - **REQ-ACC-025** When an Admin removes or demotes the last Admin, or two Admins remove or demote each other at the same moment, the change that would leave no Admin is refused: there is always at least one Admin. [S-1]

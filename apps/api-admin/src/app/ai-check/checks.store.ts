@@ -5,6 +5,8 @@ import type { Surreal } from 'surrealdb';
 
 /** What is known of a story before the AI is asked to rate it. */
 export interface CheckSubject {
+  /** A story: whether it is waiting for review now. */
+  waiting?: boolean;
   /** Its transcript, when it needs one and has none. */
   transcript?: 'coming' | 'unavailable' | null;
 }
@@ -25,7 +27,8 @@ export class ChecksStore {
     const [rows] = (await runQuery(
       this.db,
       kind === 'story'
-        ? `SELECT fn::story::transcript_state($this) AS transcript
+        ? `SELECT fn::story::transcript_state($this) AS transcript,
+               currentStatus.status = 'pending' AS waiting
              FROM type::record('story', $id) WHERE currentStatus != NONE;`
         : `SELECT IF primaryFormat != 'written' AND transcript = NONE { 'unavailable' } AS transcript
              FROM type::record('ratingTestStory', $id) WHERE heldBack = false;`,

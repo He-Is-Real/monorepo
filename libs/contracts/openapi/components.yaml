@@ -930,6 +930,7 @@ components:
           updatedAt,
           mediaProblem,
           approvalWait,
+          aiCheck,
         ]
       properties:
         id:
@@ -997,6 +998,109 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ApprovalWait'
             - type: 'null'
+
+        aiCheck:
+          type: object
+          description: The AI check of it, for staff only.
+          required: [state, main]
+          additionalProperties: false
+          properties:
+            state:
+              $ref: '#/components/schemas/AiCheckState'
+            main:
+              type: [integer, 'null']
+              minimum: 0
+              maximum: 100
+              description: The main rating; `null` unless `rated`.
+
+    RatingError:
+      type: [string, 'null']
+      enum:
+        [
+          paused,
+          no_credit,
+          unavailable,
+          refused,
+          bad_answer,
+          wrong_model,
+          model_unknown,
+          null,
+        ]
+      description: Why the rating couldn't be made; `null` when it was. `paused`, the month's budget is spent.
+
+    AiCheckState:
+      type: [string, 'null']
+      enum:
+        [
+          rated,
+          paused,
+          failed,
+          'off',
+          waitingForTranscript,
+          missingTranscript,
+          queued,
+          null,
+        ]
+      description: |
+        Where the AI's rating of a story stands, counting only ratings made with a saved version since
+        the story last entered "Waiting for review".
+        - `rated`: the newest has a main rating.
+        - `paused`: the newest was refused because this month's budget is spent.
+        - `failed`: the newest failed, or none came within 10 minutes of the words being ready.
+        - `off`: no rating, and stories aren't sent to the AI now.
+        - `waitingForTranscript`, `missingTranscript`: no rating, as the transcript is still being
+          made or couldn't be.
+        - `queued`: no rating yet.
+        - `null`: no rating, and the story isn't waiting for review.
+
+    StoryAiCheck:
+      type: object
+      description: |
+        The AI check of a story, for staff only. A rating never changes the story, its `version` or its
+        `reviewTag`, so one that lands never refuses a decision.
+      required: [state, resumesOn, runs]
+      additionalProperties: false
+      properties:
+        state:
+          $ref: '#/components/schemas/AiCheckState'
+        resumesOn:
+          type: [string, 'null']
+          format: date
+          description: With `paused`, the day ratings start again; `null` otherwise.
+        runs:
+          type: array
+          description: |
+            Every rating of it with a saved version, newest first, those from before it was last sent
+            included. The oldest is run 1.
+          items:
+            $ref: '#/components/schemas/StoryRatingRun'
+
+    StoryRatingRun:
+      type: object
+      description: One rating of a story, or a failed attempt.
+      required: [id, at, configId, configVersion, main, error, areas]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        configId:
+          type: string
+        configVersion:
+          type: integer
+          minimum: 1
+        main:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100
+        error:
+          $ref: '#/components/schemas/RatingError'
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AreaScore'
 
     ApprovalWait:
       type: object
@@ -1080,6 +1184,7 @@ components:
           themes,
           submittedAt,
           approvalWait,
+          aiCheck,
           senderIp,
           senderIpBlocked,
           senderEmail,
@@ -1158,6 +1263,8 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ApprovalWait'
             - type: 'null'
+        aiCheck:
+          $ref: '#/components/schemas/StoryAiCheck'
         senderIp:
           type: [string, 'null']
           description: |
@@ -2339,19 +2446,7 @@ components:
           maximum: 100
           description: The lowest area's score; `null` when the rating failed.
         error:
-          type: [string, 'null']
-          enum:
-            [
-              paused,
-              no_credit,
-              unavailable,
-              refused,
-              bad_answer,
-              wrong_model,
-              model_unknown,
-              null,
-            ]
-          description: Why the rating couldn't be made; `null` when it was. `paused`, the month's budget is spent.
+          $ref: '#/components/schemas/RatingError'
         areas:
           type: array
           items:
@@ -2473,19 +2568,7 @@ components:
                   minimum: 0
                   maximum: 100
                 error:
-                  type: [string, 'null']
-                  enum:
-                    [
-                      paused,
-                      no_credit,
-                      unavailable,
-                      refused,
-                      bad_answer,
-                      wrong_model,
-                      model_unknown,
-                      null,
-                    ]
-                  description: Why the rating couldn't be made; `null` when it was. `paused`, the month's budget is spent.
+                  $ref: '#/components/schemas/RatingError'
                 areas:
                   type: array
                   items:

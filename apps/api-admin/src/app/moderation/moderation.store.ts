@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { retryOnConflict, runQuery, SURREAL } from '@heisreal/database';
 import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
+import type { RatingFacts } from '../ai-check/ai-check-state';
+import { ratingFacts } from '../ai-check/story-ratings.store';
 import type { RecordId, Surreal } from 'surrealdb';
 import {
   type Decision,
@@ -36,9 +38,11 @@ export type RowState = Exclude<ListState, 'all'>;
 /**
  * The list's orders. `oldest` (the default, the old queue's) and `newest` by when the
  * story entered its state; `changed` by when the story last changed, newest first. Each breaks
- * ties by the row's id, the same way round, so paging never repeats or skips a row.
+ * ties by the row's id, the same way round, so paging never repeats or skips a row. `rating`, for
+ * stories waiting for review only, by the AI check's main rating, lowest first; those without one
+ * come last, and equal ones oldest first.
  */
-export const SORTS = ['oldest', 'newest', 'changed'] as const;
+export const SORTS = ['oldest', 'newest', 'changed', 'rating'] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** What each row shows of the story: no words beyond the title, no files, no submitter. */
@@ -122,11 +126,16 @@ function loggedWhere(state: ListState): string {
   }
 }
 
-/** Where a page starts after the cursor (`$after` = [time, id] or NONE), for `paging`. */
+/** Above every rating, so a story without one comes last. */
+const UNRATED = 101;
+
+/** Where a page starts after the cursor (`$after`: ListQuery.after, or NONE), for `paging`. */
 const CURSOR_LET = `
   LET $c = IF $after != NONE { <datetime> $after[0] };
   LET $cEntry = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
-  LET $cStory = IF $after != NONE { type::record('story', $after[1]) };`;
+  LET $cStory = IF $after != NONE { type::record('story', $after[1]) };
+  LET $cRank = $after[2];
+  LET $asOf = IF $after[3] != NONE { <datetime> $after[3] } ELSE { time::now() };`;
 
 /**
  * The rows after the cursor, and the order, by sort: `t` is the sort's time, `id` the row's own
@@ -140,6 +149,27 @@ function paging(sort: Sort, t: string, cid: '$cEntry' | '$cStory') {
     order: `ORDER BY ${sort === 'changed' ? 'updatedAt' : 'since'} ${dir}, key ${dir}`,
   };
 }
+
+/** What a row of a logged state shows, read from its status entry; after `$whys`. */
+const ROW_FIELDS = `record::id(id) AS key, record::id(story) AS id, action, at AS since,
+    ${LIST_FIELDS('story')},
+    {
+      LET $story = story;
+      array::max(SELECT VALUE at FROM storyStatusLog WITH INDEX storyStatusLog_story
+        WHERE story = $story AND action = 'sent')
+    } AS sentAt,
+    {
+      LET $id = id;
+      LET $why = array::first(SELECT VALUE why FROM $whys WHERE id = $id);
+      IF $why = NONE { { state: status, mediaProblem: ${MEDIA_PROBLEM('story')} } }
+      ELSE IF $why.problem = NONE { { state: 'processing', wait: $why.wait } }
+      ELSE { { state: status, mediaProblem: $why.problem } }
+    } AS standing,
+    {
+      LET $story = story;
+      LET $entry = { status: status };
+      ${ratingFacts()}
+    } AS rating`;
 
 /**
  * A logged state: the status entries the story points at (its current state), on the status
@@ -162,21 +192,38 @@ function loggedSql(state: ListState, sort: Sort) {
       ${p.after}
     ${p.order} LIMIT $take).map(|$p| $p.id);
   LET $whys = (SELECT * FROM $judged WHERE id INSIDE $page);`,
-    rows: `SELECT record::id(id) AS key, record::id(story) AS id, action, at AS since,
-    ${LIST_FIELDS('story')},
-    {
-      LET $story = story;
-      array::max(SELECT VALUE at FROM storyStatusLog WITH INDEX storyStatusLog_story
-        WHERE story = $story AND action = 'sent')
-    } AS sentAt,
-    {
-      LET $id = id;
-      LET $why = array::first(SELECT VALUE why FROM $whys WHERE id = $id);
-      IF $why = NONE { { state: status, mediaProblem: ${MEDIA_PROBLEM('story')} } }
-      ELSE IF $why.problem = NONE { { state: 'processing', wait: $why.wait } }
-      ELSE { { state: status, mediaProblem: $why.problem } }
-    } AS standing
+    rows: `SELECT ${ROW_FIELDS}
   FROM $page ${p.order}`,
+  };
+}
+
+/**
+ * As loggedSql, in the `rating` order: each waiting story's rating is read first, to sort by. They
+ * number in the tens, so no stored sort key is needed. Every page sorts by the ratings there were
+ * at the first one (`$asOf`), so one that lands between two pages makes no story repeat or go missing.
+ */
+function ratedSql(state: ListState) {
+  const order = 'ORDER BY rank ASC, since ASC, key ASC';
+  return {
+    page: `
+  LET $ranked = (SELECT id, record::id(id) AS key, at AS since, {
+      LET $story = story;
+      LET $entry = { status: status };
+      LET $facts = ${ratingFacts('$asOf')};
+      $facts.rating.main ?? ${UNRATED}
+    } AS rank
+    FROM storyStatusLog WITH INDEX storyStatusLog_queue
+    WHERE ${loggedWhere(state)} ${FILTERS('story.')});
+  LET $ranks = (SELECT * FROM $ranked
+    WHERE $c = NONE OR [rank, since, id] > [$cRank, $c, $cEntry]
+    ${order} LIMIT $take);
+  LET $page = $ranks.map(|$r| $r.id);
+  LET $whys = (SELECT * FROM $judged WHERE id INSIDE $page);`,
+    rows: `SELECT ${ROW_FIELDS}, {
+      LET $id = id;
+      array::first(SELECT VALUE rank FROM $ranks WHERE id = $id)
+    } AS rank, $asOf AS asOf
+  FROM $page ${order}`,
   };
 }
 
@@ -203,7 +250,8 @@ function draftsSql(sort: Sort): string {
 function listSql({ state, sort, drafts }: ListQuery): string {
   const start = STORY_FILTERS_LET + CURSOR_LET;
   if (state === 'draft') return `${start} ${draftsSql(sort)};`;
-  const { page, rows } = loggedSql(state, sort);
+  const { page, rows } =
+    sort === 'rating' ? ratedSql(state) : loggedSql(state, sort);
   if (state !== 'all' || !drafts) return `${start} ${page} ${rows};`;
   const { order } = paging(sort, 'since', '$cEntry');
   return `${start} ${page}
@@ -299,6 +347,11 @@ export interface ListRow {
   title: string;
   primaryFormat: string;
   themes: { id: string; name?: Opt<string> }[];
+  /** On a row with a status entry: what its AI check's state is worked out from. */
+  rating?: Opt<RatingFacts>;
+  /** With the `rating` sort: what the row is sorted by, and when the first page was read. */
+  rank?: number;
+  asOf?: string;
   standing: {
     state: RowState;
     mediaProblem?: Opt<string>;
@@ -439,8 +492,11 @@ export interface ListQuery {
   themes: string[];
   format: string | undefined;
   q: string | undefined;
-  /** The last row's [sort time, id] on the page before; undefined for the first page. */
-  after: [string, string] | undefined;
+  /**
+   * The last row's [sort time, id] on the page before, and with the `rating` sort its rank
+   * and when the first page was read; undefined for the first page.
+   */
+  after: [string, string] | [string, string, number, string] | undefined;
   take: number;
   /** Count drafts never sent too, and list them in `all` (Admins only). */
   drafts: boolean;
