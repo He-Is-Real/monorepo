@@ -803,12 +803,16 @@ sends no Content-Security-Policy yet; when one comes, it needs `script-src` and 
 | First setup: the buttons (once) | Dashboard (sandbox) → Payment Links → open each link → **Buy button** → Copy code. From each snippet keep `buy-button-id` (and the `publishable-key`, the same in both), put them and the portal URL in `web_donations` in `live/dev/gcp/main.tf`, and apply gcp                                                                                                                              |
 | Rotate the key                  | create a new restricted key as above, add it as a new version (same command), roll the old one in the Dashboard                                                                                                                                                                                                                                                                               |
 
-**An apply that fails half-way.** If an apply creates the donor portal in Stripe and then fails, its
-state is tainted, and every later `tofu-apply.yml` run plans to deactivate it and make another
-(`delete,create`) in wave 1, with no approval stop. Before the next run:
+**An apply that fails half-way.** An apply can create the donor portal in Stripe and then fail. Every
+later `tofu-apply.yml` run then plans another portal in wave 1, with no approval stop. Before the next
+run, run `tools/scripts/tf.sh stripe plan` and read what it says about
+`module.stripe.stripe_billing_portal_configuration.donors`:
 
-1. Run `tools/scripts/tf.sh stripe untaint module.stripe.stripe_billing_portal_configuration.donors`.
-2. Run `tools/scripts/tf.sh stripe plan` and check that it no longer replaces the portal.
+- **"is tainted, so must be replaced"**: run `tools/scripts/tf.sh stripe untaint <that address>`.
+- **"will be created"**, though the Dashboard already has the portal: run
+  `tools/scripts/tf.sh stripe import <that address> <the portal's bpc_… id>`.
+
+Then plan again and check that it neither creates nor replaces the portal.
 
 **Changing an amount** (the one-off minimum or starting amount, or the monthly unit) makes a new
 price, since Stripe's prices can't change, and so a **new Payment Link**: a link's price can't be
@@ -825,6 +829,10 @@ that apply** until gcp applies the new ID. Either:
 module.stripe.stripe_price.one_off`, or the `monthly` pair). The apply then only creates the new
   price and link. Switch `web_donations` to the new button, apply gcp, then archive the old link
   and price in the Dashboard.
+
+**A new monthly unit also affects donors who already give.** Their gifts stay on the old price, and the
+portal then offers only the new one, so they could probably no longer change their amount there. Once
+real donors exist, ask the owner what should happen to them before changing it.
 
 Anything deactivated or archived in the Dashboard (a link, a price, the product, the portal) is
 drift: OpenTofu pins `active = true`, so the next plan turns it back on.

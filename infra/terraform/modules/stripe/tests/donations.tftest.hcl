@@ -107,4 +107,12 @@ run "monthly_donors_can_change_their_amount" {
     )
     error_message = "In Stripe's portal, monthly donors change their gift to any quantity from 1 to monthly.max_quantity."
   }
+
+  assert {
+    condition = (
+      stripe_payment_link.monthly.line_items[0].adjustable_quantity.minimum == 1 &&
+      stripe_payment_link.monthly.line_items[0].adjustable_quantity.maximum == 50
+    )
+    error_message = "The monthly Payment Link has the portal's limits: 1 to monthly.max_quantity."
+  }
 }
