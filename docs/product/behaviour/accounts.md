@@ -45,7 +45,7 @@ Next id: REQ-ACC-073
 
 ## Staff
 
-- **REQ-ACC-020** On the Staff page (`/admin/staff`), an Admin adds, changes and removes Moderators and Admins. Moderators and Admins can see the staff list; only Admins can change it. [J-2027-01-01c]
+- **REQ-ACC-020** On the Staff page (`/admin/staff`), an Admin adds, changes and removes Moderators and Admins; nobody else can change the staff list (what a Moderator sees: REQ-ACC-072). [J-2027-01-01c]
 - **REQ-ACC-072** When a Moderator opens the Staff page, they read the same staff list as an Admin, with nothing on the page that changes it, and one line says only an Admin can change it. [J-2027-01-01c]
 - **REQ-ACC-021** Only `@heisreal.today` emails can be staff. [G7]
 - **REQ-ACC-057** The staff list holds, for each staff member, their work email, their role (Moderator or Admin), who added them and when; the Staff page shows them. [S-1]
