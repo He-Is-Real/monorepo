@@ -130,6 +130,15 @@ describe('api-admin rate limits', () => {
     expect((await send(ip)).status).toBe(401);
   });
 
+  it('counts a refused read of the AI check’s switch like any other refusal (REQ-LIM-006)', async () => {
+    const ip = '203.0.113.47';
+    const path = '/v1/admin/ai-check';
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await send(ip, { path })).status).toBe(401);
+    }
+    await expectGeneric(await send(ip, { path }));
+  });
+
   it('cuts off a burst sent all at once at the limit', async () => {
     const ip = '203.0.113.45';
     const burst = await Promise.all(

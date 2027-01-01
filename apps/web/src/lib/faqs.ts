@@ -44,7 +44,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'after-submit',
         question: 'What happens after I submit?',
         answer:
-          'Our team reviews every story before it’s published. We’ll let you know when it’s approved or if we have feedback, and you can check its status on your My submissions page any time.',
+          'Every story is reviewed before it’s published. We’ll let you know when it’s approved or if we have feedback, and you can check its status on your My submissions page any time.',
       },
       {
         id: 'where-shared',
@@ -56,7 +56,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'edit-remove',
         question: 'Can I edit or remove my story?',
         answer:
-          'Yes. You can edit or delete your story at any time on your My submissions page. A published story you edit comes off the site until our team has approved it again.',
+          'Yes. You can edit or delete your story at any time on your My submissions page. A published story you edit comes off the site until it has been approved again.',
       },
     ],
   },

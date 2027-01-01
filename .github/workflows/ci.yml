@@ -135,6 +135,18 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
+      # The openrouter root's plans and applies print to public logs, and its state holds the AI check's
+      # key: safe only while the locked provider marks that key as sensitive. Here, in the required job, so
+      # a provider update that stops doing so can't merge.
+      - name: Check the OpenRouter key is sensitive
+        run: |
+          schema="$(mktemp -d)"
+          cp infra/terraform/live/dev/openrouter/.terraform.lock.hcl "$schema/"
+          printf 'terraform {\n  required_providers {\n    openrouter = { source = "OpenRouterTeam/openrouter" }\n  }\n}\n' > "$schema/main.tf"
+          tofu -chdir="$schema" init -backend=false -input=false > /dev/null
+          tofu -chdir="$schema" providers schema -json |
+            jq -e '.provider_schemas["registry.opentofu.org/openrouterteam/openrouter"].resource_schemas
+              .openrouter_api_key.block.attributes.key.sensitive == true'
       # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
       # rule; workflow permissions; tf-apply.sh against real tofu (after setup-opentofu).
       - run: node --test tools/scripts/tests/*.test.mjs

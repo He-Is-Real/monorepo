@@ -126,6 +126,10 @@ const ready = {
     'plan-axiom': { result: 'success', outputs: { changes: 'true' } },
     'go-1': { result: 'success', outputs: { go: 'true' } },
   },
+  'apply-openrouter': {
+    'plan-openrouter': { result: 'success', outputs: { changes: 'true' } },
+    'go-1': { result: 'success', outputs: { go: 'true' } },
+  },
   'apply-cluster': {
     'plan-cluster': { result: 'success', outputs: { changes: 'true' } },
     'go-2': { result: 'success', outputs: { go: 'true' } },
@@ -168,7 +172,7 @@ test('nothing applies unless CI passed on main for the target', () => {
 });
 
 test("a failed CI blocks wave 1's stages, and so wave 2 and the behavioural tests", () => {
-  for (const root of ['gcp', 'bunny', 'stripe', 'axiom']) {
+  for (const root of ['gcp', 'bunny', 'stripe', 'axiom', 'openrouter']) {
     const stage = workflow.jobs[`stage-${root}`];
     assert.ok(stage.needs.includes('ci'), `stage-${root} must need ci`);
     const prev = stage.steps.find((s) => s.id === 'stage').env.PREV;
@@ -189,18 +193,20 @@ const wave1 = ({
   bunny = 'false',
   stripe = 'false',
   axiom = 'false',
+  openrouter = 'false',
 } = {}) => ({
   target: { result: 'success' },
   'plan-gcp': { result: 'success', outputs: { changes: gcp } },
   'plan-bunny': { result: 'success', outputs: { changes: bunny } },
   'plan-stripe': { result: 'success', outputs: { changes: stripe } },
   'plan-axiom': { result: 'success', outputs: { changes: axiom } },
+  'plan-openrouter': { result: 'success', outputs: { changes: openrouter } },
 });
 const go1 = workflow.jobs['go-1'];
 
 test('any change in wave 1 goes to go-1; no change skips it', () => {
   assert.equal(evaluate(go1.if, wave1()), false);
-  for (const root of ['gcp', 'bunny', 'stripe', 'axiom']) {
+  for (const root of ['gcp', 'bunny', 'stripe', 'axiom', 'openrouter']) {
     assert.equal(evaluate(go1.if, wave1({ [root]: 'true' })), true, root);
   }
   assert.equal(

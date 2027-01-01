@@ -148,7 +148,10 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
     const etag = first.headers.get('etag') ?? '';
     expect(etag).toMatch(/^W\/"/);
     const again = () => ask(SWITCH, 'Moderator', { 'if-none-match': etag });
-    expect((await again()).status).toBe(304);
+    const unchanged = await again();
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.headers.get('etag')).toBe(etag);
+    expect(unchanged.headers.get('cache-control')).toBe('private, no-store');
     queue.mode = 'all';
     expect((await again()).status).toBe(200);
   });
@@ -166,6 +169,13 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
     expect(await status(resultsOf(DRAFT), 'Moderator')).toBe(404);
     expect(await status(resultsOf('nope'), 'Admin')).toBe(404);
     expect(await status(resultsOf(SAVED), 'User')).toBe(403);
+  });
+
+  it('the results list the working stories only (REQ-AIC-008)', async () => {
+    const res = await ask(resultsOf(SAVED), 'Admin');
+    const body = (await res.json()) as { data: { id: string }[] };
+    expect(body.data.map((s) => s.id)).toEqual(['good1']);
+    expect(JSON.stringify(body)).not.toMatch(/spoken|Plugh/i);
   });
 
   describe('the AI Test Dataset', () => {
