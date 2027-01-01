@@ -1277,7 +1277,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await statusOf(migrator, id)).toBe('pending');
   });
 
-  it('putting a rejected story back in the waiting list asks the AI check for a new rating; no other decision does, nor a refused one (REQ-AIC-015)', async () => {
+  it('putting a rejected story back in the waiting list asks the AI check for a new rating; no other decision does, nor a refused one (REQ-AIC-027)', async () => {
     const id = await waiting();
     ratings.length = 0;
     await rejectNow(id);
@@ -1291,7 +1291,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(ratings[0].configId).toBeUndefined();
   });
 
-  it('a decision stands when the AI check can’t be asked, and a rating that arrives refuses none (REQ-AIC-014)', async () => {
+  it('a decision stands when the AI check can’t be asked, and a rating that arrives refuses none (REQ-AIC-026)', async () => {
     const id = await waiting();
     await rejectNow(id);
     queueDown = true;

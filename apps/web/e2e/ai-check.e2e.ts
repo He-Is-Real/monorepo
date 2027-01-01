@@ -78,7 +78,7 @@ test.describe('the AI check', () => {
     );
   });
 
-  test('the list shows each story’s rating or why it has none, and sorts waiting stories by lowest rating, unrated last (REQ-AIC-010, REQ-AIC-011, REQ-AIC-012, REQ-AIC-030)', async ({
+  test('the list shows each story’s rating or why it has none, and sorts waiting stories by lowest rating, unrated last (REQ-AIC-022, REQ-AIC-023, REQ-AIC-024, REQ-AIC-030)', async ({
     page,
   }) => {
     await useSession(page, fresh());
@@ -312,7 +312,7 @@ test.describe('the AI check', () => {
     await expect(rows.nth(2)).toBeFocused();
   });
 
-  test('“Check again with AI” asks once and shows the new run without leaving the page, while the decision stays open (REQ-AIC-013, REQ-AIC-014, REQ-AIC-034)', async ({
+  test('“Check again with AI” asks once and shows the new run without leaving the page, while the decision stays open (REQ-AIC-025, REQ-AIC-026, REQ-AIC-034)', async ({
     page,
   }) => {
     await page.clock.install();
@@ -453,7 +453,7 @@ test.describe('the AI check', () => {
   });
 
   for (const last of ['stalls', 'fails'] as const)
-    test(`a story still queued after 10 minutes says “Couldn’t be made” and can be checked again, when the last read ${last}; a later answer replaces that (REQ-AIC-011, REQ-AIC-034, REQ-AIC-035)`, async ({
+    test(`a story still queued after 10 minutes says “Couldn’t be made” and can be checked again, when the last read ${last}; a later answer replaces that (REQ-AIC-023, REQ-AIC-034, REQ-AIC-035)`, async ({
       page,
     }) => {
       await page.clock.install();
@@ -575,7 +575,7 @@ test.describe('the AI check', () => {
     await expect(card(page).locator('[data-ai-runs]')).toHaveCount(0);
   });
 
-  test('a story with no rating says why, and offers a check only where one can be made; its decision is open whatever the state (REQ-AIC-011, REQ-AIC-014, REQ-AIC-036)', async ({
+  test('a story with no rating says why, and offers a check only where one can be made; its decision is open whatever the state (REQ-AIC-023, REQ-AIC-026, REQ-AIC-036)', async ({
     page,
   }) => {
     await useSession(page, fresh());
@@ -660,7 +660,7 @@ test.describe('the AI check', () => {
       shows: 'The AI check is off.',
     },
   ])
-    test(`a decision is accepted while the story’s AI check is ${name} (REQ-AIC-014)`, async ({
+    test(`a decision is accepted while the story’s AI check is ${name} (REQ-AIC-026)`, async ({
       page,
     }) => {
       await page.clock.install();
@@ -683,7 +683,7 @@ test.describe('the AI check', () => {
       );
     });
 
-  test('what goes wrong in the card stays in it: refused, no connection, an api-admin older than the page (REQ-AIC-014, REQ-AIC-034)', async ({
+  test('what goes wrong in the card stays in it: refused, no connection, an api-admin older than the page (REQ-AIC-026, REQ-AIC-034)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-ai-check-off'));

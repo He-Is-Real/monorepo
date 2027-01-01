@@ -21,14 +21,18 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-008** While a test story is kept back for the final check, nobody is shown anything about it or its rating except the final check's counts. [AITS-8]
 - **REQ-AIC-009** When a Moderator or Admin opens the AI check, it shows the story most recently rated with a saved version. [AIM-21]
 
+## Whether it is on
+
+- **REQ-AIC-021** Whether the AI check is on or off, Moderators and Admins can see if submitted stories are sent to the AI now, and if test stories are. They see nothing else about how the check is set up. [AICB-1]
+
 ## What Moderators see
 
-- **REQ-AIC-010** While a story has a rating made with a saved version since it last entered "Waiting for review", Moderators and Admins see its main rating in the list and on its review page, never a draft's. [AIM-7]
-- **REQ-AIC-011** While a waiting story has no rating, Moderators and Admins see why: queued, waiting for its transcript, missing its transcript, couldn't be made, paused this month, or off. When none has come 10 minutes after the words were ready, it couldn't be made. [AICB-1]
-- **REQ-AIC-012** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
-- **REQ-AIC-013** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
-- **REQ-AIC-014** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
-- **REQ-AIC-015** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]
+- **REQ-AIC-022** While a story has a rating made with a saved version since it last entered "Waiting for review", Moderators and Admins see its main rating in the list and on its review page, never a draft's. [AIM-7]
+- **REQ-AIC-023** While a waiting story has no rating, Moderators and Admins see why: queued, waiting for its transcript, missing its transcript, couldn't be made, paused this month, or off. When none has come 10 minutes after the words were ready, it couldn't be made. [AICB-1]
+- **REQ-AIC-024** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
+- **REQ-AIC-025** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
+- **REQ-AIC-026** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
+- **REQ-AIC-027** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]
 
 ## The moderators' pages
 

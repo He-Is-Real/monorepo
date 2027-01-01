@@ -3,7 +3,7 @@ import {
   Get,
   Headers,
   NotFoundException,
-  Query,
+  Param,
   Req,
   Res,
 } from '@nestjs/common';
@@ -15,8 +15,8 @@ import { conditional, iso, scored } from './answers';
 import { TestStoriesStore } from './test-stories.store';
 
 /** api-admin.yaml, tag AiCheck: how a configuration did on the test stories (AITS-13). */
-@Controller('v1/admin/rating-test-stories')
-export class TestStoriesController {
+@Controller('v1/admin/rating-configs/:id/test-results')
+export class TestResultsController {
   constructor(
     private readonly store: TestStoriesStore,
     private readonly people: PersonSessions,
@@ -24,17 +24,16 @@ export class TestStoriesController {
 
   @Get()
   @RequiresRole('Moderator')
-  async listRatingTestStories(
+  async getRatingTestResults(
+    @Param('id') id: string,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
-    @Query('config') config?: unknown,
   ) {
     const { role } = await this.people.authenticate(req);
-    const found =
-      typeof config === 'string' && isStoryId(config)
-        ? await this.store.results(config, role === 'Admin')
-        : undefined;
+    const found = isStoryId(id)
+      ? await this.store.results(id, role === 'Admin')
+      : undefined;
     if (!found) throw new NotFoundException();
     const { areas, run, data, summary, finalCheck } = found;
     return conditional(
