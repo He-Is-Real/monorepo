@@ -11,7 +11,7 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 - **REQ-AIC-001** When an Admin saves the AI check's prompt and areas, they become the next numbered version, in use at once. Earlier versions stay as they were, and Moderators and Admins can read every version. [AIM-10]
 - **REQ-AIC-002** When two Admins save the same version number, the first save stands and the second is refused, with nothing written. [AICB-1]
 - **REQ-AIC-003** While an area stays in the configuration, it is the same area in every version, whatever its title. A configuration names the Sharing Principles version it was written against. [AIM-10]
-- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft back until a version is saved after it. [AIM-22]
+- **REQ-AIC-004** When an Admin tests a configuration without saving it, it is a draft: never in use, and only Admins see it and the ratings made with it. An Admin gets their own newest draft that has a rating back until a version is saved after it. [AIM-22]
 
 ## The test stories
 

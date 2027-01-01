@@ -2188,7 +2188,7 @@ components:
           type: [string, 'null']
           description: The story most recently rated with a saved version.
         latestDraft:
-          description: 'For an Admin only: their newest draft made since this version, else `null`.'
+          description: 'For an Admin only: their newest draft made since this version that has a rating, else `null`.'
           oneOf:
             - $ref: '#/components/schemas/RatingConfig'
             - type: 'null'

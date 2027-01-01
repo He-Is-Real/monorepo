@@ -170,7 +170,7 @@ export class RatingConfigsController {
     }
     currentEvent()?.set({
       action: version === null ? 'ai_check.draft' : 'ai_check.save',
-      rating: { config_id: saved.id, config_version: version ?? undefined },
+      rating: { config_id: saved.id },
     });
     res.status(saved.created ? HttpStatus.CREATED : HttpStatus.OK);
     res.setHeader('Location', `/v1/admin/rating-configs/${saved.id}`);
@@ -199,7 +199,7 @@ export class RatingConfigsController {
 
   private async myDraft(req: Request, since: string) {
     const user = await this.people.run(req, async ({ user }) => user);
-    return this.store.newestDraft(user, since);
+    return this.store.testedDraft(user, since);
   }
 
   private emailsOf(rows: ConfigSummaryRow[]): Promise<Map<string, string>> {
