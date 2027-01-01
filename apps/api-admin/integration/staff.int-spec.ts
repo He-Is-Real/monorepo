@@ -59,8 +59,8 @@ class FakeClerk implements StaffClerk {
 /**
  * The Staff page's routes through api-admin's real
  * AppModule on its own login and a real SurrealDB, with Clerk faked at its one client: each change
- * goes to Clerk first, then the list; the baseline admins are put back on every start; only
- * Admins may use any of it. Every answer is checked against api-admin.yaml.
+ * goes to Clerk first, then the list; the baseline admins are put back on every start; Moderators
+ * may read the list and only Admins change it. Every answer is checked against api-admin.yaml.
  */
 describe('the staff list (api-admin)', () => {
   const contract = new Contract('api-admin.yaml');
@@ -522,15 +522,40 @@ describe('the staff list (api-admin)', () => {
     expect((await call('GET', '', admin())).status).toBe(200);
   });
 
-  it('is for Admins only (G24): a Moderator or User gets 403 everywhere (REQ-ACC-020)', async () => {
-    for (const who of [
-      as('user_mod', 'Moderator', 'mod@heisreal.today'),
-      as('user_mod', 'User'),
+  it('a Moderator reads the list exactly as an Admin does, and every change is refused, changing nothing (REQ-ACC-020, REQ-ACC-057, REQ-ACC-072)', async () => {
+    const moderator = as('user_mod', 'Moderator', 'mod@heisreal.today');
+    await put('bob@heisreal.today', 'Moderator');
+    const before = await call('GET', '');
+    const roles = new Map(fake.roles);
+
+    const read = await call('GET', '', moderator);
+    expect(read.status).toBe(200);
+    expect(read.body).toEqual(before.body);
+    expect(read.body.data).toContainEqual(
+      expect.objectContaining({
+        email: 'bob@heisreal.today',
+        role: 'Moderator',
+        addedBy: 'joel@heisreal.today',
+      }),
+    );
+
+    for (const refused of [
+      await put('dan@heisreal.today', 'Moderator', moderator),
+      await put('bob@heisreal.today', 'Admin', moderator),
+      await remove('bob@heisreal.today', moderator),
     ]) {
-      expect((await call('GET', '', who)).status).toBe(403);
-      expect((await put('dan@heisreal.today', 'Admin', who)).status).toBe(403);
-      expect((await remove('bob@heisreal.today', who)).status).toBe(403);
+      expect(refused.status).toBe(403);
+      expect(refused.body.code).toBe('role_required');
     }
+    expect((await call('GET', '')).body).toEqual(before.body);
+    expect(fake.roles).toEqual(roles);
+  });
+
+  it('refuses a User everywhere (REQ-ACC-020)', async () => {
+    const user = as('user_mod', 'User');
+    expect((await call('GET', '', user)).status).toBe(403);
+    expect((await put('dan@heisreal.today', 'Admin', user)).status).toBe(403);
+    expect((await remove('bob@heisreal.today', user)).status).toBe(403);
     expect(fake.roles.has('dan@heisreal.today')).toBe(false);
   });
 });
