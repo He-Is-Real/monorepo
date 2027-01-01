@@ -47,6 +47,28 @@ provider "openrouter" {
 locals {
   # The owner's cap for the AI check on dev is £2 a month. At £0.7868 to the dollar (30 December 2026) $2.50 is £1.97.
   monthly_limit_usd = 2.5
+
+  # What a key may call, the same in every workspace.
+  jev_only = {
+    # The dated release, which is also how OpenRouter stores "typesafe/jev-1.16": a later 1.16 build
+    # isn't allowed until this line changes.
+    allowed_models    = ["typesafe/jev-1.16-20261216"]
+    allowed_providers = ["typesafe"]
+
+    enforce_zdr_anthropic = true
+    enforce_zdr_google    = true
+    enforce_zdr_openai    = true
+    enforce_zdr_xai       = true
+    enforce_zdr_other     = true # TypeSafe
+
+    allow_safety_retention_google = false
+    allow_safety_retention_openai = false
+    allow_safety_retention_other  = false
+
+    enable_free_model_publication = false
+    enable_free_model_training    = false
+    enable_paid_model_training    = false
+  }
 }
 
 resource "openrouter_workspace" "dev" {
@@ -78,31 +100,13 @@ resource "openrouter_guardrail_policy_model_availability" "jev_only" {
   workspace_id         = openrouter_workspace.dev.id
   is_workspace_default = true
 
-  config = {
-    # The dated release, which is also how OpenRouter stores "typesafe/jev-1.16": a later 1.16 build
-    # isn't allowed until this line changes.
-    allowed_models    = ["typesafe/jev-1.16-20261216"]
-    allowed_providers = ["typesafe"]
-
-    enforce_zdr_anthropic = true
-    enforce_zdr_google    = true
-    enforce_zdr_openai    = true
-    enforce_zdr_xai       = true
-    enforce_zdr_other     = true # TypeSafe
-
-    allow_safety_retention_google = false
-    allow_safety_retention_openai = false
-    allow_safety_retention_other  = false
-
-    enable_free_model_publication = false
-    enable_free_model_training    = false
-    enable_paid_model_training    = false
-  }
+  config = local.jev_only
 }
 
-# OpenRouter's built-in workspace, which every organisation has and nobody can delete. Nothing of ours
-# uses it, and it holds no key. It is managed here so that a key made in it by hand gets the same
-# limits as dev's: no logging, and only Jev 1.16 through a zero data retention endpoint.
+# OpenRouter's built-in workspace, which every organisation starts with. Nothing of ours uses it, and it
+# holds no key. It is managed here so that a key made in it by hand gets dev's limits on logging and on
+# what it may call: no logging, and only Jev 1.16 through a zero data retention endpoint. Dev's
+# spending cap is dev's alone.
 import {
   to = openrouter_workspace.default
   id = "2b4bb9e6-cbc4-5fef-b733-2372bc63e372"
@@ -123,7 +127,7 @@ resource "openrouter_guardrail_policy_model_availability" "default_jev_only" {
   workspace_id         = openrouter_workspace.default.id
   is_workspace_default = true
 
-  config = openrouter_guardrail_policy_model_availability.jev_only.config
+  config = local.jev_only
 }
 
 # The key the AI check calls Jev with. Made only once the policy and the budget are in place.

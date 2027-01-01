@@ -901,14 +901,14 @@ OpenRouter is how the AI check reaches TypeSafe's Jev (Joel, 2027-01-01). `live/
 (OpenRouter's own provider, `OpenRouterTeam/openrouter`, pinned exactly) makes, in Joel's OpenRouter
 organisation:
 
-| Object                           | What it does                                                                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| workspace `dev`                  | everything dev's AI check uses; prompt logging, sharing with other tools and the data discount are off                                                              |
-| budget                           | $2.50 a month for the whole workspace: £1.97 at £0.7868 to the dollar (30 December 2026), under the AI check's £2 cap on dev                                        |
-| model policy, workspace default  | only `typesafe/jev-1.16-20261216`, only from TypeSafe, only through zero data retention endpoints. If no such endpoint is free, a request fails; no fallback        |
-| API key `ai-check-dev`           | the key the AI check calls Jev with, also capped at $2.50 a month                                                                                                   |
-| secret `openrouter-ai-check-key` | that key, in Secret Manager (London). No service may read it until the AI check's own change grants that                                                            |
-| workspace `default`, its policy  | OpenRouter's built-in workspace, which can't be deleted and holds no key. Imported so a key made in it by hand gets dev's limits: no logging, the same model policy |
+| Object                           | What it does                                                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| workspace `dev`                  | everything dev's AI check uses; prompt logging, sharing with other tools and the data discount are off                                                                            |
+| budget                           | $2.50 a month for the whole workspace: £1.97 at £0.7868 to the dollar (30 December 2026), under the AI check's £2 cap on dev                                                      |
+| model policy, workspace default  | only `typesafe/jev-1.16-20261216`, only from TypeSafe, only through zero data retention endpoints. If no such endpoint is free, a request fails; no fallback                      |
+| API key `ai-check-dev`           | the key the AI check calls Jev with, also capped at $2.50 a month                                                                                                                 |
+| secret `openrouter-ai-check-key` | that key, in Secret Manager (London). No service may read it until the AI check's own change grants that                                                                          |
+| workspace `default`, its policy  | OpenRouter's built-in workspace, which holds no key. Imported so a key made in it by hand gets dev's limits on logging and on what it may call. It has no spending cap of its own |
 
 **Zero data retention has one exception:** OpenRouter screens every request for child sexual abuse
 material and may keep what it flags, for human review and legal reporting
