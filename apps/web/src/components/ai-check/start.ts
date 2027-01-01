@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useEffect } from 'react';
+import { useEffect } from 'react';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import { type CurrentConfig, paths, read } from './admin-api';
 import { type Form, formOf } from './config-model';
@@ -74,8 +74,8 @@ export function useStandpoint(
   draft: StoredDraft | null,
   /** The page differs from the version in use. */
   unsaved: boolean,
-  setStatus: Dispatch<SetStateAction<Status>>,
   status: Status,
+  askToReload: () => void,
 ) {
   const version = saved?.id;
   // Words on their way to being the next version aren't taken away by it.
@@ -86,8 +86,8 @@ export function useStandpoint(
       version,
       draft,
       isTyped,
-      askToReload: () => setStatus({ kind: 'stale' }),
+      askToReload,
     });
     return () => onStand(null);
-  }, [onStand, client, version, draft, isTyped, setStatus]);
+  }, [onStand, client, version, draft, isTyped, askToReload]);
 }

@@ -312,14 +312,20 @@ function Page({
     status,
     { onNewer, onBehind: () => setStatus({ kind: 'stale' }) },
   );
+  const { release } = map;
+  const askToReload = useCallback(() => {
+    setStatus({ kind: 'stale' });
+    // The map keeps its story until then.
+    release();
+  }, [release]);
   useStandpoint(
     onStand,
     client,
     saved,
     draft.known,
     unsaved,
-    setStatus,
     status,
+    askToReload,
   );
 
   const change = (patch: Partial<Form>) => {

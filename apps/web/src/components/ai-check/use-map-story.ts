@@ -91,8 +91,10 @@ export function useMapStory(
     },
     [],
   );
-  /** The story the page opens with has been read, or couldn't be. */
+  /** The story the page opens with has been read, or couldn't be: what is below the map can show. */
   const [isRead, setIsRead] = useState(!first);
+  const hold = useCallback(() => setIsRead(false), []);
+  const release = useCallback(() => setIsRead(true), []);
 
   const open = useCallback(
     async (
@@ -207,6 +209,8 @@ export function useMapStory(
   return {
     story,
     read: isRead,
+    hold,
+    release,
     checking,
     problem: problem ?? failure,
     open,

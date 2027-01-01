@@ -1816,6 +1816,81 @@ test.describe('/admin/ai-check', () => {
     await expect(results(page)).not.toContainText('28 Dec 2026');
   });
 
+  const pickTestStory = async (page: Page) => {
+    await finder(page).fill('kettle');
+    await page.getByRole('option', { name: /A kettle/ }).click();
+    await expect(finder(page)).toHaveValue('A kettle that never was');
+  };
+  /** What the map shows as the page is left, which Back then changes along with the map's height. */
+  const LEFT: Record<string, [string, (page: Page) => Promise<void>]> = {
+    'a picked test story, while submitted stories aren’t sent to the AI': [
+      'admin-ai-tests-only',
+      pickTestStory,
+    ],
+    'a picked test story, as a Moderator': ['moderator-ai', pickTestStory],
+    'the scores of a draft that was changed since': [
+      'admin-ai',
+      async (page) => {
+        await prompt(page).fill('Nine paper boats.');
+        await page
+          .getByRole('button', { name: 'Check with the draft' })
+          .click();
+        await expect(scores(page)).toContainText('the version 3 draft');
+        await prompt(page).fill('Ten paper boats.');
+        await expect(page.locator('[data-draft-changed]')).toBeVisible();
+        await expect(draftState(page)).toHaveText('Draft saved');
+      },
+    ],
+  };
+  for (const [what, [who, show]] of Object.entries(LEFT))
+    test(`going Back to a map left with ${what}, shows the test results once, after the map (REQ-AIC-009, REQ-AIC-093)`, async ({
+      page,
+    }) => {
+      await open(page, who, LIVE);
+      await expect(
+        page.getByRole('tab', { name: 'Changed since version 1' }),
+      ).toBeVisible();
+      await show(page);
+      await leave(page);
+      const release = await holdReads(page, 'config_2', 'config_1');
+      await watchResults(page);
+      await page.goBack();
+      const asked = page.waitForRequest('**/v1/moderation/stories/mod_written');
+      for (const [name, go] of Object.entries(release))
+        if (name !== 'story') go();
+      await asked;
+      await expect(page.getByText('Loading the results…')).toBeVisible();
+      release.story();
+      await expect(finder(page)).toHaveValue('A title read again');
+      await expect(readAgain.results(page)).toBeVisible();
+      await expect(readAgain.compared(page, 1)).toBeVisible();
+      expect(await seenOf(page)).toEqual(ONCE);
+    });
+
+  for (const how of ['fails', 'gets no answer'])
+    test(`going Back shows the test results also when reading the map’s story ${how} (REQ-AIC-093)`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await open(page, 'admin-ai-tests-only', LIVE);
+      await expect(results(page)).toBeVisible();
+      await pickTestStory(page);
+      await leave(page);
+      const story = '**/v1/moderation/stories/mod_written';
+      await page.route(story, (route) =>
+        how === 'fails' ? route.abort() : undefined,
+      );
+      await watchResults(page);
+      const asked = page.waitForRequest(story);
+      await page.goBack();
+      await asked;
+      // Longer than the page waits for any answer.
+      if (how === 'gets no answer') await page.clock.runFor(31_000);
+      await expect(page.locator('[data-map-problem]')).toBeVisible();
+      await expect(results(page)).toBeVisible();
+      expect(await seenOf(page)).toEqual(ONCE);
+    });
+
   test('going Back keeps what was typed but can’t be stored, and the map opens on the story checked last, read again (REQ-AIC-009, REQ-AIC-077)', async ({
     page,
   }) => {
@@ -1839,7 +1914,10 @@ test.describe('/admin/ai-check', () => {
   test('going Back after another Admin saved a version asks to reload, and keeps what was typed on top of it (REQ-AIC-082)', async ({
     page,
   }) => {
-    await open(page, 'admin-ai', LIVE);
+    // Left with a map that the results wait for on Back.
+    await open(page, 'admin-ai-tests-only', LIVE);
+    await expect(results(page)).toBeVisible();
+    await pickTestStory(page);
     await prompt(page).fill('Ten paper boats.');
     await expect(draftState(page)).toHaveText('Draft saved');
     await leave(page);
@@ -1857,6 +1935,7 @@ test.describe('/admin/ai-check', () => {
     await page.goBack();
     const stale = page.locator('[data-save-status="stale"]');
     await expect(stale).toBeVisible();
+    await expect(results(page)).toBeVisible();
     await expect(prompt(page)).toHaveValue('Ten paper boats.');
     await stale.getByRole('button', { name: 'Reload' }).click();
     await expect(
