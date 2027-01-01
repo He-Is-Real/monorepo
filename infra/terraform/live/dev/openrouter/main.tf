@@ -45,7 +45,7 @@ provider "openrouter" {
 }
 
 locals {
-  # AIM-12: £2 a month on dev. At £0.7868 to the dollar (30 December 2026) $2.50 is £1.97.
+  # The owner's cap for the AI check on dev is £2 a month. At £0.7868 to the dollar (30 December 2026) $2.50 is £1.97.
   monthly_limit_usd = 2.5
 }
 
@@ -79,7 +79,7 @@ resource "openrouter_guardrail_policy_model_availability" "jev_only" {
 
   config = {
     # The dated release, which is also how OpenRouter stores "typesafe/jev-1.16": a later 1.16 build
-    # isn't allowed until this line changes (AIM-1's pin).
+    # isn't allowed until this line changes.
     allowed_models    = ["typesafe/jev-1.16-20261216"]
     allowed_providers = ["typesafe"]
 
