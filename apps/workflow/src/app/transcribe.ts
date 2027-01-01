@@ -9,6 +9,11 @@ import {
   type BunnyCaptions,
   CAPTION_LANGUAGE,
 } from '@heisreal/story-cards/captions';
+import {
+  newRatingId,
+  publishRatingJobs,
+  type RatingQueue,
+} from '@heisreal/rating-queue';
 import { syncVideoCaptions } from '@heisreal/story-cards/captions-store';
 import type { SurrealQueryable } from 'surrealdb';
 import { InvalidMediaJobCall } from './media-answer';
@@ -32,7 +37,9 @@ import {
  * 2. then, the job applied, puts Bunny's captions right for the file (TC13: at Bunny only while
  *    the story is published; story-cards captions.ts): a story already published (an
  *    Admin approved it anyway) gets them at once; any other gets none. That step never
- *    fails the job: a failure is an ERROR line and the nightly run repairs it (TC15 B).
+ *    fails the job: a failure is an ERROR line and the nightly run repairs it (TC15 B);
+ * 3. and, when this request stored the transcript, asks the AI check to rate the story, which waited
+ *    for these words. The same answer sent again (our reply was lost) asks for nothing.
  */
 
 /** The worker's transcribe answer (worker.yaml `TranscriptAnswer`), checked. */
@@ -92,16 +99,18 @@ const WRITE_SQL = `BEGIN TRANSACTION;${READ_JOB}
   IF $j.doneAt = NONE {
     UPDATE type::record('mediaJob', $job) SET doneAt = time::now(), outcome = $outcome RETURN NONE;
   };
-  { outcome: $outcome };
+  { outcome: $outcome,
+    rate: IF $j.doneAt = NONE AND $outcome = 'applied' { <string> record::id($f.story) } };
   COMMIT TRANSACTION;`;
 
 /**
- * The worker's transcript for a transcribe job (steps 1 and 2 above): answers how the job ended.
+ * The worker's transcript for a transcribe job (steps 1 to 3 above): answers how the job ended.
  * Bunny off (null): the captions wait for the nightly run.
  */
 export async function transcriptFor(
   db: SurrealQueryable,
   bunny: BunnyCaptions | null,
+  ratings: RatingQueue,
   job: string,
   video: string,
   answer: TranscriptAnswer,
@@ -116,14 +125,24 @@ export async function transcriptFor(
       }).catch(transcribeError);
       return results[results.length - 2] as {
         outcome: AnswerOutcome | 'gave_up';
+        /** The story to rate: only when this request stored its transcript. */
+        rate?: string | null;
       };
     },
     { record: `mediaJob:${job}` },
   );
   if (ended.outcome === 'applied') {
     await syncVideoCaptions(db, bunny, video, 'transcript');
+    if (ended.rate) {
+      await publishRatingJobs(ratings, [
+        {
+          ratingId: newRatingId(),
+          subject: { kind: 'story', id: ended.rate },
+        },
+      ]);
+    }
   }
-  return ended;
+  return { outcome: ended.outcome };
 }
 
 function transcribeError(err: unknown): never {

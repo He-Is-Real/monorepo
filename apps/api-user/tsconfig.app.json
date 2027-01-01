@@ -27,19 +27,19 @@
   ],
   "references": [
     {
-      "path": "../../libs/roles/tsconfig.lib.json"
+      "path": "../../libs/rating-queue/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/logging/tsconfig.lib.json"
+      "path": "../../libs/roles/tsconfig.lib.json"
     },
     {
       "path": "../../libs/health/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/http/tsconfig.lib.json"
+      "path": "../../libs/story-cards/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/story-cards/tsconfig.lib.json"
+      "path": "../../libs/logging/tsconfig.lib.json"
     },
     {
       "path": "../../libs/secrets/tsconfig.lib.json"
@@ -52,6 +52,9 @@
     },
     {
       "path": "../../libs/auth/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/http/tsconfig.lib.json"
     }
   ]
 }

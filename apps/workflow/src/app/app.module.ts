@@ -6,6 +6,7 @@ import {
 } from '@heisreal/database';
 import { HealthModule } from '@heisreal/health';
 import { LogKeysModule, ProblemFilter } from '@heisreal/http';
+import { RATING_QUEUE, ratingQueueFromEnv } from '@heisreal/rating-queue';
 import { SecretsModule, SecretsService } from '@heisreal/secrets';
 import {
   BUNNY_CAPTIONS,
@@ -14,6 +15,8 @@ import {
 import { WRITER_BUNNY, writerBunnyFromEnv } from './bunny';
 import { MediaJobsController } from './media-jobs.controller';
 import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
+import { OPENROUTER, openRouterFromEnv } from './rating/openrouter';
+import { RatingJobsController } from './rating/rating-jobs.controller';
 
 @Module({
   imports: [
@@ -23,7 +26,7 @@ import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
     DatabaseModule,
     HealthModule.forService('workflow'),
   ],
-  controllers: [MediaJobsController],
+  controllers: [MediaJobsController, RatingJobsController],
   // Every error as an RFC 9457 problem; unknown errors never say why (a 500: the worker leaves the job in the queue).
   // The database restarting (Spot) is `503 service_restarting`, at once, not a hung request.
   providers: [
@@ -42,6 +45,13 @@ import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
       useFactory: (secrets: SecretsService) => createBunnyCaptions(secrets),
     },
     { provide: MEDIA_QUEUE, useFactory: () => mediaQueueFromEnv() },
+    // The AI check: its switch and queue, and OpenRouter.
+    { provide: RATING_QUEUE, useFactory: () => ratingQueueFromEnv() },
+    {
+      provide: OPENROUTER,
+      inject: [SecretsService],
+      useFactory: (secrets: SecretsService) => openRouterFromEnv(secrets),
+    },
   ],
 })
 export class AppModule {}

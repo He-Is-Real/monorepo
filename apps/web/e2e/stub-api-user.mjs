@@ -95,7 +95,7 @@
 //   `mod_hidden_by_site`, which the site took off itself; one waiting story was sent back
 //   automatically once (a `fileUnusable` entry in its history).
 // - api-admin's staff list (M3 plan PR 4): `GET /v1/admin/staff`, `PUT`/`DELETE
-//   /v1/admin/staff/{email}`, Admins only, kept per session from two baseline admins and a
+//   /v1/admin/staff/{email}`, Moderators read and only Admins change, kept per session from two baseline admins and a
 //   Moderator; checked like the real one (@heisreal.today only, the two roles, never the last
 //   Admin: 409 `last_admin`; an email starting `nobody` has no account, so adding it is 400). A
 //   session starting `admin-clerk-down` gets 502 `clerk_unavailable`.
@@ -3037,7 +3037,7 @@ async function handle(req, res) {
   }
   if (path === '/v1/admin/staff' && req.method === 'GET') {
     if (!signedIn()) return;
-    if (!token.startsWith('admin'))
+    if (!token.startsWith('admin') && !token.startsWith('moderator'))
       return problem(res, 403, 'Forbidden', 'role_required');
     return sendJson(
       res,

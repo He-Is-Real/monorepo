@@ -200,7 +200,7 @@ export class StoryCommands {
    * address it was sent from, kept on the sent entry (block list); `senderEmail`: the
    * sign-in's verified email it was sent with, kept there too; neither is part of the
    * request's hash, so a retry from another address replays. Answers the story's version after
-   * both writes.
+   * both writes, and `replayed` when this key's request had already been answered.
    */
   async submit(
     id: string,
@@ -215,10 +215,10 @@ export class StoryCommands {
     shareVersion?: number,
     senderIp?: string,
     senderEmail?: string,
-  ): Promise<CommandResult> {
+  ): Promise<CommandResult & { replayed: boolean }> {
     storyOnEvent(id);
     try {
-      const { response } = await runIdempotent(
+      const { response, replayed } = await runIdempotent(
         this.person,
         idempotency.scope,
         idempotency.requestHash,
@@ -248,7 +248,11 @@ export class StoryCommands {
         },
         { deadline: idempotency.deadline },
       );
-      return { id: recordKey(response.id), version: response.version ?? 1 };
+      return {
+        id: recordKey(response.id),
+        version: response.version ?? 1,
+        replayed,
+      };
     } catch (err) {
       throw await submitProblem(err, this.stories);
     }

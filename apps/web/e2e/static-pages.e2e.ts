@@ -397,7 +397,11 @@ test.describe('behaviour', () => {
         'We may use automated tools, including AI, to check a story against our sharing principles and submission criteria before it’s reviewed. The check gives each story numbers that are used in its review.',
       );
       await expect(main).not.toContainText('moderators review it');
+      await expect(main).not.toContainText('our team reviews');
     }
+    await expect(main).toContainText(
+      'once you submit it, our moderators can see it too.',
+    );
     await page.goto('/testimony-consent');
     await expect(main).toContainText(
       'to make a transcript and captions of a recording, or a short summary to help our moderators and readers',
@@ -414,6 +418,9 @@ test.describe('behaviour', () => {
     const main = page.getByRole('main');
     await expect(main).toContainText(
       'OpenRouter and TypeSafe AI, both United States companies: the AI check of stories.',
+    );
+    await expect(main).toContainText(
+      'We send the story’s title, the names of its themes, and its written text or transcript.',
     );
     await expect(main).toContainText(
       'For the AI check, that protection is standard contractual clauses and the UK Addendum to them, in our agreement with OpenRouter.',

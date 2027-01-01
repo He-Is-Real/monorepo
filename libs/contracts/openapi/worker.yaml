@@ -68,13 +68,19 @@ info:
     key. Only a worker with transcription turned on pulls it; no job names a machine. A transcribe
     job that reaches a worker with transcription off all the same is marked taken without calling
     the writer, so the job stays open for the evening resends and the hand-run `media-resend-all`.
+
+    **The AI check's ratings (ai-moderation-decisions.html).** api-user, api-admin and `workflow`
+    send a `RatingJob` on Pub/Sub topic `rating-jobs`, and Pub/Sub pushes each one to `workflow`
+    (`POST /v1/rating-jobs`), which reads the story's words itself, asks OpenRouter and stores one
+    `storyRating` row. Nothing is sent while the switch `AI_CHECK` is `off`. A job is kept an hour
+    and has no table: one lost after that shows as a rating that couldn't be made.
   contact:
     name: He Is Real Today
     url: https://www.heisreal.today
 
 servers:
   - url: https://workflow.run.app
-    description: 'workflow: the media result writer (Cloud Run; only the media-worker Google account may call it)'
+    description: "workflow: the media result writer and the AI check's ratings (Cloud Run; only the media-worker and rating-push Google accounts may call it)"
   - url: https://inference-worker.internal
     description: 'inference-worker (on-prem and GKE, internal only)'
 
@@ -88,6 +94,8 @@ tags:
     description: 'Async jobs (M7).'
   - name: Media ready
     description: "The media worker's answers and failures for its jobs (M2)."
+  - name: AI check
+    description: "The AI check's rating jobs, pushed by Pub/Sub."
 
 paths:
   /health:
@@ -237,6 +245,46 @@ paths:
           $ref: './components.yaml#/components/responses/Unauthorized'
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: './components.yaml#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: './components.yaml#/components/responses/ServerError'
+
+  /v1/rating-jobs:
+    post:
+      tags: [AI check]
+      operationId: makeRating
+      summary: Make the rating a message asks for
+      description: |
+        Pub/Sub's push of one message on `rating-jobs`; `message.data` is a `RatingJob` in base64.
+        `204` takes the message whatever came of it: a rating stored, a failure stored, or nothing to
+        do (the switch is off, the story is gone or has no words yet, the message isn't a rating
+        job). A message that comes again makes nothing new. Only a `5xx` brings it back.
+      security:
+        - ratingPushOidc: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: object
+                  required: [data]
+                  properties:
+                    data:
+                      type: string
+                      contentEncoding: base64
+                      contentMediaType: application/json
+                      contentSchema:
+                        $ref: '#/components/schemas/RatingJob'
+      responses:
+        '204':
+          description: Taken.
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
         '503':
           $ref: './components.yaml#/components/responses/ServiceRestarting'
         '5XX':
@@ -516,6 +564,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Google-signed OIDC token (Cloud Tasks fallback), verified against the worker service account.
+    ratingPushOidc:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Google-signed ID token of the `rating-push` service account (audience = the service's URL), checked by Cloud Run (run.invoker) before the request reaches the service.
     mediaWorkerOidc:
       type: http
       scheme: bearer

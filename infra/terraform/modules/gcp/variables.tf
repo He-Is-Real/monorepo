@@ -547,6 +547,20 @@ variable "media_ready" {
   }
 }
 
+variable "ai_check" {
+  description = "The AI check's switch (ai_check.tf). off: no story is sent to the AI. test-stories: only the private test stories are. all: every story sent for review is. Anything but off needs the owner's answer on what the AI may be sent, and all needs the consent and privacy texts that name it published there."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "test-stories", "all"], var.ai_check)
+    error_message = "ai_check is off, test-stories or all."
+  }
+  validation {
+    condition     = var.ai_check == "off" || var.media_ready != null
+    error_message = "ai_check needs media_ready (the workflow service makes the ratings)."
+  }
+}
+
 variable "worker_identity" {
   description = <<-EOT
     The media worker's own identity (W1-A; Joel, 2026-11-08; worker_identity.tf): our certificate
