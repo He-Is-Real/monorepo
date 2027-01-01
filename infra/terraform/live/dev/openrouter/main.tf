@@ -22,7 +22,7 @@ terraform {
     # Exact: generated from OpenRouter's API, several 0.x releases a week.
     openrouter = {
       source  = "OpenRouterTeam/openrouter"
-      version = "0.3.522"
+      version = "0.3.517"
     }
   }
 }
@@ -69,7 +69,8 @@ resource "openrouter_workspace_budget" "monthly" {
 }
 
 # The workspace's default, so it applies to every key in it: only Jev 1.16, only from TypeSafe, and
-# only through an endpoint that keeps nothing. With no such endpoint free, the request fails; it never
+# only through a zero data retention endpoint (OpenRouter may still keep content its screening for child
+# sexual abuse material flags; README, "OpenRouter"). With no such endpoint free, the request fails; it never
 # falls back to one that keeps data.
 resource "openrouter_guardrail_policy_model_availability" "jev_only" {
   name                 = "Jev 1.16 with zero data retention"

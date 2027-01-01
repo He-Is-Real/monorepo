@@ -28,7 +28,8 @@
 #
 # Refuses debug logs (TF_LOG*, RUNNER_DEBUG=1): they can print secrets into public CI logs.
 # Always unsets TF_ENCRYPTION, which would replace the encryption config in code.
-# For bunny and openrouter, refuses `state pull`, `show -json` and `output -json`: use plan-summary.
+# For bunny and openrouter, refuses what prints the keys in state (`state pull`, `console`, `show -json`,
+# `output -json|-raw`, any `-show-sensitive`): use plan-summary.
 #
 # Exit codes: 64 usage, 1 refusal, otherwise tofu's.
 set -euo pipefail
@@ -306,6 +307,25 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   esac
 fi
 
+if [ "$root" = bunny ] || [ "$root" = openrouter ]; then
+  # These print the keys from state in clear text.
+  keys='the Bunny keys'
+  [ "$root" = bunny ] || keys="the AI check's key"
+  refuse() { die "$root: '$*' prints $keys; use 'tf.sh $root plan-summary <plan>'"; }
+  for arg in "$@"; do
+    case "$arg" in -show-sensitive | --show-sensitive | -show-sensitive=* | --show-sensitive=*) refuse "$@" ;; esac
+  done
+  case "$1" in
+  console) refuse "$@" ;;
+  state) [ "${2:-}" != pull ] || refuse "$@" ;;
+  show | output)
+    for arg in "${@:2}"; do
+      case "$arg" in -json | --json | -json=* | --json=* | -raw | --raw | -raw=* | --raw=*) refuse "$@" ;; esac
+    done
+    ;;
+  esac
+fi
+
 if [ "$1" = plan ]; then
   # The caller's plan file (-out=x or -out x; tofu reads both relative to $dir), else a scratch one.
   planfile=''
@@ -328,21 +348,6 @@ if [ "$1" = plan ]; then
   [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || exit "$status"
   location_check "$planfile" >&2 || exit 1
   exit "$status"
-fi
-
-if [ "$root" = bunny ] || [ "$root" = openrouter ]; then
-  # These print the keys from state in clear text.
-  keys='the Bunny keys'
-  [ "$root" = bunny ] || keys="the AI check's key"
-  refuse() { die "$root: '$*' prints $keys; use 'tf.sh $root plan-summary <plan>'"; }
-  case "$1" in
-  state) [ "${2:-}" != pull ] || refuse "$@" ;;
-  show | output)
-    for arg in "${@:2}"; do
-      case "$arg" in -json | -raw) refuse "$@" ;; esac
-    done
-    ;;
-  esac
 fi
 
 exec tofu -chdir="$dir" "$@"

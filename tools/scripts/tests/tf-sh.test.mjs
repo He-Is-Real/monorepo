@@ -324,33 +324,28 @@ test('own credentials skip the impersonation check', () => {
   );
 });
 
-test('bunny refuses state pull and json', () => {
-  for (const args of [
-    ['state', 'pull'],
-    ['show', '-json', 'x'],
-    ['output', '-json'],
-  ]) {
-    const result = run(['bunny', ...args]);
-    assert.equal(result.status, 1, args.join(' '));
-    assert.match(result.stderr, /plan-summary/);
-  }
-  assert.deepEqual(tofuCall(run(['bunny', 'plan', '-out=x'])).argv.slice(1), [
-    'plan',
-    '-out=x',
-  ]);
-});
-
-test("openrouter refuses what would print the AI check's key", () => {
-  for (const args of [
-    ['state', 'pull'],
-    ['show', '-json', 'x'],
-    ['output', '-json'],
-  ]) {
-    const result = run(['openrouter', ...args]);
-    assert.equal(result.status, 1, args.join(' '));
-    assert.match(result.stderr, /tf\.sh openrouter plan-summary/);
-  }
-});
+for (const root of ['bunny', 'openrouter']) {
+  test(`${root} refuses what would print the keys in its state`, () => {
+    for (const args of [
+      ['state', 'pull'],
+      ['state', 'show', '-show-sensitive', 'x'],
+      ['show', '-json', 'x'],
+      ['show', '-show-sensitive'],
+      ['output', '-json'],
+      ['plan', '-show-sensitive'],
+      ['apply', '-show-sensitive=true'],
+      ['console'],
+    ]) {
+      const result = run([root, ...args]);
+      assert.equal(result.status, 1, args.join(' '));
+      assert.match(result.stderr, new RegExp(`tf\\.sh ${root} plan-summary`));
+    }
+    assert.deepEqual(tofuCall(run([root, 'plan', '-out=x'])).argv.slice(1), [
+      'plan',
+      '-out=x',
+    ]);
+  });
+}
 
 test('other roots may use show -json', () => {
   assert.deepEqual(tofuCall(run(['gcp', 'show', '-json', 'x'])).argv.slice(1), [

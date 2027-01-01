@@ -51,14 +51,14 @@ Log in with `gcloud auth login --update-adc` (your Workspace forces re-authentic
 then) and `mise install` (OpenTofu at the `mise.toml` pin; `tf.sh` refuses any other version). Then run every root
 through **`tools/scripts/tf.sh <root> <tofu args>`**:
 
-| Command                                  | Does                                                                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tf.sh <root> init` / `plan` / `apply`   | `tofu -chdir=infra/terraform/live/dev/<root> …`; every `plan` also runs the UK location check (below)             |
-| `tf.sh <root> plan-summary <planfile>`   | changed addresses, actions and a count only (what CI publishes; safe for bunny)                                   |
-| `tf.sh <root> location-check <planfile>` | reports anything the plan puts outside the UK; warns in dev, fails elsewhere ("Where data lives"; safe for bunny) |
-| `tf.sh bunny-cli <args>`                 | the bunny CLI with the account key from Secret Manager, for that one process                                      |
-| `tf.sh bunny-mask secrets\|state`        | CI only: `::add-mask::` every Bunny key before tofu runs                                                          |
-| `tf.sh stripe-mask`, `tf.sh axiom-mask`  | CI only: `::add-mask::` the Stripe key or the Axiom token before tofu runs                                        |
+| Command                                                                 | Does                                                                                                              |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `tf.sh <root> init` / `plan` / `apply`                                  | `tofu -chdir=infra/terraform/live/dev/<root> …`; every `plan` also runs the UK location check (below)             |
+| `tf.sh <root> plan-summary <planfile>`                                  | changed addresses, actions and a count only (what CI publishes; safe for bunny)                                   |
+| `tf.sh <root> location-check <planfile>`                                | reports anything the plan puts outside the UK; warns in dev, fails elsewhere ("Where data lives"; safe for bunny) |
+| `tf.sh bunny-cli <args>`                                                | the bunny CLI with the account key from Secret Manager, for that one process                                      |
+| `tf.sh bunny-mask secrets\|state`                                       | CI only: `::add-mask::` every Bunny key before tofu runs                                                          |
+| `tf.sh stripe-mask`, `axiom-mask`, `cloudflare-mask`, `openrouter-mask` | CI only: `::add-mask::` the key that root's provider runs with, before tofu runs                                  |
 
 **Identity.** Locally `tf.sh` acts as the root's CI identity, so a local plan sees what CI sees:
 gcp, images, cluster, stripe, axiom, cloudflare and openrouter as `tf-deployer`, bunny as `tf-bunny` (developers hold Token Creator on
@@ -123,7 +123,7 @@ The repository is public, so **Actions logs, summaries and artifacts are world-r
 ([Bunny.net](#bunnynet) for how its jobs handle that).
 
 **`tofu-plan.yml` (PRs, advice only).** Offline checks first, failing the run on any error:
-`tofu fmt`, `validate` of every root, the encryption key names and enforcement, the Bunny and OpenRouter key
+`tofu fmt`, `validate` of every root, the encryption key names and enforcement, the Bunny key
 attributes being sensitive, every Kustomize overlay rendered and checked with kubeconform, and the
 planner's dry-run-only policy on kind. `ci.yml`'s required job runs the modules' `tofu test`
 (`terraform:test`, `infra/terraform/test-modules.sh`; locally `pnpm nx run terraform:test`) and the
@@ -912,13 +912,17 @@ OpenRouter is how the AI check reaches TypeSafe's Jev (Joel, 2027-01-01). `live/
 (OpenRouter's own provider, `OpenRouterTeam/openrouter`, pinned exactly) makes, in Joel's OpenRouter
 organisation:
 
-| Object                           | What it does                                                                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| workspace `dev`                  | everything dev's AI check uses; prompt logging, sharing with other tools and the data discount are off                                                             |
-| budget                           | $2.50 a month for the whole workspace: £1.97 at £0.7868 to the dollar (30 December 2026), under the AI check's £2 cap on dev                                       |
-| model policy, workspace default  | only `typesafe/jev-1.16-20261216`, only from TypeSafe, only where nothing is kept (zero data retention). If no such endpoint is free, a request fails; no fallback |
-| API key `ai-check-dev`           | the key the AI check calls Jev with, also capped at $2.50 a month                                                                                                  |
-| secret `openrouter-ai-check-key` | that key, in Secret Manager (London). No service may read it until the AI check's own change grants that                                                           |
+| Object                           | What it does                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| workspace `dev`                  | everything dev's AI check uses; prompt logging, sharing with other tools and the data discount are off                                                       |
+| budget                           | $2.50 a month for the whole workspace: £1.97 at £0.7868 to the dollar (30 December 2026), under the AI check's £2 cap on dev                                 |
+| model policy, workspace default  | only `typesafe/jev-1.16-20261216`, only from TypeSafe, only through zero data retention endpoints. If no such endpoint is free, a request fails; no fallback |
+| API key `ai-check-dev`           | the key the AI check calls Jev with, also capped at $2.50 a month                                                                                            |
+| secret `openrouter-ai-check-key` | that key, in Secret Manager (London). No service may read it until the AI check's own change grants that                                                     |
+
+**Zero data retention has one exception:** OpenRouter screens every request for child sexual abuse
+material and may keep what it flags, for human review and legal reporting
+([its page](https://openrouter.ai/docs/guides/features/zdr)).
 
 **A new Jev release** isn't allowed until `allowed_models` names it: OpenRouter stores
 `typesafe/jev-1.16` as the dated release, so the date is the pin.
@@ -929,7 +933,7 @@ only) through an `ephemeral` read, so it's in neither state nor plans. It can't 
 first (`tf.sh openrouter-mask`). The `ai-check-dev` key is in the state and saved plans, the exception in
 `infra/terraform/AGENTS.md`: OpenRouter gives a key's value only when it's made, and the provider keeps it.
 Only developers and `tf-deployer` can read `dev/openrouter/` in the state bucket, `tf.sh` refuses the
-commands that print it, and `tofu-plan.yml` checks that the provider still marks it sensitive.
+commands that print it, and `ci.yml`'s required job checks that the provider still marks it sensitive.
 
 | Task (owner: Joel)        | How                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

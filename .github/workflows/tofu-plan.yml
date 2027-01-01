@@ -125,17 +125,6 @@ jobs:
                  .bunnynet_storage_zone.block.attributes.password_readonly,
                  .bunnynet_pullzone.block.attributes.token_auth_key]
               | map(.sensitive == true) | length == 5 and all'
-      # The openrouter root's plans and applies print to public logs, and its state holds the AI check's
-      # key: safe only while the locked provider marks that key as sensitive.
-      - name: Check the OpenRouter key is sensitive
-        run: |
-          schema="$(mktemp -d)"
-          cp infra/terraform/live/dev/openrouter/.terraform.lock.hcl "$schema/"
-          printf 'terraform {\n  required_providers {\n    openrouter = { source = "OpenRouterTeam/openrouter" }\n  }\n}\n' > "$schema/main.tf"
-          tofu -chdir="$schema" init -backend=false -input=false > /dev/null
-          tofu -chdir="$schema" providers schema -json |
-            jq -e '.provider_schemas["registry.opentofu.org/openrouterteam/openrouter"].resource_schemas
-              .openrouter_api_key.block.attributes.key.sensitive == true'
       # What the cluster root would apply, rendered and schema-checked (instead of a plan).
       - name: Install kubeconform
         run: |

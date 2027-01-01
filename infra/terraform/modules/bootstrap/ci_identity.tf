@@ -232,7 +232,7 @@ resource "google_service_account_iam_member" "ci_dev_tester_wif" {
 # --- deployer: manual applies ----------------------------------------------
 # Only what the gcp, cluster, stripe, axiom, cloudflare and openrouter roots manage. It can't read secret values
 # or backups (custom roles below leave out versions.access and objects.*), except
-# the keys the stripe and axiom roots run with (stripe.tf, axiom.tf), and it
+# the keys the stripe, axiom, cloudflare and openrouter roots run with (their files here), and it
 # can only grant the one project role Terraform uses. GKE admin still lets it
 # read in-cluster Kubernetes Secrets, which ESO fills from Secret Manager.
 resource "google_service_account" "tf_deployer" {
