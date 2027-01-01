@@ -41,6 +41,9 @@ class FakeClerk implements StaffClerk {
   /** Runs before each change reaches Clerk; throwing is Clerk failing (nothing changed). */
   beforeSet: ((email: string, role: StaffRole | null) => Promise<void>) | null =
     null;
+  async emails() {
+    return new Map<string, string>();
+  }
   async setRole(email: string, role: StaffRole | null) {
     if (this.failing) throw new Error('Clerk answered 500');
     await this.beforeSet?.(email, role);

@@ -100,7 +100,11 @@ describe('the block list (api-admin)', () => {
       )
       // The Staff page's Clerk client, off: the baseline step doesn't run.
       .overrideProvider(STAFF_CLERK)
-      .useValue({ enabled: false, setRole: async () => ({ count: 0 }) })
+      .useValue({
+        enabled: false,
+        setRole: async () => ({ count: 0 }),
+        emails: async () => new Map(),
+      })
       .overrideProvider(SECRET_MANAGER_CLIENT)
       .useValue({})
       .overrideProvider(SECRETS_PROJECT)
