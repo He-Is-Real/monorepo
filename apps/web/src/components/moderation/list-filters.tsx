@@ -23,11 +23,12 @@ import type { ThemeCategory } from '@/lib/browse';
 import { useLimitedField } from '@/lib/limited-field';
 import {
   activeFilters,
+  inState,
   LIST_STATES,
   type ListCounts,
   type ListFilters,
   moderationHref,
-  SORTS,
+  sortsFor,
 } from './moderation-api';
 
 /** The states as tabs (links, so Back and a shared address work), each with its count. */
@@ -55,8 +56,8 @@ export function StateTabs({
           return (
             <li key={s.state} className="shrink-0">
               <Link
-                href={moderationHref({ ...filters, state: s.state })}
-                onClick={(e) => follow({ ...filters, state: s.state }, e)}
+                href={moderationHref(inState(filters, s.state))}
+                onClick={(e) => follow(inState(filters, s.state), e)}
                 aria-current={on ? 'page' : undefined}
                 scroll={false}
                 data-state-tab={s.state}
@@ -153,7 +154,10 @@ export function SidePanel({
         {/* The shared radio buttons: the Stories page's sort looks and works the same. */}
         <RadioGroup
           legend="Sort"
-          options={SORTS.map((s) => ({ value: s.sort, label: s.label }))}
+          options={sortsFor(filters.state).map((s) => ({
+            value: s.sort,
+            label: s.label,
+          }))}
           value={filters.sort}
           onValueChange={(v) => go({ sort: v as ListFilters['sort'] })}
         />

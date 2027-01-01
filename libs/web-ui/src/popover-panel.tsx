@@ -7,8 +7,9 @@ import { cn } from './cn';
 /**
  * The panel of a pop-up menu (the share menu, the account menu): Radix Popover's content in a
  * portal, on the card colour with a shadow, below its button and lined up with its end, no wider
- * than the screen and scrolling when taller than the space. Use inside a `Popover.Root`; pass
- * padding only.
+ * than the screen and scrolling when taller than the space. `container`: the element it is drawn
+ * in, in place of the page's end, for a panel Tab reaches from what opened it. Use inside a
+ * `Popover.Root`; pass padding only.
  */
 export function PopoverPanel({
   className,
@@ -16,10 +17,13 @@ export function PopoverPanel({
   align = 'end',
   sideOffset = 8,
   collisionPadding = 16,
+  container,
   ...props
-}: React.ComponentProps<typeof Popover.Content>) {
+}: React.ComponentProps<typeof Popover.Content> & {
+  container?: HTMLElement | null;
+}) {
   return (
-    <Popover.Portal>
+    <Popover.Portal container={container}>
       <Popover.Content
         data-slot="popover-panel"
         side={side}

@@ -157,7 +157,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `RadioGroup`: radio buttons as a fieldset with its legend as a small heading over 44 px rows,
   each a drawn 22 px round button (the check box's size) filled teal when chosen (the moderators' list's sort, and the Stories
   page's since Joel, 2026-11-20). Controlled (`value`) or in a form (`name`, `defaultValue`,
-  `submitOnChange`).
+  `submitOnChange`). An option's `end` sits at its row's end (a run's rating, in the AI check).
 - `SearchBox`: the search box (Joel 2026-11-20): the compact `Input` with a magnifier submit
   button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page, the
   moderators' list and the Block list page use it.
@@ -185,7 +185,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   until opened. `items` of `{ id, title, content }`; `idPrefix` starts the ids. For one "show
   more", use `Disclosure`.
 - `PopoverPanel`: the panel of a pop-up menu (Radix Popover content, in a portal). Inside a
-  `Popover.Root`; pass padding only.
+  `Popover.Root`; pass padding only. Taller than the space, it scrolls. `container` draws it in
+  that element, so Tab reaches it from what opened it (the AI check's guidance).
 - `Button` and `buttonVariants`: the site's buttons (Joel, 20 November 2026): 44 px tall
   by default, semibold words, 8 px corners and the site's keyboard focus (the 2 px outline with a
   gap) on every kind. `variant`: `default`, `danger` (can't be undone: delete, reject), `caution`
@@ -207,6 +208,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   (Draft, Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new
   file), `success` (Published), `warning` (Taken down, Hidden), `danger` (Not accepted). My
   submissions and the moderators' list.
+- `RatingBar`, `RatingScore` and `RatingFigure`: a rating from 0 to 100 (the AI check's). The bar is a
+  grey track filled as far as the rating; the score is the number beside it, so the bar never stands
+  alone; the figure is the main rating, large ("35%"). All three take their colour from `ratingTone`:
+  `success` from 75, `warning` from 50, `danger` below. Use it for a rating's `StatusBadge` too. The
+  review page's AI check.
 - `Confirm`: the one "Are you sure?" step, shown in place of the buttons that
   opened it: a bold `question`, the detail (children: a line, a list), the action
   (`confirmLabel`, `onConfirm`) and the way out (`onCancel`; "Keep it" for `danger`, "Cancel"

@@ -1211,14 +1211,14 @@ test.describe('moderation', () => {
     ).toBeEnabled();
   });
 
-  test('the page checks the wait by itself every minute, and an older answer never undoes a newer one (REQ-MOD-052, REQ-MOD-190)', async ({
+  test('the page checks the wait by itself every minute, one check at a time (REQ-MOD-052, REQ-MOD-190)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-wait-minute'));
     await page.clock.install();
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
     await expect(reviewWait(page)).toBeVisible();
-    // The first check's answer, still with the wait, comes after the second's, without it.
+    // The first check's answer is slow, and still has the wait; the next one's is without it.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     let asked = 0;
@@ -1235,13 +1235,18 @@ test.describe('moderation', () => {
     });
     await page.clock.fastForward(61_000);
     await expect.poll(() => asked).toBe(1);
+    // Back in view before that answer: the page waits for it and asks for no other, so no older
+    // answer can come after a newer one. A later request has been answered when it is counted.
     await backInView(page);
-    await expect(reviewWait(page)).toHaveCount(0);
-    const late = page.waitForResponse('**/v1/moderation/stories/mod_cooldown');
+    await page.evaluate(() => fetch('/health').then((r) => r.text()));
+    expect(asked).toBe(1);
+    const first = page.waitForResponse('**/v1/moderation/stories/mod_cooldown');
     release();
-    await (await late).finished();
-    await page.clock.fastForward(1_000);
+    await (await first).finished();
+    await expect(reviewWait(page)).toBeVisible();
+    await page.clock.fastForward(61_000);
     await expect(reviewWait(page)).toHaveCount(0);
+    expect(asked).toBe(2);
     // A screen reader hears the change.
     await expect(
       page.getByRole('status').filter({ hasText: 'Waiting for review' }),
@@ -1420,6 +1425,13 @@ test.describe('moderation', () => {
         json.data.forEach((s: Record<string, unknown>, row: number) => {
           s['title'] = TITLES[row % TITLES.length];
           s['themes'] = themesOf(row).map((name) => ({ id: name, name }));
+          // The AI check's longest words too, on every row.
+          s['aiCheck'] = {
+            state: ['waitingForTranscript', 'queued', 'missingTranscript'][
+              row % 3
+            ],
+            main: null,
+          };
         });
         return route.fulfill({ response, json });
       },

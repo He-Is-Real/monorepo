@@ -25,6 +25,7 @@ import {
   Text,
   textVariants,
 } from '@heisreal/web-ui';
+import { AiCheckCell } from '@/components/ai-check/ai-check-cell';
 import { TextLink } from '@/components/page/text-link';
 import type { ApiUser } from '@/lib/api-user';
 import type { ThemeCategory } from '@/lib/browse';
@@ -298,27 +299,11 @@ function List({
     LIST_STATES.find((s) => s.state === filters.state)?.label ?? filters.state;
   const sortLabel = SORTS.find((s) => s.sort === filters.sort)?.label ?? '';
   if (loaded.items.length === 0) {
-    const filtered = activeFilters(filters) > 0;
-    return (
-      <Card className="p-6" data-list-empty="">
-        <p>
-          {filtered ? 'No stories match these filters.' : 'No stories here.'}
-        </p>
-        {filtered && (
-          <TextLink
-            kind="standalone"
-            href={moderationHref(cleared(filters))}
-            onClick={(e) => follow(cleared(filters), e)}
-            scroll={false}
-            className="mt-2"
-          >
-            Clear filters
-          </TextLink>
-        )}
-      </Card>
-    );
+    return <Empty filters={filters} follow={follow} />;
   }
   const mixed = filters.state === 'all';
+  // A draft was never sent, so it never reaches the AI check.
+  const checks = filters.state !== 'draft';
   const waiting = filters.state === 'pending' ? 'Waiting' : 'In this state';
   // break-word: a column is never narrower than its heading's longest word (web-ui's Tag).
   const head = cn(
@@ -326,7 +311,7 @@ function List({
     headingVariants({ size: 'small' }),
   );
   // From 1280 px a table, one line per story; below, each row is a small card (title, themes and
-  // the waiting time), so nothing scrolls sideways.
+  // the waiting time), so nothing scrolls sideways. Below 1536 px its dates wrap when they must.
   const cell = 'xl:table-cell xl:px-2.5 xl:py-3 xl:align-middle';
   return (
     <section aria-labelledby="list-heading">
@@ -342,16 +327,21 @@ function List({
             <th scope="col" className={head}>
               State
             </th>
+            {checks && (
+              <th scope="col" className={head}>
+                AI check
+              </th>
+            )}
             <th scope="col" className={head}>
               Themes
             </th>
-            <th scope="col" className={`${head} whitespace-nowrap`}>
+            <th scope="col" className={`${head} 2xl:whitespace-nowrap`}>
               {waiting}
             </th>
             <th scope="col" className={head}>
               Sent
             </th>
-            <th scope="col" className={`${head} whitespace-nowrap`}>
+            <th scope="col" className={`${head} 2xl:whitespace-nowrap`}>
               Last changed
             </th>
           </tr>
@@ -369,7 +359,7 @@ function List({
                 data-list-item={s.id}
               >
                 <td
-                  className={`col-span-2 ${cell} [overflow-wrap:anywhere] xl:min-w-48`}
+                  className={`col-span-2 ${cell} [overflow-wrap:anywhere] xl:min-w-40 2xl:min-w-48`}
                 >
                   <span className="flex items-center gap-2">
                     <FormatIcon format={s.primaryFormat} />
@@ -389,7 +379,7 @@ function List({
                 <td
                   // On a card, only a media problem or what it waits for shows here (the tab names
                   // the state, but on All).
-                  className={`${mixed || s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  className={`${mixed || s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-36 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
@@ -439,13 +429,21 @@ function List({
                     </Text>
                   )}
                 </td>
+                {checks && (
+                  <AiCheckCell
+                    check={s.aiCheck}
+                    className={`col-span-2 ${cell}`}
+                  />
+                )}
                 <td className={`${cell} min-w-0`} data-list-themes="">
                   {s.themes.length > 0 ? (
                     <ul className="flex flex-wrap gap-1" aria-label="Themes">
                       {s.themes.map((t) => (
                         <li key={t.id} className="max-w-full">
                           {/* The widest a word may make the column; a longer one breaks. */}
-                          <Tag className="xl:max-w-48">{t.name}</Tag>
+                          <Tag className="xl:max-w-40 2xl:max-w-48">
+                            {t.name}
+                          </Tag>
                         </li>
                       ))}
                     </ul>
@@ -465,7 +463,7 @@ function List({
                   </span>
                 </td>
                 <td
-                  className={`hidden ${cell} whitespace-nowrap ${textVariants({ size: 'small' })}`}
+                  className={`hidden ${cell} 2xl:whitespace-nowrap ${textVariants({ size: 'small' })}`}
                   data-list-sent=""
                 >
                   {s.sentAt ? (
@@ -477,7 +475,7 @@ function List({
                   )}
                 </td>
                 <td
-                  className={`hidden ${cell} whitespace-nowrap ${textVariants({ size: 'small', tone: 'quiet' })}`}
+                  className={`hidden ${cell} 2xl:whitespace-nowrap ${textVariants({ size: 'small', tone: 'quiet' })}`}
                   data-list-changed=""
                 >
                   <time dateTime={s.updatedAt}>{listTime(s.updatedAt)}</time>
@@ -506,5 +504,32 @@ function List({
         </div>
       )}
     </section>
+  );
+}
+
+/** No stories: because of the filters, which it offers to clear, or at all. */
+function Empty({
+  filters,
+  follow,
+}: {
+  filters: ListFilters;
+  follow: (to: ListFilters, e: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const filtered = activeFilters(filters) > 0;
+  return (
+    <Card className="p-6" data-list-empty="">
+      <p>{filtered ? 'No stories match these filters.' : 'No stories here.'}</p>
+      {filtered && (
+        <TextLink
+          kind="standalone"
+          href={moderationHref(cleared(filters))}
+          onClick={(e) => follow(cleared(filters), e)}
+          scroll={false}
+          className="mt-2"
+        >
+          Clear filters
+        </TextLink>
+      )}
+    </Card>
   );
 }
