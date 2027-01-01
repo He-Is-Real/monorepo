@@ -57,7 +57,7 @@ Next id: REQ-PRO-051
 
 ## Download my data
 
-- **REQ-PRO-028** Download my data gives one file of everything we hold about the Signed-in person except the AI check's ratings (REQ-PRO-050), explained in plain words: their stories in every status, what they agreed to and when, their hearts, their limits, their recent submissions and uploads and their sign-in details from the sign-in service. [RQ-52]
+- **REQ-PRO-028** Download my data gives one plainly explained file of everything we hold about the Signed-in person except AI check ratings (REQ-PRO-050): their stories in every status, what they agreed to and when, their hearts, their limits, their recent submissions and uploads and their sign-in details from the sign-in service. [RQ-52]
 - **REQ-PRO-050** The person who sent a story never sees the AI check's rating of it, on the site or in Download my data. The rating is deleted with the story. (planned) [AIM-8]
 - **REQ-PRO-037** The file is structured JSON, and every link in it is a full link made when the file is built, so nobody has to piece the data together. [RQ-52]
 - **REQ-PRO-038** Each of the person's stories and each story they hearted comes with the full link to its page on the site while that story is public. A video or audio file's only link is its MP4 link (REQ-PRO-033), with its story and not under uploads. [ASF2]
