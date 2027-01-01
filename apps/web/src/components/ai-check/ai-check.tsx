@@ -57,7 +57,7 @@ import { askAgain, askWith, useMapStory } from './use-map-story';
 type Title = { version: number; draft: boolean } | null;
 
 /**
- * /admin/ai-check (AIM-10, REQ-AIC-040, AIM-21, AIM-22): what the AI check is told, drawn as a tube map
+ * /admin/ai-check (AIM-10, REQ-AIC-078, AIM-21, AIM-22): what the AI check is told, drawn as a tube map
  * with one story's scores. An Admin changes it, tries the changes as a draft and saves them as the
  * next version; a Moderator reads the version in use and is never told of a draft. api-admin checks
  * the role on every call.

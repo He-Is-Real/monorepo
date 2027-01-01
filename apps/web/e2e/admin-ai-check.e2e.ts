@@ -101,7 +101,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('it opens on the story most recently checked, and every station on the map is a link (REQ-AIC-009, REQ-AIC-040)', async ({
+  test('it opens on the story most recently checked, and every station on the map is a link (REQ-AIC-009, REQ-AIC-078)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -191,7 +191,7 @@ test.describe('/admin/ai-check', () => {
       expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
     });
 
-  test('a link whose words are typed over before it opens changes nothing on the map (REQ-AIC-041)', async ({
+  test('a link whose words are typed over before it opens changes nothing on the map (REQ-AIC-079)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -217,7 +217,7 @@ test.describe('/admin/ai-check', () => {
     ).toHaveAttribute('href', '/moderation/mod_written');
   });
 
-  test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-041)', async ({
+  test('test stories that can’t be loaded are said by the search box, and asked for again (REQ-AIC-079)', async ({
     page,
   }) => {
     const all = '**/v1/admin/rating-configs/*/test-results';
@@ -240,7 +240,7 @@ test.describe('/admin/ai-check', () => {
     ).toBeVisible();
   });
 
-  test('the search box finds waiting stories and test stories by title, and opens a link or an id at once (REQ-AIC-041)', async ({
+  test('the search box finds waiting stories and test stories by title, and opens a link or an id at once (REQ-AIC-079)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -275,7 +275,7 @@ test.describe('/admin/ai-check', () => {
     await expect(finder(page)).toHaveValue('A habit that became a faith');
   });
 
-  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-025)', async ({
+  test('"Check again with AI" rates the story with the version in use and draws the new scores (REQ-AIC-035)', async ({
     page,
   }) => {
     await open(page, 'moderator-ai', LIVE);
@@ -298,7 +298,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-042)', async ({
+  test('an Admin tries unsaved changes on a story as a draft: the map shows its scores, the story’s page doesn’t, and the draft is back after a reload (REQ-AIC-004, REQ-AIC-080)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -373,7 +373,7 @@ test.describe('/admin/ai-check', () => {
     await expect(saveBar(page)).toHaveCount(0);
   });
 
-  test('an Admin renames, moves, removes and adds areas, and saves them as the next version (REQ-AIC-001, REQ-AIC-043)', async ({
+  test('an Admin renames, moves, removes and adds areas, and saves them as the next version (REQ-AIC-001, REQ-AIC-081)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -457,7 +457,7 @@ test.describe('/admin/ai-check', () => {
     );
   });
 
-  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-039)', async ({
+  test('a link of the Admin menu asks before unsaved changes are left behind (REQ-AIC-077)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -499,7 +499,7 @@ test.describe('/admin/ai-check', () => {
     expect(asked).toHaveLength(2);
   });
 
-  test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-043)', async ({
+  test('a new area is never mistaken for a saved one (REQ-AIC-003, REQ-AIC-081)', async ({
     page,
   }) => {
     await open(page, 'admin-ai', LIVE);
@@ -527,7 +527,7 @@ test.describe('/admin/ai-check', () => {
     ).toHaveValue('');
   });
 
-  test('a mouse drags an area card to a new place (REQ-AIC-043)', async ({
+  test('a mouse drags an area card to a new place (REQ-AIC-081)', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1280', 'a mouse');
@@ -556,7 +556,7 @@ test.describe('/admin/ai-check', () => {
     await expect(page.getByLabel('Rename Area one')).toHaveRole('button');
   });
 
-  test('when another Admin saved first, nothing typed is lost (REQ-AIC-002, REQ-AIC-044)', async ({
+  test('when another Admin saved first, nothing typed is lost (REQ-AIC-002, REQ-AIC-082)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-raced', LIVE);
@@ -601,7 +601,7 @@ test.describe('/admin/ai-check', () => {
     ).toBeEnabled();
   });
 
-  test('a Moderator reads the version in use as text and can change nothing (REQ-AIC-045)', async ({
+  test('a Moderator reads the version in use as text and can change nothing (REQ-AIC-083)', async ({
     page,
   }) => {
     const asked = asksOf(page);
@@ -649,7 +649,7 @@ test.describe('/admin/ai-check', () => {
     page.getByRole('button', { name: /^(Check again with AI|Check with)/ });
   const why = (page: Page) => page.locator('[data-check-why]');
 
-  test('while the AI check is off, no story can be checked and the page says so (REQ-AIC-023, REQ-AIC-038)', async ({
+  test('while the AI check is off, no story can be checked and the page says so (REQ-AIC-033, REQ-AIC-076)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-off', LIVE);
@@ -672,7 +672,7 @@ test.describe('/admin/ai-check', () => {
     await expect(check(page)).toBeDisabled();
   });
 
-  test('while only test stories are sent to the AI, an Admin can check those and no submitted story (REQ-AIC-038)', async ({
+  test('while only test stories are sent to the AI, an Admin can check those and no submitted story (REQ-AIC-076)', async ({
     page,
   }) => {
     await open(page, 'admin-ai-tests-only', LIVE);
@@ -688,7 +688,7 @@ test.describe('/admin/ai-check', () => {
     ).toBeVisible();
   });
 
-  test('when the page can’t read whether the AI check is on, a press is refused and the page says why (REQ-AIC-038)', async ({
+  test('when the page can’t read whether the AI check is on, a press is refused and the page says why (REQ-AIC-076)', async ({
     page,
   }) => {
     await page.route('**/v1/admin/ai-check', (r) => r.abort());
@@ -704,7 +704,7 @@ test.describe('/admin/ai-check', () => {
     await expect(problem).toHaveText('The AI check is off.');
   });
 
-  test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-046)', async ({
+  test('before the first version, an Admin writes it and a Moderator reads that there is none (REQ-AIC-084)', async ({
     page,
     browser,
   }) => {

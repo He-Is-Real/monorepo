@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-047
+Next id: REQ-AIC-085
 
 The AI check rates a story before our team reviews it. Who never sees a rating or the configuration is in REQ-PRO-050 and REQ-ACS-020.
 
@@ -27,32 +27,32 @@ The AI check rates a story before our team reviews it. Who never sees a rating o
 
 ## What Moderators see
 
-- **REQ-AIC-022** While a story has a rating made with a saved version since it last entered "Waiting for review", Moderators and Admins see its main rating in the list and on its review page, never a draft's. [AIM-7]
-- **REQ-AIC-023** While a waiting story has no rating, Moderators and Admins see why: queued, waiting for its transcript, missing its transcript, couldn't be made, paused this month, or off. When none has come 10 minutes after the words were ready, it couldn't be made. [AICB-1]
-- **REQ-AIC-024** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
-- **REQ-AIC-025** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
-- **REQ-AIC-026** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
-- **REQ-AIC-027** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]
+- **REQ-AIC-032** While a story has a rating made with a saved version since it last entered "Waiting for review", Moderators and Admins see its main rating in the list and on its review page, never a draft's. [AIM-7]
+- **REQ-AIC-033** While a waiting story has no rating, Moderators and Admins see why: queued, waiting for its transcript, missing its transcript, couldn't be made, paused this month, or off. When none has come 10 minutes after the words were ready, it couldn't be made. [AICB-1]
+- **REQ-AIC-034** When a Moderator sorts the stories waiting for review by lowest rating, the lowest main rating comes first and unrated stories last. [AIM-7]
+- **REQ-AIC-035** When a Moderator or Admin presses "Check again with AI" on a story, it is rated once more with the version in use, and its earlier ratings stay listed. [AIM-6]
+- **REQ-AIC-036** Nothing about moderation waits for a rating, and a rating that arrives never refuses a Moderator's decision. [AIM-12]
+- **REQ-AIC-037** When a Moderator puts a rejected story back in the queue, the AI check rates it again once its words are ready. Ratings from before then stay listed but are not its rating. [AIM-9]
 
 ## The moderators' pages
 
-- **REQ-AIC-030** The moderators' list shows each story's AI check as a badge: its main rating, or why there is none. "Lowest rating first" is offered only on "Waiting for review". [AIM-7]
-- **REQ-AIC-031** A story's review page shows its AI check between the story and the decision: the main rating and one bar with its number for each area. [AIM-7]
-- **REQ-AIC-032** When a Moderator or Admin points at an area, moves to it with the keyboard or taps it, they see the guidance that run's configuration version gave the AI for it. [AIM-23]
-- **REQ-AIC-033** When a story has more than one run, a Moderator or Admin can pick any of them, newest first, and the rating and areas shown become that run's. [AIM-23]
-- **REQ-AIC-034** After "Check again with AI" is pressed, the button waits until that run arrives, 10 minutes pass or the request fails. What failed is said in the AI check, and the rest of the page is not affected. [AIM-6]
-- **REQ-AIC-035** While a rating is on its way and the review page is in view, the page shows it once it is made, without a reload, for up to 10 minutes. [AIM-7]
-- **REQ-AIC-036** "Check again with AI" is not offered while the story is queued, waits for or misses its transcript, the month is paused, or the AI check is off. [AICB-1]
-- **REQ-AIC-037** While submitted stories are not sent to the AI, a story that has a rating still shows it. If the page can't learn whether they are sent, it offers "Check again with AI", and a press that is refused says why. [AICB-1]
+- **REQ-AIC-064** The moderators' list shows each story's AI check as a badge: its main rating, or why there is none. "Lowest rating first" is offered only on "Waiting for review". [AIM-7]
+- **REQ-AIC-065** A story's review page shows its AI check between the story and the decision: the main rating and one bar with its number for each area. [AIM-7]
+- **REQ-AIC-066** When a Moderator or Admin points at an area, moves to it with the keyboard or taps it, they see the guidance that run's configuration version gave the AI for it. [AIM-23]
+- **REQ-AIC-067** When a story has more than one run, a Moderator or Admin can pick any of them, newest first, and the rating and areas shown become that run's. [AIM-23]
+- **REQ-AIC-068** After "Check again with AI" is pressed, the button waits until that run arrives, 10 minutes pass or the request fails. What failed is said in the AI check, and the rest of the page is not affected. [AIM-6]
+- **REQ-AIC-069** While a rating is on its way and the review page is in view, the page shows it once it is made, without a reload, for up to 10 minutes. [AIM-7]
+- **REQ-AIC-070** "Check again with AI" is not offered while the story is queued, waits for or misses its transcript, the month is paused, or the AI check is off. [AICB-1]
+- **REQ-AIC-071** While submitted stories are not sent to the AI, a story that has a rating still shows it. If the page can't learn whether they are sent, it offers "Check again with AI", and a press that is refused says why. [AICB-1]
 
 ## The AI check page
 
-- **REQ-AIC-040** The AI check page (Moderators and Admins) draws the check as a tube map: what goes in, the configuration, and the shown story's rating in each area. Every station is a link to what it names. [AIM-21]
-- **REQ-AIC-041** When a Moderator or Admin pastes a story's link or id in the AI check page's search box, that story opens on the map. Part of a title lists the matching waiting stories and test stories, each under its own heading. [AIM-21]
-- **REQ-AIC-042** While an Admin has unsaved changes on the AI check page, its title says "Draft" and "Check with the draft" rates the shown story with them. The story's review page does not change, and an earlier draft's scores are marked as such. [AIM-22]
-- **REQ-AIC-043** On the AI check page an Admin adds, renames, removes and reorders areas, by dragging or with arrow buttons. A save bar lists every unsaved change, and Save asks to confirm. [AIM-10]
-- **REQ-AIC-044** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
-- **REQ-AIC-045** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
-- **REQ-AIC-046** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
-- **REQ-AIC-039** While an Admin has unsaved changes on the AI check page, following a link to another page asks first, and staying keeps what was typed. [AIM-10]
-- **REQ-AIC-038** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
+- **REQ-AIC-078** The AI check page (Moderators and Admins) draws the check as a tube map: what goes in, the configuration, and the shown story's rating in each area. Every station is a link to what it names. [AIM-21]
+- **REQ-AIC-079** When a Moderator or Admin pastes a story's link or id in the AI check page's search box, that story opens on the map. Part of a title lists the matching waiting stories and test stories, each under its own heading. [AIM-21]
+- **REQ-AIC-080** While an Admin has unsaved changes on the AI check page, its title says "Draft" and "Check with the draft" rates the shown story with them. The story's review page does not change, and an earlier draft's scores are marked as such. [AIM-22]
+- **REQ-AIC-081** On the AI check page an Admin adds, renames, removes and reorders areas, by dragging or with arrow buttons. A save bar lists every unsaved change, and Save asks to confirm. [AIM-10]
+- **REQ-AIC-082** When another Admin saved a version meanwhile, the AI check page asks to reload and keeps what was typed, on top of the newer version. [AICB-1]
+- **REQ-AIC-083** When a Moderator opens the AI check page, the version in use shows as text, with nothing to change and no mention of a draft. They can check a waiting story again, never a test story. [AIM-10]
+- **REQ-AIC-084** Before the first version is saved, the AI check page tells a Moderator there is none yet, and an Admin writes version 1 there. [AIM-10]
+- **REQ-AIC-077** While an Admin has unsaved changes on the AI check page, following a link to another page asks first, and staying keeps what was typed. [AIM-10]
+- **REQ-AIC-076** While submitted stories are not sent to the AI, none can be checked on the AI check page, and it says the check is off. The same goes for test stories while those are not sent. [AICB-1]
