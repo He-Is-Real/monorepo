@@ -44,7 +44,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'after-submit',
         question: 'What happens after I submit?',
         answer:
-          'Our team reviews every story before it’s published. We’ll let you know when it’s approved or if we have feedback, and you can check its status on your My submissions page any time.',
+          'Every story is reviewed before it’s published. We’ll let you know when it’s approved or if we have feedback, and you can check its status on your My submissions page any time.',
       },
       {
         id: 'where-shared',

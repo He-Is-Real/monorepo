@@ -141,7 +141,7 @@ export function ReviewStep({
         </button>
       </Actions>
       <Text size="small" tone="quiet" className="mt-4">
-        Our team reads every story before it’s published.
+        Every story is reviewed before it’s published.
       </Text>
     </form>
   );
