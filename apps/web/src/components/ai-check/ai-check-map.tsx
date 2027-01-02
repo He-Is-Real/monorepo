@@ -154,7 +154,8 @@ export function AiCheckMap({
   return (
     <>
       <TubeMap
-        label={`Tube map: the story’s title, themes, body and transcript merge into the story; the system prompt, the areas and the Sharing Principles merge into configuration version ${version}, ${state.toLowerCase()}; both lines meet at the AI; then a line of ${areas} with scores ends at the main rating, the lowest stop`}
+        title={story?.title}
+        label={`Tube map: ${story ? `the story shown is “${story.title}”; ` : ''}the story’s title, themes, body and transcript merge into the story; the system prompt, the areas and the Sharing Principles merge into configuration version ${version}, ${state.toLowerCase()}; both lines meet at the AI; then a line of ${areas} with scores ends at the main rating, the lowest stop`}
         branches={[
           {
             label: 'Story',

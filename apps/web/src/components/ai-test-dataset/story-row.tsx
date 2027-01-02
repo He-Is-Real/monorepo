@@ -86,9 +86,9 @@ export function StoryRow({
               <Text size="small" tone="quiet">
                 {FORMAT_LABELS[story.primaryFormat]}
               </Text>
-              {story.heldBack && (
-                <Tag className="mt-1.5">Kept back for the final check</Tag>
-              )}
+              <Tag className="mt-1.5">
+                {story.heldBack ? 'Validation set' : 'Training set'}
+              </Tag>
             </div>
           </div>
           <div className="lg:pt-2.5">

@@ -193,6 +193,59 @@ test.describe('/admin/ai-check', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
+  for (const who of ['admin-ai-many', 'moderator-ai-many'])
+    test(`the map shows the title of its story, whole, for a submitted story and a test story, as ${who} (REQ-AIC-105)`, async ({
+      page,
+    }) => {
+      // As long as a title gets, with a word wider than a phone.
+      const long = `${'Boats'.repeat(16)} ${'over a made-up pond '.repeat(6)}`;
+      await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...json, title: long.trim() },
+        });
+      });
+      await open(page, who, LIVE);
+      const shown = page.locator('[data-tube-map-title]');
+      const shows = async (title: string) => {
+        await expect(shown).toHaveText(title);
+        await expect(map(page)).toHaveAccessibleName(
+          new RegExp(`the story shown is “${title}”`),
+        );
+        // All of it, inside the map's box.
+        expect(
+          await shown.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight,
+          ),
+        ).toBe(true);
+        await expectNoHorizontalOverflow(page);
+      };
+      await shows('A habit that became a faith');
+      await finder(page).fill('/moderation/mod_video');
+      await shows(long.trim());
+      await finder(page).fill('number 2 ');
+      const option = page.getByRole('option', { name: /A kettle/ }).first();
+      const title = 'A kettle that never was, the made-up number 2 with';
+      await expect(option).toContainText(title);
+      await option.click();
+      await shows(`${title} more words than most`);
+    });
+
+  test('while no story is on the map, it shows no title (REQ-AIC-105)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-fresh', LIVE);
+    await expect(scores(page)).toHaveText(
+      'No story has been checked yet. Find one above.',
+    );
+    await expect(page.locator('[data-tube-map-title]')).toHaveCount(0);
+    await expect(map(page)).not.toHaveAccessibleName(/the story shown/);
+  });
+
   for (const colorScheme of ['light', 'dark'] as const)
     test(`the map’s lines stand out from it at 3:1 or more, ${colorScheme}`, async ({
       page,
@@ -219,7 +272,7 @@ test.describe('/admin/ai-check', () => {
           });
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
-        const box = svg.parentElement;
+        const box = svg.closest('[data-slot="tube-map"]');
         if (!box) throw new Error('no box');
         const behind = getComputedStyle(box).backgroundColor;
         const back = light(painted([behind, 1]));
@@ -1821,6 +1874,85 @@ test.describe('/admin/ai-check', () => {
     await page.getByRole('option', { name: /A kettle/ }).click();
     await expect(finder(page)).toHaveValue('A kettle that never was');
   };
+  /** Notes every read of api-admin from the page's first moment, for `renewSession`. */
+  const noteReads = (page: Page) =>
+    page.addInitScript(() => {
+      const reads = { onWay: 0, configuration: 0 };
+      Object.assign(window, { reads });
+      const { fetch } = window;
+      window.fetch = async (...args) => {
+        const url = String(args[0]);
+        if (!url.includes('/v1/')) return fetch(...args);
+        if (url.endsWith('/rating-configs/current')) reads.configuration++;
+        reads.onWay++;
+        try {
+          const response = await fetch(...args);
+          await response.clone().text();
+          return response;
+        } finally {
+          reads.onWay--;
+        }
+      };
+    });
+  /**
+   * Renews the session: the header gives a new getToken and the page is drawn again with it. Then waits
+   * until the page has drawn all that it asked for because of that. Gives how often the page has read its
+   * configuration.
+   */
+  const renewSession = (page: Page) =>
+    page.evaluate(async () => {
+      const { reads } = window as unknown as {
+        reads: { onWay: number; configuration: number };
+      };
+      const drawn = () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        );
+      const { dataset } = document.documentElement;
+      const before = dataset.e2eRenewals;
+      window.dispatchEvent(new Event('e2e-renew-session'));
+      while (dataset.e2eRenewals === before) await drawn();
+      // What an answer starts is asked for before the next frames.
+      do await drawn();
+      while (reads.onWay > 0);
+      await drawn();
+      return reads.configuration;
+    });
+  // `ai-fresh`: no story has ever been checked, so the map opens empty. The last one is dev after a reset:
+  // no rating of any kind, and only test stories are sent to the AI.
+  for (const who of [
+    'admin-ai',
+    'moderator-ai',
+    'admin-ai-fresh',
+    'moderator-ai-fresh',
+    'admin-ai-tests-only-ai-fresh-ai-untested',
+  ])
+    for (const [what, words, title] of [
+      ['a submitted story', 'night', 'The night I stopped running'],
+      ['a test story', 'kettle', 'A kettle that never was'],
+    ])
+      test(`${what} picked in the search stays on the map when the session is renewed, as ${who} (REQ-AIC-079)`, async ({
+        page,
+      }) => {
+        await noteReads(page);
+        await open(page, who, LIVE);
+        if (who.includes('ai-fresh'))
+          await expect(scores(page)).toContainText(
+            'No story has been checked yet.',
+          );
+        else
+          await expect(finder(page)).toHaveValue('A habit that became a faith');
+        await finder(page).fill(words);
+        await page.getByRole('option', { name: title }).click();
+        const shown = page.locator('[data-tube-map-title]');
+        await expect(shown).toHaveText(title);
+        const reads = await renewSession(page);
+        // At once, with no wait for it to come back.
+        expect(await shown.allTextContents()).toEqual([title]);
+        expect(await finder(page).inputValue()).toBe(title);
+        expect(reads).toBe(1);
+      });
+
   /** What the map shows as the page is left, other than what Back opens it on. */
   const LEFT: Record<string, [string, (page: Page) => Promise<void>]> = {
     'a picked test story, while submitted stories aren’t sent to the AI': [

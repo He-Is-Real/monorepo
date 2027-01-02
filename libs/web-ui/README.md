@@ -307,7 +307,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `TubeMap`: how two inputs become scores, as an inline drawing in the theme's colours: each of the two
   `branches` merges its parts, both meet at the `interchange`, and the line runs through a stop per
   score (success from 75, warning from 50, danger below) to the `terminus`. Every station is a link of
-  at least 44 px. It scrolls sideways inside its box on a narrow screen. The AI check's page.
+  at least 44 px. Its `title` is above the drawing, which scrolls sideways inside its box on a narrow screen. The AI check's page.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.
 - `browserThemeColour`: the page background, light and dark, for `theme-color` meta tags.
 
