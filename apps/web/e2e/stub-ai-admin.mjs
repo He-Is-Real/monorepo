@@ -8,6 +8,7 @@
 // - `ai-off` has the check switched off (409 `ai_check_off`);
 // - `ai-tests-only` has it on for test stories, and off for submitted ones;
 // - `ai-raced` has another Admin save a version just before its first save (409 `configuration_changed`);
+// - `ai-overtaken` has another Admin save a version just before its second look at the one in use;
 // - `ai-fresh` has checked no story yet;
 // - `ai-many` has 20 areas with long titles, and 70 working test stories;
 // - `ai-untested` has tested no version, `ai-empty` has no test stories;
@@ -181,6 +182,7 @@ function stateOf(token) {
           : [],
       ),
       raced: false,
+      currentLooks: 0,
       next: 0,
     });
   }
@@ -280,7 +282,7 @@ export async function aiAdmin(req, res, url, token, role, io) {
   if (role === 'User' || (post && !again && !admin))
     return io.problem(res, 403, 'Forbidden', 'role_required');
   const s = stateOf(token);
-  const live = newestSaved(s);
+  let live = newestSaved(s);
   const byId = (id) =>
     s.configs.find((c) => c.id === id && (c.version !== null || admin));
   /** Asks for a rating: what it will say, and whether the story's own page gets it. */
@@ -402,6 +404,18 @@ export async function aiAdmin(req, res, url, token, role, io) {
   if (!config) return refuse(404, 'not_found');
   const [, id, part] = config;
   if (get && id === 'current') {
+    if (token.includes('ai-overtaken') && ++s.currentLooks === 2) {
+      live = {
+        ...live,
+        id: `config_${s.configs.length + 1}`,
+        version: live.version + 1,
+        at: new Date().toISOString(),
+        savedByEmail: 'other-admin@heisreal.today',
+        systemPrompt: 'Another Admin’s made-up prompt.',
+        runs: {},
+      };
+      s.configs.push(live);
+    }
     if (!live)
       return refuse(
         404,

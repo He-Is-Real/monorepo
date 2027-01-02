@@ -12,7 +12,7 @@ import {
   TextLink,
 } from '@heisreal/web-ui';
 import { type ConfigVersion, isVersions, type TestResults } from './admin-api';
-import { FinalCheckCard, TestCard } from './test-cards';
+import { FinalCheckCard, TestCard, useCompared } from './test-cards';
 import type { TestSet } from './test-results';
 import type { AiSwitch } from './use-ai-switch';
 import type { Progress, Tested, useTests } from './use-tests';
@@ -43,6 +43,7 @@ function Section({
   draft,
   versions,
   aiSwitch,
+  isReady,
   onTest,
 }: {
   client: ApiUser;
@@ -56,6 +57,8 @@ function Section({
   versions: unknown;
   /** What is sent to the AI now; undefined until it is known. */
   aiSwitch: AiSwitch | undefined;
+  /** Everything else that has a say in where the results are, and how long, is known. */
+  isReady: boolean;
   /** Null for a Moderator. */
   onTest: ((set: TestSet) => void) | null;
 }) {
@@ -90,6 +93,7 @@ function Section({
           tested={tested}
           next={next}
           versions={isVersions(versions) ? versions.data : []}
+          isReady={isReady}
         />
       )}
     </section>
@@ -201,6 +205,7 @@ function Results({
   tested,
   next,
   versions,
+  isReady,
 }: {
   client: ApiUser;
   results: TestResults;
@@ -208,20 +213,24 @@ function Results({
   tested: Tested;
   next: number;
   versions: ConfigVersion[];
+  isReady: boolean;
 }) {
+  const compared = useCompared(client, versions, tested);
   const name =
     tested.version === null
       ? `the version ${next} draft`
       : `version ${tested.version}`;
+  // Shown once, whole: each part that came later would move what is being read.
+  if (!isReady || !compared.isRead)
+    return <Text tone="quiet">Loading the results…</Text>;
   return (
     <>
       {hidden !== 'working' && (
         <TestCard
-          client={client}
           results={results}
           name={name}
           tested={tested}
-          versions={versions}
+          compared={compared}
         />
       )}
       {results.finalCheck && hidden !== 'heldBack' && (

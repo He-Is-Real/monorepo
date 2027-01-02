@@ -61,6 +61,7 @@ export function useStoredDraft(
 
   const problem = failed?.words === words ? failed.message : null;
   return {
+    draft,
     /** Opening the page again gives these exact words. */
     isStored:
       live !== null && !unsure && !problem && (draft?.words ?? live) === words,

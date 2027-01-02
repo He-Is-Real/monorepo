@@ -21,13 +21,7 @@ import {
   StatusBadge,
   Text,
 } from '@heisreal/web-ui';
-import {
-  ask,
-  type CurrentConfig,
-  paths,
-  read,
-  type Subject,
-} from './admin-api';
+import { ask, type CurrentConfig, paths, type Subject } from './admin-api';
 import { AiCheckMap } from './ai-check-map';
 import {
   changesBetween,
@@ -41,19 +35,26 @@ import {
 import { ConfigFields, useVersions, VersionSection } from './config-sections';
 import { usePageDraft } from './draft-state';
 import {
-  type Happened,
   isWaiting,
   LOAD_FAILED,
   SaveStep,
   StartNotice,
   type Status,
 } from './save-step';
+import {
+  current,
+  emptyForm,
+  type Standpoint,
+  type Start,
+  startOf,
+  useStandpoint,
+} from './start';
 import type { TestSet } from './test-results';
 import { LastTest, TestStories } from './test-stories';
 import { type AiSwitch, useAiSwitch } from './use-ai-switch';
 import { useShownTests } from './use-tests';
 import { askAgain, askWith, useMapStory } from './use-map-story';
-import { draftOf, draftsSettled, type StoredDraft } from './draft-keeper';
+import { draftsSettled, type StoredDraft } from './draft-keeper';
 
 /** The title's version and whether it is a draft; null until it is known. */
 type Title = { version: number; draft: boolean } | null;
@@ -117,29 +118,6 @@ export function AiCheck({
   );
 }
 
-/** What the page starts from. */
-interface Start {
-  /** Goes up with each load, so the page starts again from it. */
-  at: number;
-  /** The version in use; null before the first is saved. */
-  saved: CurrentConfig | null;
-  form: Form;
-  /** The draft api-admin gives back, whether or not the page shows it. */
-  draft: StoredDraft | null;
-  notice: Happened | null;
-}
-
-/** The version in use, or null before the first is saved (`404 no_configuration`). */
-async function current(client: ApiUser): Promise<CurrentConfig | null> {
-  try {
-    return await read<CurrentConfig>(client, paths.current);
-  } catch (err) {
-    if (err instanceof ApiUserProblem && err.code === 'no_configuration')
-      return null;
-    throw err;
-  }
-}
-
 function Loader({
   client,
   isAdmin,
@@ -155,25 +133,34 @@ function Loader({
   const [problem, setProblem] = useState<ReactNode>(null);
   const aiSwitch = useAiSwitch(client);
   const load = useRef(0);
+  const page = useRef<Standpoint | null>(null);
+  const onStand = useCallback((now: Standpoint | null) => {
+    page.current = now;
+  }, []);
   const empty = principles?.[0]?.version ?? 0;
 
-  /** Reads the version in use. `typed` is kept on top of it, instead of the Admin's stored draft. */
+  /**
+   * Reads the version in use. `typed` is kept on top of it, instead of the Admin's stored draft. Next
+   * keeps a page that is left, hidden, and Back shows it as it was: it starts again only when the
+   * version or the draft is another one now, so what it shows stays where it is. With changes on it, a
+   * newer version waits until the Admin reloads.
+   */
   const begin = useCallback(
     async (notice: Start['notice'], typed?: Form) => {
       const mine = ++load.current;
       await draftsSettled();
       const saved = await current(client);
       if (load.current !== mine) return;
-      const stored = (notice?.kind !== 'saved' && saved?.latestDraft) || null;
-      setStart({
-        at: mine,
-        saved,
-        form:
-          typed ??
-          (stored ? formOf(stored) : saved ? formOf(saved) : emptyForm(empty)),
-        draft: stored && draftOf(saved),
-        notice,
-      });
+      const was = notice ? null : page.current;
+      const isSame = was?.client === client && was.version === saved?.id;
+      if (was?.client === client && !isSame && was.isTyped)
+        return was.askToReload();
+      const next = startOf(mine, saved, notice, typed, empty);
+      setStart((shown) =>
+        shown && isSame && was.draft?.id === next.draft?.id
+          ? { ...shown, saved }
+          : next,
+      );
     },
     [client, empty],
   );
@@ -185,13 +172,24 @@ function Loader({
     },
     [],
   );
+  /** Says what went wrong in place of the page, which then starts again from what is read next. */
+  const fail = useCallback((err: unknown, what: string) => {
+    setStart(null);
+    setProblem(staffProblem(err, what));
+  }, []);
   const first = useCallback(() => {
     setProblem(null);
-    begin(null).catch((err: unknown) =>
-      setProblem(staffProblem(err, LOAD_FAILED)),
-    );
-  }, [begin]);
-  useEffect(() => first(), [first]);
+    begin(null).catch((err: unknown) => fail(err, LOAD_FAILED));
+  }, [begin, fail]);
+  useEffect(() => {
+    first();
+    return () => {
+      // Shown again, the page reads anew.
+      load.current++;
+      // What just happened is no news to someone who comes back.
+      setStart((shown) => shown && { ...shown, notice: null });
+    };
+  }, [first]);
 
   if (problem)
     return (
@@ -213,23 +211,16 @@ function Loader({
       principles={principles}
       onTitle={onTitle}
       onNewer={show}
+      onStand={onStand}
       reload={(typed) => begin({ kind: 'reloaded' }, typed)}
       onSaved={(version) =>
         begin({ kind: 'saved', version }).catch((err: unknown) =>
-          setProblem(
-            staffProblem(err, 'It was saved, but couldn’t be loaded again.'),
-          ),
+          fail(err, 'It was saved, but couldn’t be loaded again.'),
         )
       }
     />
   );
 }
-
-const emptyForm = (principlesVersion: number): Form => ({
-  systemPrompt: '',
-  areas: [],
-  principlesVersion,
-});
 
 /** Another Admin saved a version since this page read one. */
 const isStale = (err: unknown) =>
@@ -257,6 +248,7 @@ function Page({
   principles,
   onTitle,
   onNewer,
+  onStand,
   reload,
   onSaved,
 }: {
@@ -269,6 +261,8 @@ function Page({
   onTitle: (title: Title) => void;
   /** Discarding found a newer version in use, and what is its draft now. */
   onNewer: (saved: CurrentConfig, draft: StoredDraft | null) => void;
+  /** Hears what the page stands on; null once it is left. */
+  onStand: (now: Standpoint | null) => void;
   reload: (typed: Form) => Promise<void>;
   /** `version`: the one the save made. */
   onSaved: (version: number) => Promise<void>;
@@ -277,6 +271,14 @@ function Page({
   const [form, setForm] = useState(start.form);
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // A page that is left asks nothing, and blames nothing, when it is shown again.
+  useEffect(
+    () => () =>
+      setStatus((was) =>
+        was.kind === 'confirm' || was.kind === 'error' ? { kind: 'idle' } : was,
+      ),
+    [],
+  );
   const { versions, setVersions } = useVersions(client, saved?.id);
 
   const { before, live, words, changed, nextVersion, version } = standing(
@@ -309,6 +311,21 @@ function Page({
     unsaved,
     status,
     { onNewer, onBehind: () => setStatus({ kind: 'stale' }) },
+  );
+  const { release } = map;
+  const askToReload = useCallback(() => {
+    setStatus({ kind: 'stale' });
+    // The map keeps its story until then.
+    release();
+  }, [release]);
+  useStandpoint(
+    onStand,
+    client,
+    saved,
+    draft.known,
+    unsaved,
+    status,
+    askToReload,
   );
 
   const change = (patch: Partial<Form>) => {
@@ -428,6 +445,7 @@ function Page({
           draft={isDraft}
           versions={versions}
           aiSwitch={aiSwitch}
+          isReady={[map.read, versions, aiSwitch].every(Boolean)}
           onTest={isAdmin ? test : null}
         />
         <VersionSection

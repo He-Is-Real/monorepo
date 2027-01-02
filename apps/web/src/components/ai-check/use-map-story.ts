@@ -2,6 +2,7 @@
 
 import {
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useRef,
@@ -43,6 +44,8 @@ type Drawn = Scores & { configVersion: number | null };
 
 /** The story that was opened, with what this page has checked it with. */
 interface Opened extends Omit<MapStory, 'rating'> {
+  /** The visit to the page it was opened on, as the configuration read for it. */
+  on?: CurrentConfig | null;
   /** The newest rating by a saved version; for a test story, only one made on this page. */
   saved: Drawn | null;
   /** The rating of the draft checked last, kept apart: Undo brings the saved one back. */
@@ -79,8 +82,12 @@ export function useMapStory(
   const [problem, setProblem] = useState<ReactNode>(null);
   /** Goes up with each story opened: a slower one before it, or its check, is no longer wanted. */
   const turn = useRef(0);
+  /** The configuration read when the page was opened, or shown again after it was left. */
+  const visit = useRef<CurrentConfig | null>(null);
   const stop = useRef<AbortController | null>(null);
-  useEffect(() => () => stop.current?.abort(), []);
+  /** The story the page opens with has been read, or couldn't be: what is below the map can show. */
+  const [isRead, setIsRead] = useState(!first);
+  const release = useCallback(() => setIsRead(true), []);
 
   const open = useCallback(
     async (
@@ -93,7 +100,7 @@ export function useMapStory(
         stop.current?.abort();
         setChecking(false);
         setProblem(null);
-        setOpened(next);
+        setOpened({ ...next, on: visit.current });
       };
       if (subject.kind === 'testStory') {
         const test = tests.find((t) => t.id === subject.id);
@@ -130,12 +137,17 @@ export function useMapStory(
     [client, tests],
   );
 
-  const begun = useRef(false);
   useEffect(() => {
-    if (begun.current || !first) return;
-    begun.current = true;
-    void open({ kind: 'story', id: first });
-  }, [first, open]);
+    if (!saved || visit.current === saved) return;
+    visit.current = saved;
+    // Each visit opens on the story checked last; what an earlier one had opened stays only until then.
+    const opening = first ? open({ kind: 'story', id: first }) : undefined;
+    void Promise.resolve(opening).then(() => {
+      if (visit.current !== saved) return;
+      setOpened((was) => (was?.on === saved ? was : null));
+      setIsRead(true);
+    });
+  }, [saved, first, open]);
 
   const story = opened && drawnOf(opened, tests, tested, isDraft, words);
 
@@ -146,6 +158,12 @@ export function useMapStory(
     story?.rating?.id === opened.draft.id
       ? failedWords(opened.draft.error)
       : null;
+
+  const said = checking || !!(problem ?? failure);
+  useLeave(said || !isAsOpened(opened, story, first), stop, (willChange) => {
+    setChecking(false);
+    if (willChange) setIsRead(false);
+  });
 
   /** Checks the story shown. `refused` hears why it couldn't be asked, and may take it over. */
   const check = async (
@@ -187,7 +205,49 @@ export function useMapStory(
     if (!wait.signal.aborted) setChecking(false);
   };
 
-  return { story, checking, problem: problem ?? failure, open, check };
+  return {
+    story,
+    read: isRead,
+    release,
+    checking,
+    problem: problem ?? failure,
+    open,
+    check,
+  };
+}
+
+/** Whether the map shows what the page opens it on: the story checked last, if any, with its own rating. */
+const isAsOpened = (
+  opened: Opened | null,
+  story: MapStory | null,
+  first: string | null | undefined,
+) =>
+  opened
+    ? opened.kind === 'story' &&
+      opened.id === first &&
+      story?.rating?.configVersion !== null
+    : !first;
+
+/**
+ * As the page is left, stops the check on its way and says whether Back will change the map, and so may
+ * change its height: what is below it then waits for it.
+ */
+function useLeave(
+  willChange: boolean,
+  check: RefObject<AbortController | null>,
+  onLeave: (willChange: boolean) => void,
+) {
+  const latest = useRef({ willChange, onLeave });
+  useEffect(() => {
+    latest.current = { willChange, onLeave };
+  });
+  useEffect(
+    () => () => {
+      check.current?.abort();
+      latest.current.onLeave(latest.current.willChange);
+    },
+    [check],
+  );
 }
 
 /** The story's rating in the test of the configuration whose results the page has. */
