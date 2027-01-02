@@ -852,6 +852,11 @@ for (const scheme of ['light', 'dark'] as const) {
       );
       const row = page.locator('[data-dataset-story="ts_kettle"]');
       await row.getByRole('button').click();
+      await expect(row.locator('[data-dataset-cover]')).toBeVisible();
+      await expectAccessible(page);
+      await row.getByRole('button', { name: 'Show the AI ratings' }).click();
+      await expect(row.getByRole('list', { name: 'AI ratings' })).toBeVisible();
+      await expectAccessible(page);
       await row.getByLabel('Lowest').fill('90');
       await expect(row.getByRole('alert')).toBeVisible();
       await expectAccessible(page);

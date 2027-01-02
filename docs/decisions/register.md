@@ -5,9 +5,10 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| AITD-7 | 2027-01-02 | A cover over a test story's AI ratings comes off to show them; never for a validation set story | REQ-AIC-103, REQ-AIC-106, REQ-AIC-107, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |
 | AITD-8 | 2027-01-02 | The AI Test Dataset page calls the stories kept back "Validation set" and labels the others "Training set" | REQ-AIC-075, REQ-AIC-099 | in force | ai-test-dataset.html |
 | AICB-21 | 2027-01-02 | The map on the AI check page shows the title of its story | REQ-AIC-105 | in force | ai-check-build-questions.html |
-| AITD-1 | 2027-01-01 | The AI Test Dataset page is built as drawn, without a way to list the stories staff changed | REQ-AIC-098, REQ-AIC-100, REQ-AIC-101, REQ-AIC-102, REQ-AIC-103, REQ-MOD-018 | in force | ai-test-dataset.html |
+| AITD-1 | 2027-01-01 | The AI Test Dataset page is built as drawn, without a way to list the stories staff changed | REQ-AIC-098, REQ-AIC-100, REQ-AIC-101, REQ-AIC-102, REQ-MOD-018 | in force | ai-test-dataset.html |
 | AITD-6 | 2027-01-01 | AI check test results are judged by today's ranges, and say how many changed since the test ran | REQ-AIC-074 | in force | ai-test-dataset.html |
 | AITD-5 | 2027-01-01 | The AI Test Dataset lists all 100 test stories, the 30 kept back marked and changed like the rest | REQ-AIC-008 | in force | ai-test-dataset.html |
 | AITD-4 | 2027-01-01 | Three staff routes list, open and save test stories; what a save sends is never logged | REQ-AIC-073, REQ-AIC-104, libs/contracts/openapi/api-admin.yaml | in force | ai-test-dataset.html |

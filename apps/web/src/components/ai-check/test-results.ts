@@ -21,7 +21,7 @@ export const underway = (results: TestResults): TestSet | null =>
 
 /** How the AI did on one story of a finished test, as badges. */
 export function outcomeBadges(
-  story: TestStory,
+  story: Pick<TestStory, 'outcome' | 'close'>,
 ): { tone: StatusTone; label: string }[] {
   switch (story.outcome) {
     case null:

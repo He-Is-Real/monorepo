@@ -276,6 +276,7 @@ describe('why a request failed, to staff only (api-admin)', () => {
       ],
       ['GET', STORIES, 'ratingTestStory', {}, {}],
       ['GET', `${STORIES}/one`, 'FROM $story', {}, {}],
+      ['GET', `${STORIES}/one/ratings`, 'FROM storyRating', {}, {}],
       [
         'PATCH',
         `${STORIES}/one`,

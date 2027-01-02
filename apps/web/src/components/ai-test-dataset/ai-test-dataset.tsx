@@ -24,7 +24,7 @@ import { useDataset } from './use-dataset';
 
 /**
  * /admin/ai-test-dataset (AITD-1): every test story with the rating a good check should give it and
- * why, which Moderators and Admins change. It never shows what the AI gave one, and says so.
+ * why, which Moderators and Admins change. What the AI gave one is under a cover (AITD-7).
  */
 export function AiTestDataset({ apiAdminUrl }: { apiAdminUrl?: string }) {
   return (
@@ -59,7 +59,7 @@ function Dataset({ client }: { client: ApiUser }) {
   if (!stories) return <Text tone="quiet">Loading the test stories…</Text>;
   if (!stories.length)
     return <Quiet>There are no test stories here yet.</Quiet>;
-  return <Stories stories={stories} dataset={dataset} />;
+  return <Stories client={client} stories={stories} dataset={dataset} />;
 }
 
 type Filter = 'all' | Group | 'heldBack';
@@ -78,9 +78,11 @@ const isIn = (filter: Filter, story: DatasetStory) =>
 const PAGE = 20;
 
 function Stories({
+  client,
   stories,
-  dataset: { work, saved, open: getReady, type, save, reload, cancel },
+  dataset: { work, saved, open: getReady, type, save, reload, behind, cancel },
 }: {
+  client: ApiUser;
   stories: DatasetStory[];
   dataset: ReturnType<typeof useDataset>;
 }) {
@@ -215,6 +217,7 @@ function Stories({
         {shown.map((story) => (
           <StoryRow
             key={story.id}
+            client={client}
             story={story}
             work={work[story.id]}
             isOpen={openId === story.id}
@@ -226,6 +229,7 @@ function Stories({
                 void save(story, patch);
               },
               reload: () => void reload(story.id),
+              behind: () => behind(story.id),
               cancel: () => {
                 cancel(story.id);
                 setOpenId(null);

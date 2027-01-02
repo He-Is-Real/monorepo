@@ -6,6 +6,7 @@ import {
   SURREAL,
 } from '@heisreal/database';
 import { RecordId, type Surreal } from 'surrealdb';
+import { sameWordsAs } from './rating-configs.store';
 import type { TestStoryPatch } from './test-dataset-input';
 import type { TestStoryRow } from './test-stories.store';
 
@@ -25,6 +26,15 @@ export interface DatasetStoryRow extends DatasetRow {
   transcript?: { startMs: number; text: string }[] | null;
 }
 
+/** One rating of a test story, or a failed attempt, under its saved version. */
+export interface PastRatingRow {
+  id: string;
+  at: string;
+  configVersion: number;
+  main?: number | null;
+  error?: string | null;
+}
+
 const ROW = `record::id(id) AS id, title, primaryFormat, expected, expectedNote, heldBack, version,
   changedAt, changedBy.clerkUserId AS changedByClerkId`;
 
@@ -34,7 +44,8 @@ export type SaveTestStoryRefusal = (typeof REFUSALS)[number];
 
 /**
  * The AI Test Dataset: every test story with what we expect of it, which staff may change. The
- * database refuses a change to anything else. No rating is read here.
+ * database refuses a change to anything else. Of a story kept back for the final check no rating is
+ * read here (REQ-AIC-008).
  */
 @Injectable()
 export class TestDatasetStore {
@@ -55,6 +66,34 @@ export class TestDatasetStore {
       { story: new RecordId('ratingTestStory', id) },
     )) as [DatasetStoryRow[]];
     return rows[0];
+  }
+
+  /**
+   * The story's ratings with saved versions, newest first. One made with a draft that was then saved
+   * unchanged is its version's, as in the test results (SAME_CONFIGS). `heldBack`, before any rating
+   * is looked for, when it is kept back for the final check; undefined when there is no such story.
+   */
+  async ratings(id: string): Promise<PastRatingRow[] | 'heldBack' | undefined> {
+    const story = new RecordId('ratingTestStory', id);
+    const [flags] = (await runQuery(
+      this.db,
+      `SELECT VALUE heldBack FROM $story;`,
+      { story },
+    )) as [boolean[]];
+    if (!flags.length) return undefined;
+    if (flags[0]) return 'heldBack';
+    const answers = await runQuery(
+      this.db,
+      `LET $saved = (SELECT version, systemPrompt, areas, model, principles FROM ratingConfig
+         WHERE version != NONE ORDER BY version);
+       SELECT * FROM (SELECT record::id(id) AS id, at, main, error,
+           config.version ?? (SELECT VALUE version FROM $saved
+             WHERE ${sameWordsAs('$parent.config')})[0] AS configVersion
+         FROM storyRating WHERE story = $story)
+         WHERE configVersion != NONE ORDER BY at DESC, id DESC;`,
+      { story },
+    );
+    return answers.at(-1) as PastRatingRow[];
   }
 
   /**

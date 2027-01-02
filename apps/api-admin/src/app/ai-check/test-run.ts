@@ -1,12 +1,13 @@
+import {
+  isGood,
+  judge,
+  type Outcome,
+  type Range,
+} from '@heisreal/rating-outcome';
 import type { RunRatingRow } from './test-stories.store';
 
 /** A test still missing ratings after this long has finished: its messages are gone (10 minutes). */
 export const RUN_LIMIT_MS = 10 * 60_000;
-
-/** A good story is one we expect to pass: this or more, in every area. */
-const PASSES = 75;
-/** A miss by this much or less is also "close" (AITS-7). */
-const CLOSE = 5;
 
 export interface Run {
   startedAt: string;
@@ -14,15 +15,6 @@ export interface Run {
   rated: number;
   failed: number;
   finished: boolean;
-}
-
-export type Outcome =
-  'asExpected' | 'markedDown' | 'passedByMistake' | 'outOfRange';
-
-/** How a main rating compares with the range we expect. Both null and false with no rating. */
-export interface Verdict {
-  outcome: Outcome | null;
-  close: boolean;
 }
 
 export interface RunSummary {
@@ -36,35 +28,9 @@ export interface RunSummary {
   couldntBeMade: number;
 }
 
-interface Range {
-  min: number;
-  max: number;
-}
-
 interface FoundRun {
   run: Run;
   ratings: Map<string, RunRatingRow>;
-}
-
-const isGood = (expected: Range) => expected.min >= PASSES;
-
-export function judge(
-  expected: Range,
-  main: number | null | undefined,
-): Verdict {
-  if (main === null || main === undefined)
-    return { outcome: null, close: false };
-  const missedBy = Math.max(expected.min - main, main - expected.max);
-  if (missedBy <= 0) return { outcome: 'asExpected', close: false };
-  const close = missedBy <= CLOSE;
-  if (isGood(expected) && main < expected.min) {
-    return { outcome: 'markedDown', close };
-  }
-  return {
-    outcome:
-      !isGood(expected) && main >= PASSES ? 'passedByMistake' : 'outOfRange',
-    close,
-  };
 }
 
 /** Crockford's base 32, which ULIDs are written in. */

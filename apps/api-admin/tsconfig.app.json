@@ -34,6 +34,9 @@
       "path": "../../libs/rating-queue/tsconfig.lib.json"
     },
     {
+      "path": "../../libs/rating-outcome/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/story-filters/tsconfig.lib.json"
     },
     {

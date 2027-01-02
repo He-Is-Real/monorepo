@@ -223,6 +223,7 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
  */
 export const SYSTEM_CODES: ReadonlySet<string> = new Set([
   // How our page called the API
+  'test_story_held_back',
   'if_match_required',
   'idempotency_key_required',
   'idempotency_key_reused',
