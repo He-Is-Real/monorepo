@@ -22,7 +22,7 @@ terraform {
     }
     axiom = {
       source  = "axiomhq/axiom"
-      version = "~> 1.10.0"
+      version = "~> 1.12.0"
     }
   }
 }
