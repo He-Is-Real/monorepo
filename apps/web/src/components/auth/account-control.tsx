@@ -2,7 +2,11 @@
 
 import { SignOutButton, useAuth, useUser } from '@clerk/react';
 import { cloneElement, useEffect, useMemo, useState } from 'react';
-import { useAccountBootstrap } from '@/components/auth/account-bootstrap';
+import {
+  type AccountBootstrap,
+  confirmAgreement,
+  useAccountBootstrap,
+} from '@/components/auth/account-bootstrap';
 import type { SignedInPerson } from '@/components/auth/account-menu';
 import { HeaderEnd } from '@/components/nav/header-end';
 import { useKeptWords } from '@/components/share/leave-warning';
@@ -172,11 +176,34 @@ function useE2eSessionHeld(): boolean {
 }
 
 /**
+ * e2e only: each `e2e-renew-session` event on the window draws the header again, then every part of the
+ * page that reads the account. `data-e2e-renewals` on the document then counts it.
+ */
+function useE2eRenewals(
+  userId: string | null | undefined,
+  account: AccountBootstrap,
+) {
+  const [renewals, setRenewals] = useState(0);
+  useEffect(() => {
+    const renew = () => setRenewals((n) => n + 1);
+    window.addEventListener('e2e-renew-session', renew);
+    return () => window.removeEventListener('e2e-renew-session', renew);
+  }, []);
+  useEffect(() => {
+    if (!renewals || !userId || account.status !== 'ready') return;
+    // The same agreement again changes nothing, and wakes those who read the account.
+    confirmAgreement(userId, 'termsOfUse', account.account.termsOfUse);
+    document.documentElement.dataset.e2eRenewals = String(renewals);
+    // Once for each renewal, not for the account it has just woken.
+  }, [renewals]);
+}
+
+/**
  * e2e fixture (E2E_FIXTURES): the signed-in header without Clerk. It calls the account bootstrap
  * like the real one, with the fixture token. Sign out signs out on this page without leaving it,
  * as a sign-out in another tab reaches this one (Clerk keeps a browser's tabs in step), so tests
- * can see what a page does when its person goes. With `window.e2eSessionRenews` it is drawn again after
- * each token, as the real one is when Clerk renews the session.
+ * can see what a page does when its person goes. The event `e2e-renew-session` draws it again, as
+ * Clerk does when it renews the session (useE2eRenewals).
  */
 export function FixtureSignedInAccount({
   name,
@@ -186,15 +213,11 @@ export function FixtureSignedInAccount({
   const [signedOut, setSignedOut] = useState(false);
   const held = useE2eSessionHeld();
   const userId = held ? undefined : signedOut ? null : e2eFixturePerson();
-  useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
-  const [, redraw] = useState(0);
+  const account = useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
   // A new function each time this is drawn, as AccountControl gives.
-  usePublishPersonalSession(userId, apiUserUrl, async () => {
-    const token = await e2eFixtureToken();
-    if ((window as { e2eSessionRenews?: boolean }).e2eSessionRenews)
-      redraw((n) => n + 1);
-    return token;
-  });
+  usePublishPersonalSession(userId, apiUserUrl, () => e2eFixtureToken());
+  // After the line above: whatever it draws again finds the new function.
+  useE2eRenewals(userId, account);
   useFixtureKeptWords(userId, apiUserUrl);
   if (held || signedOut)
     return (

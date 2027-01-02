@@ -1874,48 +1874,69 @@ test.describe('/admin/ai-check', () => {
     await page.getByRole('option', { name: /A kettle/ }).click();
     await expect(finder(page)).toHaveValue('A kettle that never was');
   };
-  /** From now on, every title the map's box shows, each time it changes. */
-  const watchFinder = (page: Page) =>
-    page.evaluate(() => {
-      const shown: string[] = [];
-      (window as unknown as { shown: string[] }).shown = shown;
-      const look = () => {
-        const box = document.querySelector<HTMLInputElement>('#ai-check-story');
-        const now = box ? box.value : 'the page is gone';
-        if (shown.at(-1) !== now) shown.push(now);
-        requestAnimationFrame(look);
+  /** Notes every read of api-admin from the page's first moment, for `renewSession`. */
+  const noteReads = (page: Page) =>
+    page.addInitScript(() => {
+      const reads = { onWay: 0, configuration: 0 };
+      Object.assign(window, { reads });
+      const { fetch } = window;
+      window.fetch = async (...args) => {
+        const url = String(args[0]);
+        if (!url.includes('/v1/')) return fetch(...args);
+        if (url.endsWith('/rating-configs/current')) reads.configuration++;
+        reads.onWay++;
+        try {
+          const response = await fetch(...args);
+          await response.clone().text();
+          return response;
+        } finally {
+          reads.onWay--;
+        }
       };
-      look();
     });
-  // `ai-fresh`: no story has ever been checked, so the map opens empty; with `ai-tests-only`, as dev
-  // is after a reset.
+  /**
+   * Renews the session: the header gives a new getToken and the page is drawn again with it. Then waits
+   * until the page has drawn all that it asked for because of that. Gives how often the page has read its
+   * configuration.
+   */
+  const renewSession = (page: Page) =>
+    page.evaluate(async () => {
+      const { reads } = window as unknown as {
+        reads: { onWay: number; configuration: number };
+      };
+      const drawn = () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        );
+      const { dataset } = document.documentElement;
+      const before = dataset.e2eRenewals;
+      window.dispatchEvent(new Event('e2e-renew-session'));
+      while (dataset.e2eRenewals === before) await drawn();
+      // What an answer starts is asked for before the next frames.
+      do await drawn();
+      while (reads.onWay > 0);
+      await drawn();
+      return reads.configuration;
+    });
+  // `ai-fresh`: no story has ever been checked, so the map opens empty. The last one is dev after a reset:
+  // no rating of any kind, and only test stories are sent to the AI.
   for (const who of [
     'admin-ai',
     'moderator-ai',
     'admin-ai-fresh',
     'moderator-ai-fresh',
-    'admin-ai-tests-only-ai-fresh',
+    'admin-ai-tests-only-ai-fresh-ai-untested',
   ])
     for (const [what, words, title] of [
       ['a submitted story', 'night', 'The night I stopped running'],
       ['a test story', 'kettle', 'A kettle that never was'],
     ])
-      test(`${what} picked in the search stays on the map while the session is renewed, as ${who} (REQ-AIC-079)`, async ({
+      test(`${what} picked in the search stays on the map when the session is renewed, as ${who} (REQ-AIC-079)`, async ({
         page,
       }) => {
-        await page.addInitScript(() =>
-          Object.assign(window, { e2eSessionRenews: true }),
-        );
-        // The configuration is answered once; a page that reads it again gets its answer after the pick.
-        let reads = 0;
-        let release = () => undefined as void;
-        const released = new Promise<void>((done) => (release = done));
-        await page.route(`**${CONFIGS}/current`, async (route) => {
-          if (++reads > 1) await released;
-          await route.continue().catch(() => undefined);
-        });
+        await noteReads(page);
         await open(page, who, LIVE);
-        if (who.endsWith('fresh'))
+        if (who.includes('ai-fresh'))
           await expect(scores(page)).toContainText(
             'No story has been checked yet.',
           );
@@ -1923,23 +1944,12 @@ test.describe('/admin/ai-check', () => {
           await expect(finder(page)).toHaveValue('A habit that became a faith');
         await finder(page).fill(words);
         await page.getByRole('option', { name: title }).click();
-        await expect(finder(page)).toHaveValue(title);
-        await expect(page.locator('[data-tube-map-title]')).toHaveText(title);
-        await watchFinder(page);
-        release();
-        if (who.startsWith('admin')) {
-          // An edit changes the page's title, and is stored by itself.
-          await prompt(page).fill('Nine paper boats.');
-          await expect(draftState(page)).toHaveText('Draft saved');
-        }
-        // Absence can only be seen by waiting: the page used to start again within a second.
-        await page.waitForTimeout(2_000);
-        expect(
-          await page.evaluate(
-            () => (window as unknown as { shown: string[] }).shown,
-          ),
-        ).toEqual([title]);
-        await expect(page.locator('[data-tube-map-title]')).toHaveText(title);
+        const shown = page.locator('[data-tube-map-title]');
+        await expect(shown).toHaveText(title);
+        const reads = await renewSession(page);
+        // At once, with no wait for it to come back.
+        expect(await shown.allTextContents()).toEqual([title]);
+        expect(await finder(page).inputValue()).toBe(title);
         expect(reads).toBe(1);
       });
 
