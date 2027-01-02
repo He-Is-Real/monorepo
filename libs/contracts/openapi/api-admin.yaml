@@ -1773,6 +1773,49 @@ paths:
         '5XX':
           $ref: '#/components/responses/ServerError'
 
+  /v1/admin/rating-test-stories/{id}/ratings:
+    get:
+      tags: [AiCheck]
+      operationId: listRatingTestStoryRatings
+      summary: What the AI gave one test story
+      description: |
+        Its ratings with saved versions, newest first, unpaged, failed attempts included. One made with a
+        draft is under the version saved from it unchanged, and left out when there is none. `403 test_story_held_back` for a test story kept back for the final
+        check: nothing about its ratings is answered.
+      x-required-role: Moderator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The test story.
+          schema:
+            type: string
+        - $ref: './components.yaml#/components/parameters/ifNoneMatch'
+      responses:
+        '200':
+          description: The ratings.
+          headers:
+            ETag:
+              $ref: './components.yaml#/components/headers/CollectionETag'
+            Cache-Control:
+              $ref: './components.yaml#/components/headers/CacheControlPrivate'
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/RatingTestStoryRatingList'
+        '304':
+          $ref: './components.yaml#/components/responses/NotModified'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+
   /v1/admin/ratings/{id}:
     get:
       tags: [AiCheck]

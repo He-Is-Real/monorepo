@@ -25,7 +25,7 @@ const DRAFT = '01JGGZDRAFT000000000000000';
 /**
  * AICB-1's two reads through api-admin's real AppModule, each answer checked against
  * api-admin.yaml: what the switch lets through, and the test results under their configuration. And
- * the AI Test Dataset's three routes (AITD-4).
+ * the AI Test Dataset's four routes (AITD-4, AITD-7).
  */
 describe('the AI check’s switch, test results and test dataset (api-admin)', () => {
   const contract = new Contract('api-admin.yaml');
@@ -268,6 +268,98 @@ describe('the AI check’s switch, test results and test dataset (api-admin)', (
       expect((await save({ expectedNote: 'X' }, '"1"', 'User')).status).toBe(
         403,
       );
+    });
+
+    describe('a test story’s ratings', () => {
+      const RATINGS = `${GOOD}/ratings`;
+      beforeAll(async () => {
+        // One at a time: a rating is timed when it is stored.
+        for (const [id, story, config, set] of [
+          [
+            'first',
+            'good1',
+            SAVED,
+            { main: 41, areaScores: { 'area-one': 41 } },
+          ],
+          ['failed', 'good1', SAVED, { error: 'unavailable' }],
+          ['draft', 'good1', DRAFT, { main: 13 }],
+          ['newest', 'good1', SAVED, { main: 88 }],
+          ['kept', 'spoken', SAVED, { main: 17 }],
+        ] as const)
+          await run(
+            await t.migrator(),
+            `CREATE type::record('storyRating', $id) CONTENT object::extend({
+               story: type::record('ratingTestStory', $story),
+               config: type::record('ratingConfig', $config), tookMs: 1 }, $set);`,
+            { id, story, config, set },
+          );
+      });
+
+      it('a Moderator and an Admin read those made with a saved version, newest first, without area scores; a draft’s that was never saved is left out (REQ-AIC-106)', async () => {
+        const rating = {
+          at: expect.stringMatching(/Z$/),
+          configVersion: 1,
+          main: null,
+          error: null,
+        };
+        for (const who of ['Moderator', 'Admin'] as const) {
+          const res = await ask(RATINGS, who);
+          expect(res.status).toBe(200);
+          expect(res.headers.get('cache-control')).toBe('private, no-store');
+          expect(await res.json()).toEqual({
+            data: [
+              { ...rating, id: 'newest', main: 88 },
+              { ...rating, id: 'failed', error: 'unavailable' },
+              { ...rating, id: 'first', main: 41 },
+            ],
+          });
+          const etag = res.headers.get('etag') ?? '';
+          expect(etag).toMatch(/^W\/"/);
+          expect(
+            (await ask(RATINGS, who, { 'if-none-match': etag })).status,
+          ).toBe(304);
+        }
+      });
+
+      it('a draft’s ratings are its version’s once it is saved unchanged, as in the test results (REQ-AIC-007, REQ-AIC-106)', async () => {
+        // The words of the draft, saved as version 2, and again as version 3.
+        for (const version of [2, 3])
+          await run(
+            await t.migrator(),
+            `LET $d = (SELECT * OMIT id, at FROM ONLY type::record('ratingConfig', $draft));
+             CREATE type::record('ratingConfig', $id)
+               CONTENT object::extend($d, { version: $version });`,
+            { draft: DRAFT, id: `saved${version}`, version },
+          );
+        const { data } = (await read(RATINGS)) as {
+          data: { id: string; configVersion: number }[];
+        };
+        expect(data.map((r) => [r.id, r.configVersion])).toEqual([
+          ['newest', 1],
+          ['draft', 2],
+          ['failed', 1],
+          ['first', 1],
+        ]);
+      });
+
+      it('nothing about those of a story kept back for the final check is answered, to an Admin either (REQ-AIC-008, REQ-AIC-106)', async () => {
+        for (const who of ['Moderator', 'Admin'] as const) {
+          const res = await ask(`${DATASET}/spoken/ratings`, who);
+          expect(res.status).toBe(403);
+          const text = await res.text();
+          expect(JSON.parse(text)).toMatchObject({
+            code: 'test_story_held_back',
+          });
+          expect(text).not.toMatch(/17|kept|configVersion/);
+        }
+      });
+
+      it('an unknown story has none, and nobody else reads any (REQ-AIC-106)', async () => {
+        const unknown = await ask(`${DATASET}/nope/ratings`, 'Moderator');
+        expect(unknown.status).toBe(404);
+        expect((await ask(RATINGS, 'User')).status).toBe(403);
+        expect((await ask(RATINGS)).status).toBe(401);
+      });
     });
 
     it('a Moderator and an Admin change the range, one end of it, or the note; the story says who and when (REQ-AIC-072)', async () => {

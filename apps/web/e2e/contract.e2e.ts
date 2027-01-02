@@ -793,6 +793,10 @@ test('the stub api-admin’s AI Test Dataset fits the contract', async ({
   expect(data).toHaveLength(100);
   for (const { id } of data.slice(0, 3))
     await call(who, 'GET', `${list}/${id}`);
+  const ratings = (id: string) => call(who, 'GET', `${list}/${id}/ratings`);
+  expect((await ratings(data[0].id)).body.data).toHaveLength(12);
+  expect((await ratings(data[99].id)).body.code).toBe('test_story_held_back');
+  expect((await ratings('no_such')).status).toBe(404);
   const path = `${list}/${data[0].id}`;
   const note = JSON.stringify({ expectedNote: 'Nonsense.' });
   const save = (body: string, headers: Record<string, string> = {}) =>

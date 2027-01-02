@@ -2704,6 +2704,39 @@ components:
                 $ref: '#/components/schemas/TranscriptParagraph'
             - type: 'null'
 
+    RatingTestStoryRating:
+      type: object
+      description: One rating of a test story with a saved version, or a failed attempt.
+      required: [id, at, configVersion, main, error]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        configVersion:
+          type: integer
+          minimum: 1
+        main:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100
+          description: The main rating; `null` when it couldn't be made.
+        error:
+          $ref: '#/components/schemas/RatingError'
+
+    RatingTestStoryRatingList:
+      type: object
+      description: A test story's ratings with saved versions, newest first.
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingTestStoryRating'
+
     SaveRatingTestStory:
       type: object
       description: |

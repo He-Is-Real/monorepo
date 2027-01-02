@@ -76,6 +76,9 @@
       "path": "./libs/web-ui"
     },
     {
+      "path": "./libs/rating-outcome"
+    },
+    {
       "path": "./libs/story-filters"
     },
     {

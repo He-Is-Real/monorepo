@@ -24,6 +24,35 @@ const CHANGED = {
     changedAt: '2026-12-21T09:05:00.000Z',
   },
 };
+/** What the AI gave a story with saved versions, newest first: [version, main, why there is none]. */
+const RATINGS = {
+  ts_lantern: [
+    [2, 88, null],
+    [2, null, 'unavailable'],
+    [1, null, 'paused'],
+    [1, 60, null],
+  ],
+  ts_kettle: [
+    [2, 24, null],
+    [1, 75, null],
+    [1, 26, null],
+  ],
+};
+const MANY_RATINGS = Array.from({ length: 12 }, (_, i) => [
+  12 - i,
+  i % 4 === 3 ? null : 100 - i * 9,
+  i % 4 === 3 ? 'paused' : null,
+]);
+const ratingsOf = (token, id) =>
+  (token.includes('ai-many') ? MANY_RATINGS : (RATINGS[id] ?? [])).map(
+    ([configVersion, main, error], i) => ({
+      id: `${id}_rating_${i}`,
+      at: new Date(Date.UTC(2026, 11, 28 - i, 9, 30)).toISOString(),
+      configVersion,
+      main,
+      error,
+    }),
+  );
 const HELD_BACK = [
   ['ts_kept_spoon', 'The spoon nobody made', 75, 100],
   ['ts_kept_ladder', 'A ladder to a pretend moon', 0, 30],
@@ -141,15 +170,31 @@ export async function aiDataset(
   if (role === 'User')
     return io.problem(res, 403, 'Forbidden', 'role_required');
   const stories = storiesOf(token, working);
-  const id = /^\/v1\/admin\/rating-test-stories\/([^/]+)$/.exec(path)?.[1];
+  const [, id, ratings] =
+    /^\/v1\/admin\/rating-test-stories\/([^/]+)(\/ratings)?$/.exec(path) ?? [];
   if (!id)
     return io.cached(req, res, {
       data: stories.map(({ body: _, transcript: __, ...story }) => story),
     });
   const story = stories.find((s) => s.id === decodeURIComponent(id));
   if (!story) return io.problem(res, 404, 'Not found', 'not_found');
+  if (ratings) {
+    if (req.method !== 'GET')
+      return io.problem(res, 404, 'Not found', 'not_found');
+    return story.heldBack
+      ? io.problem(
+          res,
+          403,
+          'Forbidden',
+          'test_story_held_back',
+          'The ratings of a validation set story are never shown.',
+        )
+      : io.cached(req, res, { data: ratingsOf(token, story.id) });
+  }
   if (req.method === 'GET') {
-    res.setHeader('etag', `"${story.version}"`);
+    const etag = `"${story.version}"`;
+    res.setHeader('etag', etag);
+    if (req.headers['if-none-match'] === etag) return res.writeHead(304).end();
     return io.send(res, 200, story);
   }
   if (req.method !== 'PATCH')

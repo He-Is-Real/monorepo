@@ -147,6 +147,7 @@
     "@heisreal/health": "workspace:*",
     "@heisreal/http": "workspace:*",
     "@heisreal/logging": "workspace:*",
+    "@heisreal/rating-outcome": "workspace:*",
     "@heisreal/rating-queue": "workspace:*",
     "@heisreal/roles": "workspace:*",
     "@heisreal/secrets": "workspace:*",

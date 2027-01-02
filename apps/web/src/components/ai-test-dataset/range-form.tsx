@@ -11,7 +11,6 @@ import {
   FieldLabel,
   Heading,
   Input,
-  Quiet,
   RatingRangeBar,
   StatusBadge,
   Text,
@@ -43,11 +42,14 @@ export function RangeForm({
   story,
   work: { draft, doing, isStale, done },
   actions: { type, save, cancel },
+  aiRatings,
   children,
 }: {
   story: DatasetStory;
   work: Work;
   actions: Actions;
+  /** What the AI gave it, under its cover. */
+  aiRatings: ReactNode;
   /** Why it isn't saved, above the buttons. */
   children: ReactNode;
 }) {
@@ -194,10 +196,7 @@ export function RangeForm({
           </FieldHint>
         </div>
       </Field>
-      <Quiet as="p">
-        The AI’s own ratings are not shown on this page, so the range stays your
-        own judgement.
-      </Quiet>
+      {aiRatings}
       {children}
       <div className="flex flex-wrap gap-3">
         <Button

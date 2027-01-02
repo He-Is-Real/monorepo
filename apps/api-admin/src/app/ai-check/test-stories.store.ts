@@ -1,15 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { runQuery, SURREAL } from '@heisreal/database';
+import { judge, type Verdict } from '@heisreal/rating-outcome';
 import { RecordId, type Surreal } from 'surrealdb';
 import { type Area, SAME_CONFIGS } from './rating-configs.store';
-import {
-  judge,
-  newestRun,
-  type Run,
-  type RunSummary,
-  summarise,
-  type Verdict,
-} from './test-run';
+import { newestRun, type Run, type RunSummary, summarise } from './test-run';
 
 export interface TestStoryRow {
   id: string;

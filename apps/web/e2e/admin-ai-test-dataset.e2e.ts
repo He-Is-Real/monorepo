@@ -45,6 +45,10 @@ function storyOf(page: Page, id: string) {
     note: row.getByLabel('Note', { exact: true }),
     status: row.locator('[data-dataset-status]'),
     last: row.locator('[data-dataset-last]'),
+    cover: row.locator('[data-dataset-cover]'),
+    ratings: row
+      .getByRole('list', { name: 'AI ratings' })
+      .getByRole('listitem'),
     button: (name: string) => row.getByRole('button', { name, exact: true }),
   };
 }
@@ -74,6 +78,8 @@ test('/admin/ai-test-dataset fits with 44 px targets, with 100 stories, one open
   await expect(story.words).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
+  await story.button('Show the AI ratings').click();
+  await expect(story.ratings).toHaveCount(12);
   await story.lowest.fill('80');
   await story.note.fill('');
   await expect(story.row.getByRole('alert')).toHaveCount(2);
@@ -524,26 +530,185 @@ test.describe('/admin/ai-test-dataset', () => {
     ).toBeVisible();
   });
 
-  test('no story’s AI rating shows or is asked for, and the page says why (REQ-AIC-103, REQ-AIC-008)', async ({
+  test('the AI’s ratings of a training set story are under a cover, and only taking it off asks for them (REQ-AIC-103, REQ-AIC-107)', async ({
     page,
   }) => {
-    const asked: string[] = [];
-    page.on('request', (r) => {
-      const { pathname } = new URL(r.url());
-      if (pathname.startsWith('/v1/admin/')) asked.push(pathname);
-    });
     await open(page);
-    for (const id of ['ts_lantern', 'ts_kept_spoon']) {
-      const story = storyOf(page, id);
-      await story.title.click();
-      await expect(story.row).toContainText(
-        'The AI’s own ratings are not shown on this page, so the range stays your own judgement.',
-      );
-      await expect(page.getByRole('main')).not.toContainText(
-        /AI gave|Marked down|Passed by mistake|Out of expected range|out of 100|\d%/,
-      );
-    }
-    expect(asked.every((p) => p.startsWith(ROUTE))).toBe(true);
+    const asked = asksOf(page);
+    const story = storyOf(page, 'ts_lantern');
+    const { cover, ratings } = story;
+    await story.title.click();
+    await expect(cover).toContainText(
+      /^The AI ratings are hidden, apply your judgement first\./,
+    );
+    const show = story.button('Show the AI ratings');
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(ratings).toHaveCount(0);
+    expect(asked).toEqual(['GET /ts_lantern']);
+
+    await show.click();
+    const hide = story.button('Hide the AI ratings');
+    await expect(hide).toHaveAttribute('aria-expanded', 'true');
+    await expect(hide).toBeFocused();
+    await expect(cover).not.toContainText('hidden');
+    await expect(ratings).toHaveText([
+      /^28 Dec 2026, 09:30 · Version 2\s*AI gave 88\s*As expected$/,
+      /^27 Dec 2026, 09:30 · Version 2\s*The rating couldn’t be made\.$/,
+      /^26 Dec 2026, 09:30 · Version 1\s*The rating couldn’t be made: that month’s budget was spent\.$/,
+      /^25 Dec 2026, 09:30 · Version 1\s*AI gave 60\s*Marked down$/,
+    ]);
+    // The story too, in case someone else saved it since.
+    expect([...asked].sort()).toEqual([
+      'GET /ts_lantern',
+      'GET /ts_lantern',
+      'GET /ts_lantern/ratings',
+    ]);
+    await expect(story.row.locator('[data-dataset-stale]')).toHaveCount(0);
+
+    // A renewed session leaves the cover off, and asks for nothing again.
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('e2e-renew-session')),
+    );
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-e2e-renewals',
+      '1',
+    );
+    await expect(ratings).toHaveCount(4);
+    expect(asked).toHaveLength(3);
+
+    // Judged by the range as it is saved, not as it is typed.
+    await story.lowest.fill('60');
+    await expect(ratings.last()).toContainText('Marked down');
+    await story.button('Save').click();
+    await expect(story.status).toContainText('Saved');
+    await expect(cover).toContainText('judged by the saved range, 60 to 90.');
+    await expect(ratings.last()).toContainText('As expected');
+
+    await hide.click();
+    await expect(ratings).toHaveCount(0);
+    await expect(cover).toContainText('The AI ratings are hidden');
+  });
+
+  test('a miss has the words a test result has for it (REQ-AIC-107)', async ({
+    page,
+  }) => {
+    await open(page);
+    const story = storyOf(page, 'ts_kettle');
+    await story.title.click();
+    await story.button('Show the AI ratings').click();
+    await expect(story.ratings).toHaveText([
+      /AI gave 24\s*As expected$/,
+      /AI gave 75\s*Passed by mistake$/,
+      /AI gave 26\s*Out of expected range$/,
+    ]);
+  });
+
+  test('the cover is back each time a story is opened (REQ-AIC-107)', async ({
+    page,
+  }) => {
+    await open(page);
+    const lantern = storyOf(page, 'ts_lantern');
+    const kettle = storyOf(page, 'ts_kettle');
+    await lantern.title.click();
+    await lantern.button('Show the AI ratings').click();
+    await expect(lantern.ratings).toHaveCount(4);
+    const asked = asksOf(page);
+    await kettle.title.click();
+    await expect(kettle.button('Show the AI ratings')).toBeVisible();
+    await lantern.title.click();
+    await expect(lantern.button('Show the AI ratings')).toBeVisible();
+    await expect(lantern.ratings).toHaveCount(0);
+    expect(asked).toEqual(['GET /ts_kettle']);
+  });
+
+  test('the ratings are judged by a range someone else saved since the story was read, and what is typed stays (REQ-AIC-107, REQ-AIC-104)', async ({
+    page,
+    request,
+  }) => {
+    await open(page);
+    const story = storyOf(page, 'ts_lantern');
+    const read = page.waitForRequest(
+      (r) => r.url().endsWith('/ts_lantern') && r.method() === 'GET',
+    );
+    await story.title.click();
+    const sent = await read;
+    await expect(story.words).toBeVisible();
+    await story.note.fill('My own nonsense.');
+    await story.title.click();
+    const saved = await request.patch(sent.url(), {
+      headers: {
+        authorization: (await sent.allHeaders())['authorization'],
+        'content-type': 'application/merge-patch+json',
+        'if-match': '"1"',
+      },
+      data: '{"expected":{"min":60}}',
+    });
+    expect(saved.status()).toBe(200);
+
+    await story.title.click();
+    await story.button('Show the AI ratings').click();
+    await expect(story.ratings.last()).toContainText('As expected');
+    await expect(story.cover).toContainText(
+      'judged by the saved range, 60 to 90.',
+    );
+    const stale = story.row.locator('[data-dataset-stale]');
+    await expect(stale).toContainText('Someone else changed this story.');
+    await expect(story.note).toHaveValue('My own nonsense.');
+    await expect(story.lowest).toHaveValue('75');
+    await expect(story.button('Save')).toBeDisabled();
+    await story.button('Reload').click();
+    await expect(stale).toHaveCount(0);
+    await expect(story.lowest).toHaveValue('60');
+    await expect(story.note).toHaveValue('My own nonsense.');
+    await expect(story.ratings.last()).toContainText('As expected');
+  });
+
+  test('a validation set story’s cover can’t be taken off, and its ratings are never asked for (REQ-AIC-008, REQ-AIC-103)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai');
+    const asked = asksOf(page);
+    const story = storyOf(page, 'ts_kept_spoon');
+    await story.title.click();
+    await expect(story.cover).toHaveText(
+      'Rating on validation set is never shown to prevent over fitting AI parameters',
+    );
+    await expect(story.cover.getByRole('button')).toHaveCount(0);
+    await expect(story.button('Show the AI ratings')).toHaveCount(0);
+    await story.lowest.fill('80');
+    await story.button('Save').click();
+    await expect(story.status).toContainText('Saved');
+    expect(asked.filter((a) => a.includes('ratings'))).toEqual([]);
+  });
+
+  test('no ratings yet says so, and ratings that can’t be loaded say why and can be tried again (REQ-AIC-107)', async ({
+    page,
+  }) => {
+    await open(page);
+    const story = storyOf(page, 'ts_bridge');
+    await story.title.click();
+    const path = `**${ROUTE}/ts_bridge/ratings`;
+    await page.route(path, (r) => r.abort());
+    await story.button('Show the AI ratings').click();
+    await expect(story.cover.getByRole('alert')).toContainText(
+      'We couldn’t reach He Is Real',
+    );
+    await page.unroute(path);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((go) => (answer = go));
+    await page.route(path, async (r) => {
+      await held;
+      await r.continue();
+    });
+    await story.button('Try again').click();
+    const says = story.cover.getByRole('status');
+    await expect(says).toHaveText('Loading the AI ratings…');
+    await expect(story.button('Hide the AI ratings')).toBeFocused();
+    answer();
+    await expect(says).toHaveText(
+      'No saved version of the AI check has rated this story yet.',
+    );
+    await expect(story.ratings).toHaveCount(0);
   });
 
   test('the AI check page’s results say how many test stories were changed since the test ran, and use their ranges (REQ-AIC-074)', async ({

@@ -42,6 +42,11 @@ const SUMMARY = `record::id(id) AS id, version, at, record::id(principles) AS pr
   savedBy.clerkUserId AS savedByClerkId`;
 const FULL = `${SUMMARY}, systemPrompt, areas, model`;
 
+/** In SurrealQL: this configuration has the same words as `other`. */
+export const sameWordsAs = (other: string) =>
+  `systemPrompt = ${other}.systemPrompt AND areas = ${other}.areas
+    AND model = ${other}.model AND principles = ${other}.principles`;
+
 /**
  * `$same`: the configuration `$config` and, for a saved version, every draft with the same words.
  * So a draft that is tested and then saved keeps its results.
@@ -49,8 +54,7 @@ const FULL = `${SUMMARY}, systemPrompt, areas, model`;
 export const SAME_CONFIGS = `
   LET $c = (SELECT * FROM ONLY $config);
   LET $same = (SELECT VALUE id FROM ratingConfig WHERE id = $c.id OR ($c.version != NONE
-    AND version = NONE AND systemPrompt = $c.systemPrompt AND areas = $c.areas
-    AND model = $c.model AND principles = $c.principles));`;
+    AND version = NONE AND ${sameWordsAs('$c')}));`;
 
 /** Why a configuration was not saved. */
 export type SaveRefusal =

@@ -7,7 +7,7 @@ import { type ApiUser, StaleVersion } from '@/lib/api-user';
 import type { DatasetStory, Draft, StoryPatch, Words } from './dataset-model';
 
 const LIST = '/v1/admin/rating-test-stories';
-const pathOf = (id: string) => `${LIST}/${encodeURIComponent(id)}`;
+export const pathOf = (id: string) => `${LIST}/${encodeURIComponent(id)}`;
 
 /** What the page knows of one story beyond its row. */
 export interface Work {
@@ -144,6 +144,8 @@ export function useDataset(client: ApiUser) {
       update(id, { draft, done: undefined, problem: undefined }),
     save,
     reload: (id: string) => load(id, 'reloaded'),
+    /** As when a save is refused because someone else saved first: what is typed stays. */
+    behind: (id: string) => update(id, { isStale: true, done: undefined }),
     /** Drops what is typed. A story behind someone else's change is read anew when it is next opened. */
     cancel: (id: string) =>
       update(id, {

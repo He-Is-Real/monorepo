@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-106
+Next id: REQ-AIC-108
 
 ## Contents
 
@@ -39,6 +39,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-073** When two people save the same test story at once, the first save stands and the second is refused, with nothing written. [AITD-4]
 - **REQ-AIC-074** When a test story's range changes, every test is judged by the new range, earlier ones too. A test's results say how many working test stories were saved since it ran. [AITD-6]
 - **REQ-AIC-075** Moderators and Admins can read every test story with its words, range and note, and change any range or note. Each is labelled "Validation set", kept back for the final check, or "Training set". [AITD-8]
+- **REQ-AIC-106** Moderators and Admins can read when each saved version rated a test story, and its main rating or why there is none, newest first. A draft's ratings count only once it is saved unchanged (REQ-AIC-007); a validation set story is refused. [AITD-7]
 
 ## Whether it is on
 
@@ -104,5 +105,6 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-100** When a Moderator or Admin opens a story on the AI Test Dataset page, it shows the story's words, who last changed it and when, or that nobody has. One story is open at a time. [AITD-1]
 - **REQ-AIC-101** While a change on the AI Test Dataset page isn't saved, its story is marked "Not saved" and keeps what was typed, also while closed, until it is saved or cancelled. The browser warns before the page is closed or reloaded. [AITD-1]
 - **REQ-AIC-102** On the AI Test Dataset page a range is set with a quick choice or as two whole numbers from 0 to 100, and the note has 1 to 500 characters. While either is wrong, the page says why and saves nothing. [AITD-1]
-- **REQ-AIC-103** The AI Test Dataset page never shows what the AI gave a story, and says why. [AITD-1]
+- **REQ-AIC-103** When a story is opened on the AI Test Dataset page, a cover hides what the AI gave it: "The AI ratings are hidden, apply your judgement first." On a validation set story, the cover says why and can't be taken off. [AITD-7]
+- **REQ-AIC-107** When a Moderator or Admin takes the cover off a story on the AI Test Dataset page, each of its ratings (REQ-AIC-106) shows its date, version and main rating, and how it compares with today's range, in a test result's words. The cover is back whenever the story is opened. [AITD-7]
 - **REQ-AIC-104** When someone else saved a test story meanwhile, the AI Test Dataset page asks to reload, then shows their change and keeps what was typed, not saved yet. [AITD-4]

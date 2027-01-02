@@ -115,6 +115,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@heisreal/http": "workspace:*",
     "@heisreal/logging": "workspace:*",
+    "@heisreal/rating-outcome": "workspace:*",
     "@heisreal/secrets": "workspace:*",
     "@heisreal/story-filters": "workspace:*",
     "@heisreal/web-ui": "workspace:*",

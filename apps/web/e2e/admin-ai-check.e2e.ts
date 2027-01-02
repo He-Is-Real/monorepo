@@ -955,10 +955,13 @@ test.describe('/admin/ai-check', () => {
     await page.reload();
     await expect(page.locator('[data-area="New 1"]')).toBeVisible();
     await add('Area five');
+    const guidance = page
+      .locator('[data-area="Area five"]')
+      .getByLabel('Guidance');
+    // The focus goes there once the card is drawn: what is typed sooner is lost.
+    await expect(guidance).toBeFocused();
     await page.keyboard.type('Green clouds.');
-    await expect(
-      page.locator('[data-area="Area five"]').getByLabel('Guidance'),
-    ).toHaveValue('Green clouds.');
+    await expect(guidance).toHaveValue('Green clouds.');
     await expect(
       page.locator('[data-area="New 1"]').getByLabel('Guidance'),
     ).toHaveValue('');

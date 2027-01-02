@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId, useRef } from 'react';
 import { transcriptTime } from '@/components/stories/transcript';
+import type { ApiUser } from '@/lib/api-user';
 import { FORMAT_LABELS } from '@heisreal/story-filters';
 import {
   Card,
@@ -16,6 +17,7 @@ import {
   Text,
   TextLink,
 } from '@heisreal/web-ui';
+import { AiRatings } from './ai-ratings';
 import {
   type DatasetStory,
   groupOf,
@@ -36,19 +38,27 @@ const ICONS: Record<DatasetStory['primaryFormat'], IconName> = {
   audio: 'microphone',
 };
 
+interface RowActions {
+  reload: () => void;
+  /** Someone else saved it since it was read. */
+  behind: () => void;
+}
+
 /** One test story: what is saved of it and, while it is open, its words and the form. */
 export function StoryRow({
+  client,
   story,
   work = {},
   isOpen,
   onToggle,
   actions,
 }: {
+  client: ApiUser;
   story: DatasetStory;
   work: Work | undefined;
   isOpen: boolean;
   onToggle: () => void;
-  actions: Actions & { reload: () => void };
+  actions: Actions & RowActions;
 }) {
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
@@ -126,6 +136,7 @@ export function StoryRow({
         <div id={`${id}-panel`} hidden={!isOpen}>
           {isOpen && (
             <Panel
+              client={client}
               story={story}
               work={work}
               actions={{
@@ -144,13 +155,15 @@ export function StoryRow({
 }
 
 function Panel({
+  client,
   story,
   work,
   actions,
 }: {
+  client: ApiUser;
   story: DatasetStory;
   work: Work;
-  actions: Actions & { reload: () => void };
+  actions: Actions & RowActions;
 }) {
   const { words, problem, isStale } = work;
   if (!words)
@@ -201,7 +214,19 @@ function Panel({
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 border-t border-border pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:items-start lg:gap-10">
       <StoryWords format={story.primaryFormat} words={words} />
-      <RangeForm story={story} work={work} actions={actions}>
+      <RangeForm
+        story={story}
+        work={work}
+        actions={actions}
+        aiRatings={
+          <AiRatings
+            client={client}
+            story={story}
+            isCurrent={!work.doing && !isStale}
+            onBehind={actions.behind}
+          />
+        }
+      >
         {trouble}
       </RangeForm>
     </div>

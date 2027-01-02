@@ -37,6 +37,14 @@ const stale = () =>
     'Someone else changed this test story. Reload to see their changes',
   );
 
+const heldBack = () =>
+  new ProblemException(
+    HttpStatus.FORBIDDEN,
+    'test_story_held_back',
+    'Forbidden',
+    'The ratings of a validation set story are never shown.',
+  );
+
 /** What the refused save is answered with. */
 function refused(why: SaveTestStoryRefusal) {
   if (why === 'not_found') return new NotFoundException();
@@ -50,7 +58,7 @@ function refused(why: SaveTestStoryRefusal) {
 
 /**
  * api-admin.yaml, tag AiCheck: the AI Test Dataset, where staff change what the AI check is
- * expected to give each test story (AITD-4). No body sent here is ever logged (configure.ts).
+ * expected to give each test story (AITD-4) and see what it gave one (AITD-7). No body sent here is ever logged (configure.ts).
  */
 @Controller('v1/admin/rating-test-stories')
 export class TestDatasetController {
@@ -96,6 +104,31 @@ export class TestDatasetController {
       body: row.body ?? null,
       transcript: row.transcript ?? null,
     };
+  }
+
+  @Get(':id/ratings')
+  @RequiresRole('Moderator')
+  async listRatingTestStoryRatings(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+    @Headers('if-none-match') ifNoneMatch?: string,
+  ) {
+    const rows = isStoryId(id) ? await this.store.ratings(id) : undefined;
+    if (!rows) throw new NotFoundException();
+    if (rows === 'heldBack') throw heldBack();
+    return conditional(
+      res,
+      {
+        data: rows.map((r) => ({
+          id: r.id,
+          at: iso(r.at),
+          configVersion: r.configVersion,
+          main: r.main ?? null,
+          error: r.error ?? null,
+        })),
+      },
+      ifNoneMatch,
+    );
   }
 
   @Patch(':id')
