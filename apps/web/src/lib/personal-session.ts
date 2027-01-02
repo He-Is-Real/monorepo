@@ -27,6 +27,8 @@ export type PersonalSession =
 
 const UNKNOWN: PersonalSession = { status: 'unknown' };
 let current: PersonalSession = UNKNOWN;
+/** The header's newest `getToken`: it gives another one each time it is drawn. */
+let newestGetToken: GetToken = async () => null;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -35,18 +37,20 @@ const subscribe = (listener: () => void) => {
 };
 
 function publish(next: PersonalSession) {
+  if (next.status === 'signed-in') newestGetToken = next.getToken;
   const same =
     next.status === current.status &&
     (next.status !== 'signed-in' ||
       (current.status === 'signed-in' &&
         next.userId === current.userId &&
         next.apiUserUrl === current.apiUserUrl));
-  // A new getToken for the same person (Clerk re-renders) doesn't wake every heart.
-  if (same) {
-    if (next.status === 'signed-in') current = next;
-    return;
-  }
-  current = next;
+  // One person keeps one session, and one getToken, however often the header is drawn: a page that
+  // makes its client from it would start again with each new one.
+  if (same) return;
+  current =
+    next.status === 'signed-in'
+      ? { ...next, getToken: () => newestGetToken() }
+      : next;
   for (const listener of listeners) listener();
 }
 

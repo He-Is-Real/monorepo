@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from './cn';
+import { Text } from './text';
 
 /** A named place on the map, and where pressing it goes. */
 export type TubeStation = { label: string; href: string };
@@ -13,6 +14,8 @@ export type TubeBranch = TubeStation & { parts: readonly TubeStation[] };
 export type TubeMapProps = {
   /** The whole map in words, for screen readers. */
   label: string;
+  /** What the map is drawn for, above the drawing: long words wrap. None: nothing above it. */
+  title?: string;
   /** The upper and the lower input line. */
   branches: readonly [TubeBranch, TubeBranch];
   /** The lower line's state, beside its name ("Live", "Draft"). */
@@ -132,10 +135,11 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
  * A tube map of how two inputs become scores: each input's parts merge into one station, both meet
  * at the interchange, and one line runs through a stop per score to the main one. An inline drawing
  * in the theme's colours; every station is a link. On a narrow screen it scrolls sideways inside its
- * box, never the page. The AI check's page.
+ * box, under its title, never the page. The AI check's page.
  */
 export function TubeMap({
   label,
+  title,
   branches: [upper, lower],
   state,
   interchange,
@@ -166,212 +170,225 @@ export function TubeMap({
   return (
     <div
       data-slot="tube-map"
-      className={cn(
-        'overflow-x-auto rounded-2xl border border-border bg-card p-4',
-        className,
-      )}
+      className={cn('rounded-2xl border border-border bg-card', className)}
     >
-      <svg
-        role="group"
-        aria-label={label}
-        viewBox={`${LEFT} ${TOP} ${width} ${height}`}
-        style={{ minWidth: Math.ceil(width * SMALLEST) }}
-        className="block h-auto w-full"
-      >
-        {(
-          [
-            ['Input', (PART_X + MERGE_X) / 2 + 15],
-            ['Output', (MEET_X + endX) / 2 + 20],
-          ] as const
-        ).map(([words, x]) => (
-          <text
-            key={words}
-            x={x}
-            y={0}
-            textAnchor="middle"
-            className="fill-secondary-text text-[20px] font-bold tracking-[0.08em] uppercase"
-          >
-            {words}
-          </text>
-        ))}
-        {[
-          ...upperY.map((y) => [y, upperMerge]),
-          ...lowerY.map((y) => [y, lowerMerge]),
-        ].map(([from, to]) => (
-          <path
-            key={from}
-            d={curve(PART_X, from, MERGE_X, to)}
-            className={rail}
-          />
-        ))}
-        {[upperMerge, lowerMerge].map((y) => (
-          <path key={y} d={curve(MERGE_X, y, MEET_X, line)} className={rail} />
-        ))}
-        <path d={`M${MEET_X},${line} H${endX - 3}`} className={rail} />
-
-        {(
-          [
-            [upper, upperY],
-            [lower, lowerY],
-          ] as const
-        ).map(([branch, ys]) =>
-          branch.parts.map((part, i) => (
-            <Station key={part.label} href={part.href} x={PART_X} y={ys[i]}>
-              <circle cx={PART_X} cy={ys[i]} r={8} className={dot} />
-              <text
-                x={PART_X - 16}
-                y={ys[i] + 4}
-                textAnchor="end"
-                className={smallWords}
-              >
-                {part.label}
-              </text>
-            </Station>
-          )),
-        )}
-        <Station href={upper.href} x={MERGE_X} y={upperMerge}>
-          <circle cx={MERGE_X} cy={upperMerge} r={9} className={dot} />
-          <text
-            x={MERGE_X}
-            y={upperMerge - 18}
-            textAnchor="middle"
-            className={boldWords}
-          >
-            {upper.label}
-          </text>
-        </Station>
-        <Station
-          href={lower.href}
-          name={`${lower.label}, ${state.label}`}
-          x={MERGE_X}
-          y={lowerMerge}
+      {title && (
+        <Text
+          tone="normal"
+          weight="bold"
+          className="px-4 pt-4 [overflow-wrap:anywhere]"
+          data-tube-map-title=""
         >
-          <circle cx={MERGE_X} cy={lowerMerge} r={9} className={dot} />
-          <text x={MERGE_X + 16} y={lowerMerge + 32} className={boldWords}>
-            {`${lower.label} `}
-          </text>
-          <rect
-            x={MERGE_X + 22 + nameWidth}
-            y={lowerMerge + 17}
-            width={stateWidth}
-            height={21}
-            rx={10.5}
-            className={
-              state.tone === 'success' ? 'fill-success/10' : 'fill-warning/10'
-            }
-          />
-          <circle
-            cx={MERGE_X + 33 + nameWidth}
-            cy={lowerMerge + 27.5}
-            r={3.5}
-            className={
-              state.tone === 'success' ? 'fill-success' : 'fill-warning'
-            }
-          />
-          <text
-            x={MERGE_X + 41 + nameWidth}
-            y={lowerMerge + 32}
-            className={cn(
-              'text-[14px] font-semibold',
-              state.tone === 'success' ? 'fill-success-text' : 'fill-warning',
-            )}
-          >
-            {state.label}
-          </text>
-        </Station>
-        <Station href={interchange.href} x={MEET_X} y={line}>
-          <circle
-            cx={MEET_X}
-            cy={line}
-            r={32}
-            className="fill-card stroke-warning [stroke-width:3]"
-          />
-          <text
-            x={MEET_X}
-            y={line + 5}
-            textAnchor="middle"
-            className={boldWords}
-          >
-            {interchange.label}
-          </text>
-        </Station>
-
-        {stops.map((stop, i) => {
-          const x = FIRST_STOP + STOP_GAP * i;
-          const tone = toneOf(stop.score);
-          const isLowest = i === lowest;
-          return (
-            <Station
-              key={stop.id}
-              href={stop.href}
-              name={`${stop.label}: ${stop.score ?? 'no score'}`}
+          {title}
+        </Text>
+      )}
+      <div className="overflow-x-auto rounded-2xl p-4">
+        <svg
+          role="group"
+          aria-label={label}
+          viewBox={`${LEFT} ${TOP} ${width} ${height}`}
+          style={{ minWidth: Math.ceil(width * SMALLEST) }}
+          className="block h-auto w-full"
+        >
+          {(
+            [
+              ['Input', (PART_X + MERGE_X) / 2 + 15],
+              ['Output', (MEET_X + endX) / 2 + 20],
+            ] as const
+          ).map(([words, x]) => (
+            <text
+              key={words}
               x={x}
-              y={line}
+              y={0}
+              textAnchor="middle"
+              className="fill-secondary-text text-[20px] font-bold tracking-[0.08em] uppercase"
             >
-              <title>{stop.label}</title>
-              <circle
-                cx={x}
-                cy={line}
-                r={isLowest ? 11 : 8}
-                className={cn('[stroke-width:2.5]', DOT[tone])}
-              />
-              <text
-                x={x + 6}
-                y={line - 12}
-                transform={`rotate(-45 ${x + 6} ${line - 12})`}
-                className={cn(
-                  'text-[12px]',
-                  isLowest
-                    ? 'fill-foreground font-semibold'
-                    : 'fill-secondary-text',
-                )}
-              >
-                {`${short(stop.label)} `}
-              </text>
-              <text
+              {words}
+            </text>
+          ))}
+          {[
+            ...upperY.map((y) => [y, upperMerge]),
+            ...lowerY.map((y) => [y, lowerMerge]),
+          ].map(([from, to]) => (
+            <path
+              key={from}
+              d={curve(PART_X, from, MERGE_X, to)}
+              className={rail}
+            />
+          ))}
+          {[upperMerge, lowerMerge].map((y) => (
+            <path
+              key={y}
+              d={curve(MERGE_X, y, MEET_X, line)}
+              className={rail}
+            />
+          ))}
+          <path d={`M${MEET_X},${line} H${endX - 3}`} className={rail} />
+
+          {(
+            [
+              [upper, upperY],
+              [lower, lowerY],
+            ] as const
+          ).map(([branch, ys]) =>
+            branch.parts.map((part, i) => (
+              <Station key={part.label} href={part.href} x={PART_X} y={ys[i]}>
+                <circle cx={PART_X} cy={ys[i]} r={8} className={dot} />
+                <text
+                  x={PART_X - 16}
+                  y={ys[i] + 4}
+                  textAnchor="end"
+                  className={smallWords}
+                >
+                  {part.label}
+                </text>
+              </Station>
+            )),
+          )}
+          <Station href={upper.href} x={MERGE_X} y={upperMerge}>
+            <circle cx={MERGE_X} cy={upperMerge} r={9} className={dot} />
+            <text
+              x={MERGE_X}
+              y={upperMerge - 18}
+              textAnchor="middle"
+              className={boldWords}
+            >
+              {upper.label}
+            </text>
+          </Station>
+          <Station
+            href={lower.href}
+            name={`${lower.label}, ${state.label}`}
+            x={MERGE_X}
+            y={lowerMerge}
+          >
+            <circle cx={MERGE_X} cy={lowerMerge} r={9} className={dot} />
+            <text x={MERGE_X + 16} y={lowerMerge + 32} className={boldWords}>
+              {`${lower.label} `}
+            </text>
+            <rect
+              x={MERGE_X + 22 + nameWidth}
+              y={lowerMerge + 17}
+              width={stateWidth}
+              height={21}
+              rx={10.5}
+              className={
+                state.tone === 'success' ? 'fill-success/10' : 'fill-warning/10'
+              }
+            />
+            <circle
+              cx={MERGE_X + 33 + nameWidth}
+              cy={lowerMerge + 27.5}
+              r={3.5}
+              className={
+                state.tone === 'success' ? 'fill-success' : 'fill-warning'
+              }
+            />
+            <text
+              x={MERGE_X + 41 + nameWidth}
+              y={lowerMerge + 32}
+              className={cn(
+                'text-[14px] font-semibold',
+                state.tone === 'success' ? 'fill-success-text' : 'fill-warning',
+              )}
+            >
+              {state.label}
+            </text>
+          </Station>
+          <Station href={interchange.href} x={MEET_X} y={line}>
+            <circle
+              cx={MEET_X}
+              cy={line}
+              r={32}
+              className="fill-card stroke-warning [stroke-width:3]"
+            />
+            <text
+              x={MEET_X}
+              y={line + 5}
+              textAnchor="middle"
+              className={boldWords}
+            >
+              {interchange.label}
+            </text>
+          </Station>
+
+          {stops.map((stop, i) => {
+            const x = FIRST_STOP + STOP_GAP * i;
+            const tone = toneOf(stop.score);
+            const isLowest = i === lowest;
+            return (
+              <Station
+                key={stop.id}
+                href={stop.href}
+                name={`${stop.label}: ${stop.score ?? 'no score'}`}
                 x={x}
-                y={line + (isLowest ? 30 : 26)}
-                textAnchor="middle"
-                className={cn('text-[13px] font-semibold', WORDS[tone])}
+                y={line}
               >
-                {stop.score ?? '–'}
-              </text>
-            </Station>
-          );
-        })}
-        <Station
-          href={terminus.href}
-          name={`Main rating: ${terminus.score === null ? 'none' : `${terminus.score}%`}, ${terminus.label}`}
-          x={endX + END_WIDTH / 2}
-          y={line}
-        >
-          <rect
-            x={endX}
-            y={line - 30}
-            width={END_WIDTH}
-            height={60}
-            rx={8}
-            strokeDasharray="5 4"
-            className={cn('[stroke-width:1.5]', END[end])}
-          />
-          <text
+                <title>{stop.label}</title>
+                <circle
+                  cx={x}
+                  cy={line}
+                  r={isLowest ? 11 : 8}
+                  className={cn('[stroke-width:2.5]', DOT[tone])}
+                />
+                <text
+                  x={x + 6}
+                  y={line - 12}
+                  transform={`rotate(-45 ${x + 6} ${line - 12})`}
+                  className={cn(
+                    'text-[12px]',
+                    isLowest
+                      ? 'fill-foreground font-semibold'
+                      : 'fill-secondary-text',
+                  )}
+                >
+                  {`${short(stop.label)} `}
+                </text>
+                <text
+                  x={x}
+                  y={line + (isLowest ? 30 : 26)}
+                  textAnchor="middle"
+                  className={cn('text-[13px] font-semibold', WORDS[tone])}
+                >
+                  {stop.score ?? '–'}
+                </text>
+              </Station>
+            );
+          })}
+          <Station
+            href={terminus.href}
+            name={`Main rating: ${terminus.score === null ? 'none' : `${terminus.score}%`}, ${terminus.label}`}
             x={endX + END_WIDTH / 2}
-            y={line - 4}
-            textAnchor="middle"
-            className={cn('text-[22px] font-semibold', WORDS[end])}
+            y={line}
           >
-            {terminus.score === null ? '– ' : `${terminus.score}% `}
-          </text>
-          <text
-            x={endX + END_WIDTH / 2}
-            y={line + 18}
-            textAnchor="middle"
-            className={smallWords}
-          >
-            {terminus.label}
-          </text>
-        </Station>
-      </svg>
+            <rect
+              x={endX}
+              y={line - 30}
+              width={END_WIDTH}
+              height={60}
+              rx={8}
+              strokeDasharray="5 4"
+              className={cn('[stroke-width:1.5]', END[end])}
+            />
+            <text
+              x={endX + END_WIDTH / 2}
+              y={line - 4}
+              textAnchor="middle"
+              className={cn('text-[22px] font-semibold', WORDS[end])}
+            >
+              {terminus.score === null ? '– ' : `${terminus.score}% `}
+            </text>
+            <text
+              x={endX + END_WIDTH / 2}
+              y={line + 18}
+              textAnchor="middle"
+              className={smallWords}
+            >
+              {terminus.label}
+            </text>
+          </Station>
+        </svg>
+      </div>
     </div>
   );
 }

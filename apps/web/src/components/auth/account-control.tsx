@@ -175,7 +175,8 @@ function useE2eSessionHeld(): boolean {
  * e2e fixture (E2E_FIXTURES): the signed-in header without Clerk. It calls the account bootstrap
  * like the real one, with the fixture token. Sign out signs out on this page without leaving it,
  * as a sign-out in another tab reaches this one (Clerk keeps a browser's tabs in step), so tests
- * can see what a page does when its person goes.
+ * can see what a page does when its person goes. With `window.e2eSessionRenews` it is drawn again after
+ * each token, as the real one is when Clerk renews the session.
  */
 export function FixtureSignedInAccount({
   name,
@@ -186,7 +187,14 @@ export function FixtureSignedInAccount({
   const held = useE2eSessionHeld();
   const userId = held ? undefined : signedOut ? null : e2eFixturePerson();
   useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
-  usePublishPersonalSession(userId, apiUserUrl, e2eFixtureToken);
+  const [, redraw] = useState(0);
+  // A new function each time this is drawn, as AccountControl gives.
+  usePublishPersonalSession(userId, apiUserUrl, async () => {
+    const token = await e2eFixtureToken();
+    if ((window as { e2eSessionRenews?: boolean }).e2eSessionRenews)
+      redraw((n) => n + 1);
+    return token;
+  });
   useFixtureKeptWords(userId, apiUserUrl);
   if (held || signedOut)
     return (

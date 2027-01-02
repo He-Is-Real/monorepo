@@ -68,7 +68,7 @@ const FILTERS: [Filter, string][] = [
   ['pass', GROUPS.pass.label],
   ['marginal', GROUPS.marginal.label],
   ['fail', GROUPS.fail.label],
-  ['heldBack', 'Kept back'],
+  ['heldBack', 'Validation set'],
 ];
 const isIn = (filter: Filter, story: DatasetStory) =>
   filter === 'all' ||

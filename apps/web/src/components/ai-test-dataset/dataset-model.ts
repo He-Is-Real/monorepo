@@ -8,7 +8,7 @@ export interface DatasetStory {
   primaryFormat: 'video' | 'audio' | 'written';
   expected: RatingRange;
   expectedNote: string;
-  /** Kept back for the final check. */
+  /** In the validation set, which only the final check rates; the rest are the training set. */
   heldBack: boolean;
   version: number;
   /** Can be null on a changed story: `changedAt` says whether it was changed. */

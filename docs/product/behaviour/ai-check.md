@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, the system.
 Data: `docs/db-permissions.md#the-ai-check-schema-07-ai-checksurql`
-Next id: REQ-AIC-105
+Next id: REQ-AIC-106
 
 ## Contents
 
@@ -38,7 +38,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 - **REQ-AIC-072** When a Moderator or Admin changes a test story's expected range or its note, nothing else about the story changes. The story then names who last saved it, and when. [AITD-3]
 - **REQ-AIC-073** When two people save the same test story at once, the first save stands and the second is refused, with nothing written. [AITD-4]
 - **REQ-AIC-074** When a test story's range changes, every test is judged by the new range, earlier ones too. A test's results say how many working test stories were saved since it ran. [AITD-6]
-- **REQ-AIC-075** Moderators and Admins can read every test story with its words, range and note, and change any range or note. One kept back for the final check is marked. [AITD-5]
+- **REQ-AIC-075** Moderators and Admins can read every test story with its words, range and note, and change any range or note. Each is labelled "Validation set", kept back for the final check, or "Training set". [AITD-8]
 
 ## Whether it is on
 
@@ -80,6 +80,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 ## The AI check page
 
 - **REQ-AIC-078** The AI check page (Moderators and Admins) draws the check as a tube map: what goes in, the configuration, and the shown story's rating in each area. Every station is a link to what it names. [AIM-21]
+- **REQ-AIC-105** While the AI check page's map shows a story, that story's title is written in full above the drawing. [AICB-21]
 - **REQ-AIC-079** When a Moderator or Admin pastes a story's link or id in the AI check page's search box, that story opens on the map. Part of a title lists the matching waiting stories and test stories, each under its own heading. [AIM-21]
 - **REQ-AIC-080** While an Admin has unsaved changes on the AI check page, its title says "Draft" and "Check with the draft" rates the shown story with them. The story's review page does not change, and an earlier draft's scores are marked as such. [AIM-22]
 - **REQ-AIC-081** On the AI check page an Admin adds, renames, removes and reorders areas, by dragging or with arrow buttons. A save bar lists every unsaved change, and Save asks to confirm. [AIM-10]
@@ -99,7 +100,7 @@ The AI check rates a story before it is reviewed. Who never sees a rating or the
 ## The AI Test Dataset page
 
 - **REQ-AIC-098** The AI Test Dataset page (Moderators and Admins) lists every test story with its title, whether it is written, video or audio, its expected range and its note. The first 20 show, and "Show 20 more" adds the next. [AITD-1]
-- **REQ-AIC-099** On the AI Test Dataset page a search by title and one filter at a time narrow the list: "Should pass" (lowest 75 or more), "Clear fail" (highest 30 or less), "Marginal" (any other range) or "Kept back". Each filter shows how many stories it holds. [AITD-1]
+- **REQ-AIC-099** On the AI Test Dataset page a search by title and one filter at a time narrow the list: "Should pass" (lowest 75 or more), "Clear fail" (highest 30 or less), "Marginal" (any other range) or "Validation set". Each filter shows how many stories it holds. [AITD-8]
 - **REQ-AIC-100** When a Moderator or Admin opens a story on the AI Test Dataset page, it shows the story's words, who last changed it and when, or that nobody has. One story is open at a time. [AITD-1]
 - **REQ-AIC-101** While a change on the AI Test Dataset page isn't saved, its story is marked "Not saved" and keeps what was typed, also while closed, until it is saved or cancelled. The browser warns before the page is closed or reloaded. [AITD-1]
 - **REQ-AIC-102** On the AI Test Dataset page a range is set with a quick choice or as two whole numbers from 0 to 100, and the note has 1 to 500 characters. While either is wrong, the page says why and saves nothing. [AITD-1]

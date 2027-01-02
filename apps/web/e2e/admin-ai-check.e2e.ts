@@ -193,6 +193,59 @@ test.describe('/admin/ai-check', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
+  for (const who of ['admin-ai-many', 'moderator-ai-many'])
+    test(`the map shows the title of its story, whole, for a submitted story and a test story, as ${who} (REQ-AIC-105)`, async ({
+      page,
+    }) => {
+      // As long as a title gets, with a word wider than a phone.
+      const long = `${'Boats'.repeat(16)} ${'over a made-up pond '.repeat(6)}`;
+      await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...json, title: long.trim() },
+        });
+      });
+      await open(page, who, LIVE);
+      const shown = page.locator('[data-tube-map-title]');
+      const shows = async (title: string) => {
+        await expect(shown).toHaveText(title);
+        await expect(map(page)).toHaveAccessibleName(
+          new RegExp(`the story shown is “${title}”`),
+        );
+        // All of it, inside the map's box.
+        expect(
+          await shown.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight,
+          ),
+        ).toBe(true);
+        await expectNoHorizontalOverflow(page);
+      };
+      await shows('A habit that became a faith');
+      await finder(page).fill('/moderation/mod_video');
+      await shows(long.trim());
+      await finder(page).fill('number 2 ');
+      const option = page.getByRole('option', { name: /A kettle/ }).first();
+      const title = 'A kettle that never was, the made-up number 2 with';
+      await expect(option).toContainText(title);
+      await option.click();
+      await shows(`${title} more words than most`);
+    });
+
+  test('while no story is on the map, it shows no title (REQ-AIC-105)', async ({
+    page,
+  }) => {
+    await open(page, 'admin-ai-fresh', LIVE);
+    await expect(scores(page)).toHaveText(
+      'No story has been checked yet. Find one above.',
+    );
+    await expect(page.locator('[data-tube-map-title]')).toHaveCount(0);
+    await expect(map(page)).not.toHaveAccessibleName(/the story shown/);
+  });
+
   for (const colorScheme of ['light', 'dark'] as const)
     test(`the map’s lines stand out from it at 3:1 or more, ${colorScheme}`, async ({
       page,
@@ -219,7 +272,7 @@ test.describe('/admin/ai-check', () => {
           });
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
-        const box = svg.parentElement;
+        const box = svg.closest('[data-slot="tube-map"]');
         if (!box) throw new Error('no box');
         const behind = getComputedStyle(box).backgroundColor;
         const back = light(painted([behind, 1]));
@@ -1821,6 +1874,75 @@ test.describe('/admin/ai-check', () => {
     await page.getByRole('option', { name: /A kettle/ }).click();
     await expect(finder(page)).toHaveValue('A kettle that never was');
   };
+  /** From now on, every title the map's box shows, each time it changes. */
+  const watchFinder = (page: Page) =>
+    page.evaluate(() => {
+      const shown: string[] = [];
+      (window as unknown as { shown: string[] }).shown = shown;
+      const look = () => {
+        const box = document.querySelector<HTMLInputElement>('#ai-check-story');
+        const now = box ? box.value : 'the page is gone';
+        if (shown.at(-1) !== now) shown.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  // `ai-fresh`: no story has ever been checked, so the map opens empty; with `ai-tests-only`, as dev
+  // is after a reset.
+  for (const who of [
+    'admin-ai',
+    'moderator-ai',
+    'admin-ai-fresh',
+    'moderator-ai-fresh',
+    'admin-ai-tests-only-ai-fresh',
+  ])
+    for (const [what, words, title] of [
+      ['a submitted story', 'night', 'The night I stopped running'],
+      ['a test story', 'kettle', 'A kettle that never was'],
+    ])
+      test(`${what} picked in the search stays on the map while the session is renewed, as ${who} (REQ-AIC-079)`, async ({
+        page,
+      }) => {
+        await page.addInitScript(() =>
+          Object.assign(window, { e2eSessionRenews: true }),
+        );
+        // The configuration is answered once; a page that reads it again gets its answer after the pick.
+        let reads = 0;
+        let release = () => undefined as void;
+        const released = new Promise<void>((done) => (release = done));
+        await page.route(`**${CONFIGS}/current`, async (route) => {
+          if (++reads > 1) await released;
+          await route.continue().catch(() => undefined);
+        });
+        await open(page, who, LIVE);
+        if (who.endsWith('fresh'))
+          await expect(scores(page)).toContainText(
+            'No story has been checked yet.',
+          );
+        else
+          await expect(finder(page)).toHaveValue('A habit that became a faith');
+        await finder(page).fill(words);
+        await page.getByRole('option', { name: title }).click();
+        await expect(finder(page)).toHaveValue(title);
+        await expect(page.locator('[data-tube-map-title]')).toHaveText(title);
+        await watchFinder(page);
+        release();
+        if (who.startsWith('admin')) {
+          // An edit changes the page's title, and is stored by itself.
+          await prompt(page).fill('Nine paper boats.');
+          await expect(draftState(page)).toHaveText('Draft saved');
+        }
+        // Absence can only be seen by waiting: the page used to start again within a second.
+        await page.waitForTimeout(2_000);
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { shown: string[] }).shown,
+          ),
+        ).toEqual([title]);
+        await expect(page.locator('[data-tube-map-title]')).toHaveText(title);
+        expect(reads).toBe(1);
+      });
+
   /** What the map shows as the page is left, other than what Back opens it on. */
   const LEFT: Record<string, [string, (page: Page) => Promise<void>]> = {
     'a picked test story, while submitted stories aren’t sent to the AI': [

@@ -110,7 +110,7 @@ test.describe('/admin/ai-test-dataset', () => {
   });
 
   for (const who of ['moderator-ai', 'admin-ai'])
-    test(`${who} finds the page in the staff menu and reads every story’s range and note, with those kept back marked (REQ-AIC-075, REQ-AIC-098, REQ-MOD-018)`, async ({
+    test(`${who} finds the page in the staff menu and reads every story’s range and note, each labelled as in the validation set or the training set (REQ-AIC-075, REQ-AIC-098, REQ-MOD-018)`, async ({
       page,
     }) => {
       await useSession(page, who);
@@ -145,9 +145,20 @@ test.describe('/admin/ai-test-dataset', () => {
       await expect(storyOf(page, 'ts_kettle').noteSaved).toHaveText(
         'Note: A made-up note about a kettle that never was.',
       );
-      const label = 'Kept back for the final check';
-      await expect(rows(page).filter({ hasText: label })).toHaveCount(2);
-      await expect(storyOf(page, 'ts_kept_spoon').row).toContainText(label);
+      for (const [label, ids] of [
+        ['Validation set', ['ts_kept_spoon', 'ts_kept_ladder']],
+        [
+          'Training set',
+          ['ts_lantern', 'ts_kettle', 'ts_bridge', 'ts_waiting'],
+        ],
+      ] as const) {
+        const tag = page.getByText(label, { exact: true });
+        await expect(rows(page).filter({ has: tag })).toHaveCount(ids.length);
+        for (const id of ids)
+          await expect(
+            storyOf(page, id).row.getByText(label, { exact: true }),
+          ).toBeVisible();
+      }
       // The list, and no story's words before one is opened.
       expect([...new Set(asked)]).toEqual(['GET']);
     });
@@ -168,7 +179,7 @@ test.describe('/admin/ai-test-dataset', () => {
       ['Should pass', 3, ['lantern', 'bus', 'spoon']],
       ['Marginal', 1, ['Bridge']],
       ['Clear fail', 2, ['kettle', 'ladder']],
-      ['Kept back', 2, ['spoon', 'ladder']],
+      ['Validation set', 2, ['spoon', 'ladder']],
     ] as const) {
       const chip = filter(page, name);
       await expect(chip).toHaveAccessibleName(`${name} ${held}`);
@@ -204,7 +215,7 @@ test.describe('/admin/ai-test-dataset', () => {
     }
     await expect(rows(page)).toHaveCount(100);
     await expect(page.getByRole('button', { name: /^Show \d/ })).toHaveCount(0);
-    await filter(page, 'Kept back').click();
+    await filter(page, 'Validation set').click();
     await expect(rows(page)).toHaveCount(30);
   });
 
@@ -316,7 +327,7 @@ test.describe('/admin/ai-test-dataset', () => {
     await expect(story.noteSaved).toHaveText('Note: Nonsense once more.');
   });
 
-  test('a story kept back is changed like the rest, and its note’s hint says it shows only here (REQ-AIC-008, REQ-AIC-075)', async ({
+  test('a story in the validation set is changed like the rest, and its note’s hint says it shows only here (REQ-AIC-008, REQ-AIC-075)', async ({
     page,
   }) => {
     await open(page, 'admin-ai');
