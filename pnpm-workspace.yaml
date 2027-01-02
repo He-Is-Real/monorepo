@@ -91,8 +91,7 @@ minimumReleaseAgeExclude:
 overrides:
   tslib: 2.9.1 # one copy only: surrealdb installs once per tslib version, and two copies' types don't match. Not a floor: keep it
   semver@>=7.0.0 <7.8.6: ^7.8.6 # pinned by nx
-  glob@>=13.0.5 <15.0.14: ^15.0.14 # GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g, via jest
+  glob@>=13.0.5 <15.0.14: ^15.0.14 # jest 30.5 and test-exclude 8 ask for ^13.0.6
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0 # same code on glob 13 not 10 (GHSA-c6wh-w8c3-cv3g), via jest's babel-plugin-istanbul
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.25 # GHSA ReDoS in minimatch 10; ts-eslint >= 8.73 asks for 11 itself
-  minimatch@>=11.0.0 <11.0.25: ^11.0.25 # GHSA-3924-r96c-gp9w, via nx
+  minimatch@>=11.0.0 <11.0.25: ^11.0.25 # nx 24.2 pins 11.0.8
   css-minimizer-webpack-plugin>cssnano: '-' # not installed: only @nx/webpack's CSS minifier loads it, and we don't use that. Remove once svgo asks for css-select 7, or if we do

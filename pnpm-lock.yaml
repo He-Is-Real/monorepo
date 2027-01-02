@@ -186,7 +186,6 @@ overrides:
   semver@>=7.0.0 <7.8.6: ^7.8.6
   glob@>=13.0.5 <15.0.14: ^15.0.14
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.25
   minimatch@>=11.0.0 <11.0.25: ^11.0.25
   css-minimizer-webpack-plugin>cssnano: '-'
 
