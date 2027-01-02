@@ -22,7 +22,7 @@ terraform {
     # Exact: generated from OpenRouter's API, several 0.x releases a week.
     openrouter = {
       source  = "OpenRouterTeam/openrouter"
-      version = "0.3.517"
+      version = "0.3.519"
     }
   }
 }

@@ -18,7 +18,7 @@ terraform {
   required_providers {
     bunnynet = {
       source  = "BunnyWay/bunnynet"
-      version = "~> 0.19"
+      version = "~> 0.21"
     }
     google = {
       source  = "hashicorp/google"
